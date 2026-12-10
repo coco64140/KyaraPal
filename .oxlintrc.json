@@ -39,7 +39,8 @@
     {
       "files": [
         "**/tests/**",
-        "tests/**"
+        "tests/**",
+        "**/e2e/**"
       ],
       "rules": {
         "typescript/no-implied-eval": "off",

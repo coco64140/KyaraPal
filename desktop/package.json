@@ -12,6 +12,7 @@
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "node scripts/build.mjs && playwright test",
     "dist:mac": "node scripts/build.mjs && electron-builder --mac --publish never",
     "dist:win": "node scripts/build.mjs && electron-builder --win --publish never"
   },
@@ -23,6 +24,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.6",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",

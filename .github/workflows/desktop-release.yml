@@ -50,6 +50,14 @@ jobs:
         working-directory: desktop
         run: npm run build
 
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Electron's sandbox needs.
+      - name: Allow Electron sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: E2E tests (Playwright + Electron)
+        working-directory: desktop
+        run: xvfb-run -a npx playwright test
+
   package:
     name: Build Installer (${{ matrix.os }})
     needs: verify

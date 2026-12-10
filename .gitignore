@@ -6,6 +6,8 @@ dist/
 desktop/node_modules/
 desktop/dist/
 desktop/release/
+desktop/test-results/
+desktop/playwright-report/
 desktop/resources/extension/
 mobile/app/src/main/assets/extension/
 mobile/.gradle/

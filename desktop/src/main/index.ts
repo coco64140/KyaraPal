@@ -13,7 +13,10 @@ import { DesktopUpdater } from './updater';
 import { registerIpc } from './ipc';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
+import { e2eDir, setupE2eMode } from './e2e-mode';
 import type { AccountSnapshot, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
+
+setupE2eMode();
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -73,7 +76,8 @@ async function boot(): Promise<void> {
   const { desktopRoot, extensionDir, preloadDir, rendererHtml } = resolvePaths();
   registerExtensionProtocol(extensionDir);
 
-  try {
+  // Never pull the real Kyara Manager profile into an E2E test profile.
+  if (!e2eDir) try {
     const imported = importLegacyUserData(app.getPath('userData'), path.join(app.getPath('appData'), LEGACY_DIR_NAME));
     if (imported !== 'already-initialized') console.info('[KyaraPal] Import Kyara Manager :', imported);
   } catch (err) {

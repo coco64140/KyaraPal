@@ -4,14 +4,14 @@
 
 **The complete open-source companion suite for [kyara.games](https://kyara.games)** — available as a **Chrome Extension**, a **Desktop App (Windows & macOS)**, and a **standalone Android Mobile APK**, all powered by the exact same automation engine with a strict **0 ◆ spend guardrail**.
 
-[![Desktop App macOS & Windows](https://img.shields.io/badge/Desktop_App-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android APK](https://img.shields.io/badge/Android_APK-Download_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Extension-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
+[![Desktop App macOS & Windows](https://img.shields.io/badge/Desktop_App-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android APK](https://img.shields.io/badge/Android_APK-Download_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Extension-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/latest)
 
 [![MIT License](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](LICENSE)
-[![Extension Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?label=Extension&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
-[![Desktop Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
+[![Extension Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?label=Extension&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/latest)
+[![Desktop Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
 
 ---
 
@@ -21,9 +21,9 @@ Whether you play at your desk, run a 24/7 multi-account setup on PC/Mac, or only
 
 | Platform | Best For | Latest Download |
 | :--- | :--- | :--- |
-| **Desktop App** *(Windows & macOS)* | 24/7 overnight multi-account farming, cross-account trade matcher, 24h Economy stats & Always-on-Top Mini-Mode | [**Download Desktop (`.exe` / `.dmg`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest) |
-| **Android App** *(Standalone `.apk`)* | Playing & farming straight from your phone with no PC required, low-power Eco scheduling, Discord `#drop` alerts & 1-tap in-app updates | [**Download Android APK (`.apk`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest) |
-| **Chrome Extension** *(MV3)* | 1-click featherweight setup inside Chrome / Brave / Edge / Arc for 1 active account | [**Chrome Web Store**](https://github.com/Nodaskyy/KyaraPal/releases/latest) · [**ZIP**](https://github.com/Nodaskyy/KyaraPal/releases/latest) |
+| **Desktop App** *(Windows & macOS)* | 24/7 overnight multi-account farming, cross-account trade matcher, 24h Economy stats & Always-on-Top Mini-Mode | [**Download Desktop (`.exe` / `.dmg`)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest) |
+| **Android App** *(Standalone `.apk`)* | Playing & farming straight from your phone with no PC required, low-power Eco scheduling, Discord `#drop` alerts & 1-tap in-app updates | [**Download Android APK (`.apk`)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest) |
+| **Chrome Extension** *(MV3)* | 1-click featherweight setup inside Chrome / Brave / Edge / Arc for 1 active account | [**Chrome Web Store**](https://github.com/coco64140/KyaraPal/releases/latest) · [**ZIP**](https://github.com/coco64140/KyaraPal/releases/latest) |
 
 > **Quick pick guide:**
 > - **Full 24/7 multi-account setup on PC/Mac** → **Desktop App**
@@ -82,19 +82,19 @@ Whether you play at your desk, run a 24/7 multi-account setup on PC/Mac, or only
 ## Quick Installation
 
 ### 1. Android APK
-1. Download the latest signed `.apk` from [**KyaraPal Mobile (Latest)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest).
+1. Download the latest signed `.apk` from [**KyaraPal Mobile (Latest)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest).
 2. Open the `.apk` on Android and allow installation when prompted.
 3. Open **Kyara**, log in to your account once, configure your modules in **Cockpit**, and enable the pilot. *(Future updates download & install in 1 tap directly inside the app.)*
 
 ### 2. Desktop App (macOS & Windows)
-1. Download your OS installer from [**KyaraPal (Latest)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest):
+1. Download your OS installer from [**KyaraPal (Latest)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest):
    - **Windows (64-bit)**: `KyaraPal-*-win-x64.exe`
    - **Mac Apple Silicon (M1–M4)**: `KyaraPal-*-mac-arm64.dmg`
    - **Mac Intel**: `KyaraPal-*-mac-x64.dmg`
 2. On **macOS**, drag **KyaraPal.app** into `/Applications` (first launch: *System Settings → Privacy & Security → "Open Anyway"*).
 
 ### 3. Chrome Extension
-- Install from the [**Chrome Web Store**](https://github.com/Nodaskyy/KyaraPal/releases/latest), or download `kyara-manager-cws.zip` from [Extension Releases](https://github.com/Nodaskyy/KyaraPal/releases/latest) and load unpacked via `chrome://extensions`.
+- Install from the [**Chrome Web Store**](https://github.com/coco64140/KyaraPal/releases/latest), or download `kyara-manager-cws.zip` from [Extension Releases](https://github.com/coco64140/KyaraPal/releases/latest) and load unpacked via `chrome://extensions`.
 
 ---
 

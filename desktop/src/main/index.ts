@@ -332,7 +332,7 @@ async function boot(): Promise<void> {
     if (url.split('#')[0] !== rendererUrl) ev.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isKyaraHttpsUrl(url) || url.startsWith('https://github.com/Nodaskyy/KyaraPal')) void shell.openExternal(url);
+    if (isKyaraHttpsUrl(url) || url.startsWith('https://github.com/coco64140/KyaraPal')) void shell.openExternal(url);
     return { action: 'deny' };
   });
 

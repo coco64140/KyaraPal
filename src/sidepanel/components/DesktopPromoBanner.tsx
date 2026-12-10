@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export const DESKTOP_RELEASE_URL = 'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
+export const DESKTOP_RELEASE_URL = 'https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest';
 export const DESKTOP_BANNER_STORAGE_KEY = 'kmDesktopBannerDismissed';
 
 export function shouldShowDesktopPromo(runtimeId: string | undefined, dismissed: boolean): boolean {

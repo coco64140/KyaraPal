@@ -5,7 +5,7 @@
   "description": "Application desktop multi-comptes silencieuse et hybride pour KyaraPal.",
   "main": "dist/main/index.js",
   "type": "module",
-  "author": "Nodaskyy",
+  "author": "coco64140",
   "license": "MIT",
   "scripts": {
     "dev": "node scripts/build.mjs --extension-only && electron .",

@@ -4,14 +4,14 @@
 
 **La suite open-source complète pour [kyara.games](https://kyara.games)** — disponible en **Extension Chrome**, **Application Desktop (Windows & macOS)** et **Application Android APK autonome**, toutes propulsées par le même moteur d'automatisation avec garde-fou **0 ◆ dépensé**.
 
-[![Application Desktop macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android APK](https://img.shields.io/badge/Android_APK-T%C3%A9l%C3%A9charger_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
-[![Chrome Web Store](https://img.shields.io/badge/Extension_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
+[![Application Desktop macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android APK](https://img.shields.io/badge/Android_APK-T%C3%A9l%C3%A9charger_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
+[![Chrome Web Store](https://img.shields.io/badge/Extension_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/latest)
 
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-22C55E?style=flat-square)](LICENSE)
-[![Extension Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?label=Extension&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
-[![Desktop Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
+[![Extension Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?label=Extension&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/latest)
+[![Desktop Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
 
 ---
 
@@ -21,9 +21,9 @@ Que vous jouiez sur PC/Mac avec plusieurs comptes H24 ou directement depuis votr
 
 | Plateforme | Idéale pour | Téléchargement |
 | :--- | :--- | :--- |
-| **Application Desktop** *(Windows & macOS)* | Farm nocturne multi-comptes H24, détecteur d'échanges 1-pour-1, stats Économie 24h & Mini-Mode épinglé | [**Télécharger Desktop (`.exe` / `.dmg`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest) |
-| **Application Android** *(APK autonome)* | Jouer et farmer depuis son téléphone sans PC, mode Éco batterie, alertes Discord `#drop` & MÀJ auto intégrée | [**Télécharger l'APK Android (`.apk`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest) |
-| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**Chrome Web Store**](https://github.com/Nodaskyy/KyaraPal/releases/latest) · [**ZIP**](https://github.com/Nodaskyy/KyaraPal/releases/latest) |
+| **Application Desktop** *(Windows & macOS)* | Farm nocturne multi-comptes H24, détecteur d'échanges 1-pour-1, stats Économie 24h & Mini-Mode épinglé | [**Télécharger Desktop (`.exe` / `.dmg`)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest) |
+| **Application Android** *(APK autonome)* | Jouer et farmer depuis son téléphone sans PC, mode Éco batterie, alertes Discord `#drop` & MÀJ auto intégrée | [**Télécharger l'APK Android (`.apk`)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest) |
+| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**Chrome Web Store**](https://github.com/coco64140/KyaraPal/releases/latest) · [**ZIP**](https://github.com/coco64140/KyaraPal/releases/latest) |
 
 ---
 

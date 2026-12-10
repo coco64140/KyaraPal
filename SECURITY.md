@@ -22,7 +22,7 @@ Si vous identifiez une faille de sécurité (par exemple : injection XSS dans le
 
 1. **Ne publiez pas d'issue publique immédiate** contenant un exploit fonctionnel.
 2. Utilisez la fonctionnalité **Report a vulnerability** (Security Advisories privées) du dépôt GitHub :  
-   `https://github.com/Nodaskyy/KyaraPal/security/advisories/new`
+   `https://github.com/coco64140/KyaraPal/security/advisories/new`
 3. Décrivez clairement :
    - Les étapes de reproduction ;
    - Le composant impacté (`content/content.js`, `background/service-worker.js`, `sidepanel/sidepanel.js`, `lib/analytics.js`) ;

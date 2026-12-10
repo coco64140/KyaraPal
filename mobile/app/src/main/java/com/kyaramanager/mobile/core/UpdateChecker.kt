@@ -91,9 +91,9 @@ class UpdateChecker(
 
     companion object {
         const val RELEASE_API_URL =
-            "https://api.github.com/repos/Nodaskyy/KyaraPal/releases/tags/mobile-latest"
+            "https://api.github.com/repos/coco64140/KyaraPal/releases/tags/mobile-latest"
         const val RELEASES_PAGE_URL =
-            "https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest"
+            "https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest"
 
         private val VERSION_RE = Regex("v?(\\d+\\.\\d+\\.\\d+)")
 

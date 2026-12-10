@@ -4,14 +4,14 @@
 
 **La suite open-source completa para [kyara.games](https://kyara.games)** — disponible como **Extensión de Chrome**, **Aplicación Desktop (Windows y macOS)** y **APK Android independiente**, todas impulsadas por el mismo motor con protección estricta de **0 ◆ de gasto**.
 
-[![Desktop App macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android APK](https://img.shields.io/badge/Android_APK-Descargar_M%C3%B3vil-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
-[![Chrome Web Store](https://img.shields.io/badge/Extensi%C3%B3n_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
+[![Desktop App macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android APK](https://img.shields.io/badge/Android_APK-Descargar_M%C3%B3vil-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
+[![Chrome Web Store](https://img.shields.io/badge/Extensi%C3%B3n_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/coco64140/KyaraPal/releases/latest)
 
 [![MIT License](https://img.shields.io/badge/Licencia-MIT-22C55E?style=flat-square)](LICENSE)
-[![Extension Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?label=Extension&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
-[![Desktop Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
-[![Android Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
+[![Extension Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?label=Extension&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/latest)
+[![Desktop Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest)
+[![Android Release](https://img.shields.io/github/v/release/coco64140/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest)
 
 ---
 
@@ -19,9 +19,9 @@
 
 | Plataforma | Ideal para | Descarga |
 | :--- | :--- | :--- |
-| **App Desktop** *(Windows & macOS)* | Farmeo 24/7 multicuenta, caché compartida, emparejador de intercambios 1 a 1, Economía 24h y Mini-Modo | [**Descargar Desktop (`.exe` / `.dmg`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest) |
-| **App Android** *(APK independiente)* | Farmear desde el móvil sin PC, modo Eco de batería, alertas Discord `#drop` y actualización APK en 1 toque | [**Descargar APK Android (`.apk`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest) |
-| **Extensión Chrome** *(MV3)* | Instalación ligera (~500 KB) en Chrome / Brave / Edge / Arc para 1 cuenta activa | [**Chrome Web Store**](https://github.com/Nodaskyy/KyaraPal/releases/latest) · [**ZIP**](https://github.com/Nodaskyy/KyaraPal/releases/latest) |
+| **App Desktop** *(Windows & macOS)* | Farmeo 24/7 multicuenta, caché compartida, emparejador de intercambios 1 a 1, Economía 24h y Mini-Modo | [**Descargar Desktop (`.exe` / `.dmg`)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest) |
+| **App Android** *(APK independiente)* | Farmear desde el móvil sin PC, modo Eco de batería, alertas Discord `#drop` y actualización APK en 1 toque | [**Descargar APK Android (`.apk`)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest) |
+| **Extensión Chrome** *(MV3)* | Instalación ligera (~500 KB) en Chrome / Brave / Edge / Arc para 1 cuenta activa | [**Chrome Web Store**](https://github.com/coco64140/KyaraPal/releases/latest) · [**ZIP**](https://github.com/coco64140/KyaraPal/releases/latest) |
 
 ---
 

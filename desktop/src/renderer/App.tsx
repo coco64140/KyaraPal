@@ -27,7 +27,7 @@ import { DropToastHost } from './DropToastHost';
 import { buildCommandItems, CommandPalette } from './CommandPalette';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
 
-const RELEASES_FALLBACK_URL = 'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
+const RELEASES_FALLBACK_URL = 'https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest';
 
 declare global {
   interface Window {

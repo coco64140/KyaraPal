@@ -30,7 +30,7 @@ Vous pouvez effacer l'intégralité de ces données à tout moment en supprimant
 - `host_permissions` (`https://kyara.games/*`) : Requêtes directes vers `https://kyara.games/api/*` pour lire l'inventaire et exécuter les actions commandées par l'utilisateur.
 
 ### 5. Contact & Code source
-Le code source complet est public et auditable sur GitHub : [https://github.com/Nodaskyy/KyaraPal](https://github.com/Nodaskyy/KyaraPal). Pour toute question relative à la confidentialité, ouvrez une issue sur le dépôt GitHub.
+Le code source complet est public et auditable sur GitHub : [https://github.com/coco64140/KyaraPal](https://github.com/coco64140/KyaraPal). Pour toute question relative à la confidentialité, ouvrez une issue sur le dépôt GitHub.
 
 ---
 
@@ -60,4 +60,4 @@ You can permanently delete all stored data at any time by uninstalling the exten
 - `host_permissions` (`https://kyara.games/*`): Communicates directly with `https://kyara.games/api/*` to fetch inventory data and execute user-configured actions.
 
 ### 5. Contact & Open-Source Transparency
-The full source code is publicly available for inspection at [https://github.com/Nodaskyy/KyaraPal](https://github.com/Nodaskyy/KyaraPal). If you have any questions regarding privacy, please open an issue on the GitHub repository.
+The full source code is publicly available for inspection at [https://github.com/coco64140/KyaraPal](https://github.com/coco64140/KyaraPal). If you have any questions regarding privacy, please open an issue on the GitHub repository.

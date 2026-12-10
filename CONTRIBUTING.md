@@ -18,7 +18,7 @@ Aucune étape de transpilation (Webpack/Vite) n'est requise : l'extension utilis
 
 1. Clonez le dépôt :
    ```bash
-   git clone https://github.com/Nodaskyy/KyaraPal.git
+   git clone https://github.com/coco64140/KyaraPal.git
    cd kyara-manager
    ```
 2. Ouvrez Chrome et accédez à `chrome://extensions`.

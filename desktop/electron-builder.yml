@@ -12,7 +12,7 @@ extraResources:
     to: extension
 publish:
   provider: generic
-  url: https://github.com/Nodaskyy/KyaraPal/releases/download/desktop-latest
+  url: https://github.com/coco64140/KyaraPal/releases/download/desktop-latest
 mac:
   category: public.app-category.games
   identity: null

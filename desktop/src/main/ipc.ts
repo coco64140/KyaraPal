@@ -31,7 +31,7 @@ import type {
 } from '../shared/types';
 
 const ACCOUNT_MODES: readonly AccountMode[] = ['silent', 'hybrid', 'manual'];
-const PROJECT_URL_PREFIX = 'https://github.com/Nodaskyy/KyaraPal';
+const PROJECT_URL_PREFIX = 'https://github.com/coco64140/KyaraPal';
 
 export interface IpcDeps {
   store: AccountStore;

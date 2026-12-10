@@ -8,9 +8,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 export const DESKTOP_FEED_BASE_URL =
-  'https://github.com/Nodaskyy/KyaraPal/releases/download/desktop-latest';
+  'https://github.com/coco64140/KyaraPal/releases/download/desktop-latest';
 export const DESKTOP_RELEASES_URL =
-  'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
+  'https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest';
 
 export interface MacReleaseManifest {
   version: string;

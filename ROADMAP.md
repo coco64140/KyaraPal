@@ -8,12 +8,12 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Vues en `sandbox: true`, navigation bloquée hors des pages prévues, CSP sur l'interface.
 - Fuses Electron durcis (RunAsNode, NODE_OPTIONS et inspect coupés, intégrité de l'asar, chiffrement des cookies).
 - TypeScript strict et lint typé (oxlint) dans la CI.
-- Identité propre (`com.kyarapal.desktop`, `com.kyarapal.mobile`) et canal de mise à jour sur `Nodaskyy/KyaraPal`.
+- Identité propre (`com.kyarapal.desktop`, `com.kyarapal.mobile`) et canal de mise à jour sur `coco64140/KyaraPal`.
 - Import automatique des comptes, réglages et sessions de Kyara Manager Desktop au premier lancement.
 
 ## Avant la première release
 
-1. Créer le dépôt GitHub `Nodaskyy/KyaraPal` et pousser `main`.
+1. Créer le dépôt GitHub `coco64140/KyaraPal` et pousser `main`.
 2. Tester un installeur `npm run dist:win` sur une machine propre (fuses, intégrité de l'asar, import Kyara Manager).
 3. Créer la clé de signature Android et les secrets de la CI (`desktop-release.yml`, `mobile-release.yml`).
 4. Publier l'extension sous un nouvel identifiant Chrome Web Store, ou la distribuer en ZIP.

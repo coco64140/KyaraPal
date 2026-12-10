@@ -57,8 +57,6 @@ jobs:
       - name: E2E tests (Playwright + Electron)
         working-directory: desktop
         timeout-minutes: 10
-        env:
-          DEBUG: pw:browser
         run: xvfb-run -a npx playwright test
 
   package:

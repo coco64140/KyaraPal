@@ -25,7 +25,11 @@ test.afterAll(async () => {
   await app?.evaluate(({ app: electronApp }) => { setTimeout(() => electronApp.exit(0), 50); }).catch(() => {});
   await Promise.race([app?.close(), new Promise((r) => setTimeout(r, 10_000))]).catch(() => {});
   if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
-  console.log(`[e2e] teardown: exitCode=${proc?.exitCode} signal=${proc?.signalCode}`);
+  // On Linux, Electron helpers (crashpad) outlive the main process and hold its stdio open;
+  // Playwright starts the app in its own process group, so kill the whole group.
+  if (proc?.pid && process.platform !== 'win32') {
+    try { process.kill(-proc.pid, 'SIGKILL'); } catch { /* group already gone */ }
+  }
   await fake?.close();
   fs.rmSync(profileDir, { recursive: true, force: true });
 });

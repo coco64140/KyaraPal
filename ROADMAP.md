@@ -10,6 +10,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - TypeScript strict et lint typé (oxlint) dans la CI.
 - Identité propre (`com.kyarapal.desktop`, `com.kyarapal.mobile`) et canal de mise à jour sur `coco64140/KyaraPal`.
 - Import automatique des comptes, réglages et sessions de Kyara Manager Desktop au premier lancement.
+- Tests E2E Playwright (`desktop/e2e`, `npm run test:e2e`) contre un faux kyara.games local, lancés par la CI.
 
 ## Avant la première release
 
@@ -36,7 +37,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 
 ## Qualité
 
-- Tests E2E Playwright pour Electron contre un faux serveur kyara.
+- Étendre les E2E au parcours connecté (faux `/api/me/bootstrap` avec un compte, pilote auto, marché).
 - Un seul moteur TypeScript partagé par le bureau et le mobile, au lieu du moteur Kotlin dupliqué (`NativeKyaraEngine`).
 - Découper `App.tsx` et `DashboardScreen.kt`, réduire les 580 `any` restants.
 - Signature de code Windows (Azure Trusted Signing ou certificat).

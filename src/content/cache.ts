@@ -142,7 +142,7 @@ function chunkIds(ids: number[], size = 200): number[][] {
   return chunks;
 }
 
-export function extractPriceEntry(raw: unknown, now = Date.now()): any | null {
+export function extractPriceEntry(raw: unknown, now = Date.now()): any {
   if (typeof raw === 'number') {
     const val = numVal(raw);
     return val === null ? null : { median7d: val, median30d: null, sales7d: 1, sales30d: null, lowestFixed: null, lastPrice: null, at: now };

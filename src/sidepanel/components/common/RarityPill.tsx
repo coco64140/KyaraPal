@@ -2,7 +2,7 @@ import React from 'react';
 import type { Rarity } from '../../../types/kyara';
 
 export interface RarityPillProps {
-  rarity?: Rarity | string;
+  rarity?: Rarity | (string & {});
 }
 
 export const RarityPill: React.FC<RarityPillProps> = ({ rarity = 'C' }) => {

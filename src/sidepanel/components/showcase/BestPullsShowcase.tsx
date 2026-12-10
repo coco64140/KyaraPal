@@ -31,7 +31,7 @@ export const BestPullsShowcase: React.FC<BestPullsShowcaseProps> = ({ pulls, onC
   });
 
   const openWiki = (cid: number) => {
-    chrome.tabs.create({ url: `https://kyara.games/wiki/${cid}` });
+    void chrome.tabs.create({ url: `https://kyara.games/wiki/${cid}` });
   };
 
   if (pulls.length === 0) {

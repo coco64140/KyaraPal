@@ -3,7 +3,7 @@ export type SelectablePresetId = 'prudent' | 'complet' | 'observation';
 
 /** Detects which beginner-safe behavior preset matches the current per-account settings. */
 export function detectAccountPreset(settings: Record<string, any> = {}): AccountPresetId {
-  if (Boolean(settings.dryRun)) return 'observation';
+  if (settings.dryRun) return 'observation';
   const booster = Boolean(settings.autoBoosterEnabled ?? true);
   const sell = Boolean(settings.autoSellEnabled ?? true);
   const games = Boolean(settings.autoGamesEnabled ?? true);

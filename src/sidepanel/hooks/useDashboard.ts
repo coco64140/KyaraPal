@@ -70,7 +70,7 @@ export function useDashboard() {
     let dashboardChanged = false;
     let pinsChanged = false;
     let active = true;
-    chrome.storage.local.get(['kmDashboard', 'kmPinnedCards']).then((stored: any) => {
+    void chrome.storage.local.get(['kmDashboard', 'kmPinnedCards']).then((stored: any) => {
       if (!active) return;
       if (!dashboardChanged && stored.kmDashboard) {
         setDashboard(stored.kmDashboard as DashboardState);

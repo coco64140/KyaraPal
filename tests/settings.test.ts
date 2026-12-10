@@ -9,9 +9,10 @@ describe('settings migrations', () => {
     ['autoMarketEnabled', 'autoBuyFlipEnabled']
   ])('honors disabled UI switch %s over stale %s', (canonical, legacy) => {
     const settings = normalizeSettings({ [canonical]: false, [legacy]: true });
-    expect(settings[canonical]).toBe(false);
-    expect(settings[legacy]).toBe(false);
-    expect(mergeSettings(DEFAULT_SETTINGS, { [canonical]: false })[legacy]).toBe(false);
+    const read = (obj: object, key: string) => (obj as Record<string, unknown>)[key];
+    expect(read(settings, canonical)).toBe(false);
+    expect(read(settings, legacy)).toBe(false);
+    expect(read(mergeSettings(DEFAULT_SETTINGS, { [canonical]: false }), legacy)).toBe(false);
   });
   it('migrates legacy settings and accepts partial updates from either key', () => {
     expect(normalizeSettings({ autoOpenEnabled: false }).autoBoosterEnabled).toBe(false);

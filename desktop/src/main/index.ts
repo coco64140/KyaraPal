@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, net, protocol, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { AccountStore } from './accounts';
 import { AccountViewsManager } from './account-views';
@@ -10,9 +10,9 @@ import { SharedMarketHub } from './shared-market-hub';
 import { DiscordDropNotifier } from './discord-webhook';
 import { AutoTraderService } from './auto-trader';
 import { DesktopUpdater } from './updater';
-import { parseExtensionMigrationJson } from './migration';
-import { buildMobileTransferQr } from './mobile-transfer';
-import type { AccountMode, AccountSnapshot, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
+import { registerIpc } from './ipc';
+import { isKyaraHttpsUrl } from './ipc-guard';
+import type { AccountSnapshot, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -255,133 +255,47 @@ async function boot(): Promise<void> {
     onStateDirty: () => schedulePushState()
   });
 
-  // Preload & Chrome shim IPC
-  ipcMain.on('km:preload:get-context', (ev) => {
-    const ctx = views.getContextByWebContentsId(ev.sender.id);
-    ev.returnValue = ctx ? { ...ctx, extensionDir, version: app.getVersion() } : null;
-  });
-  ipcMain.handle('km:chrome:storage-get', (_e, p) => bridge.handleStorageGet(p.accountId, p.area, p.keys));
-  ipcMain.handle('km:chrome:storage-set', (_e, p) => bridge.handleStorageSet(p.accountId, p.area, p.items));
-  ipcMain.handle('km:chrome:storage-remove', (_e, p) => bridge.handleStorageRemove(p.accountId, p.area, p.keys));
-  ipcMain.handle('km:chrome:runtime-send-message', (_e, p) => bridge.handleRuntimeMessage(p.accountId, p.role, p.message));
-  ipcMain.on('km:chrome:runtime-reply', (_e, p) => bridge.resolveReply(p.reqId, p.response, p.error));
-  ipcMain.handle('km:chrome:tabs-create', (_e, p) => bridge.handleTabsCreate(p.accountId, p.url));
-  ipcMain.handle('km:hub:get-cache', (_e, p) => sharedHub.get(p.accountId, p.path));
-  ipcMain.handle('km:hub:put-cache', (_e, p) => sharedHub.put(p.accountId, p.path, p.data));
-
-  const patchSettings = (accId: string, patch: Record<string, any>) => {
+  const patchSettings = (accId: string, patch: Record<string, unknown>) => {
     const cur = store.storageGet(accId, 'local', 'settings').settings || {};
     store.storageSet(accId, 'local', { settings: { ...cur, ...patch } });
   };
 
-  // Desktop shell IPC
-  ipcMain.handle('km:desktop:get-state', () => buildPayload());
-  ipcMain.handle('km:desktop:create-account', (_e, p) => {
-    const acc = store.createAccount(String(p?.name || ''), p?.mode);
-    views.ensureAccountView(acc.id);
-    pushStateNow();
-    return acc;
-  });
-  ipcMain.handle('km:desktop:update-account', (_e, p: { id: string; patch: { name?: string; mode?: AccountMode } }) => {
-    const prev = store.getAccount(p.id);
-    const updated = store.updateAccount(p.id, p.patch || {});
-    if (updated && prev && p.patch?.mode && p.patch.mode !== prev.mode) {
-      if (p.patch.mode === 'manual') {
-        const curMaster = Boolean(store.storageGet(p.id, 'local', 'settings').settings?.masterEnabled);
-        store.storageSet(p.id, 'session', { kmPrevMasterEnabled: curMaster });
-        patchSettings(p.id, { masterEnabled: false });
-      } else if (prev.mode === 'manual') {
-        const prevMaster = store.storageGet(p.id, 'session', 'kmPrevMasterEnabled').kmPrevMasterEnabled;
-        if (typeof prevMaster === 'boolean') patchSettings(p.id, { masterEnabled: prevMaster });
+  let contentScriptCache: string | null = null;
+  registerIpc({
+    store,
+    views,
+    bridge,
+    sharedHub,
+    discordNotifier,
+    autoTrader,
+    updater,
+    extensionDir,
+    rendererUrl: pathToFileURL(rendererHtml).href,
+    appVersion: app.getVersion(),
+    getShellWebContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+    readContentScript: () => {
+      if (contentScriptCache === null) {
+        const p = path.join(extensionDir, 'content', 'content.js');
+        contentScriptCache = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
       }
+      return contentScriptCache;
+    },
+    buildPayload,
+    buildSnapshot,
+    readCachedCatalog,
+    pushStateNow,
+    syncLayout,
+    patchSettings,
+    applyMiniMode: (enabled) => applyMiniMode(enabled),
+    setViewportBounds: (bounds) => { currentBounds = bounds; },
+    setCockpitDrawer: (drawer) => { currentCockpitDrawer = drawer; },
+    onAccountDeleted: (accountId) => {
+      if (currentCockpitDrawer?.accountId === accountId) currentCockpitDrawer = null;
+    },
+    onConfigUpdated: (cfg) => {
+      powerTray.setPreventSleep(cfg.preventSleep);
+      powerTray.setLaunchAtLogin(Boolean(cfg.launchAtLogin));
     }
-    pushStateNow();
-    return updated;
-  });
-  ipcMain.handle('km:desktop:delete-account', (_e, p) => {
-    const targetId = String(p?.id || '');
-    const ok = store.deleteAccount(targetId);
-    if (ok) {
-      views.removeAccountViews(targetId);
-      if (currentCockpitDrawer?.accountId === targetId) currentCockpitDrawer = null;
-    }
-    pushStateNow();
-    return ok;
-  });
-  ipcMain.handle('km:desktop:select-account', (_e, p) => {
-    store.updateConfig({ selectedAccountId: p.id });
-    pushStateNow();
-  });
-  ipcMain.handle('km:desktop:update-config', (_e, p) => {
-    const cfg = store.updateConfig(p?.patch || {});
-    powerTray.setPreventSleep(cfg.preventSleep);
-    powerTray.setLaunchAtLogin(Boolean(cfg.launchAtLogin));
-    pushStateNow();
-    return cfg;
-  });
-  ipcMain.handle('km:desktop:patch-settings', (_e, p) => {
-    patchSettings(p.accountId, p.patch || {});
-    pushStateNow();
-  });
-  ipcMain.handle('km:desktop:account-command', (_e, p) => bridge.handleRuntimeMessage(p.accountId, 'shell', p.command));
-  ipcMain.handle('km:desktop:navigate-account', (_e, p) => views.navigateAccount(p.accountId, p.url));
-  ipcMain.handle('km:desktop:reload-account', (_e, p) => views.reloadAccount(p.accountId));
-  ipcMain.handle('km:desktop:pause-all', () => {
-    for (const a of store.getAccounts()) patchSettings(a.id, { masterEnabled: false });
-    pushStateNow();
-  });
-  ipcMain.handle('km:desktop:resume-all', () => {
-    for (const a of store.getAccounts()) {
-      if (a.mode !== 'manual') patchSettings(a.id, { masterEnabled: true });
-    }
-    pushStateNow();
-  });
-  ipcMain.handle('km:desktop:set-viewport-bounds', (_e, bounds: ViewportBounds | null) => {
-    currentBounds = bounds;
-    syncLayout();
-  });
-  ipcMain.handle('km:desktop:set-cockpit-drawer', (_e, drawer: CockpitDrawerBounds | null) => {
-    currentCockpitDrawer = drawer;
-    syncLayout();
-  });
-  ipcMain.handle('km:desktop:get-catalog', (): CatalogPayload => readCachedCatalog());
-  ipcMain.handle('km:desktop:run-auto-trades', () => autoTrader.runCycle({ manual: true }));
-  ipcMain.handle('km:desktop:check-updates', () => updater.checkNow());
-  ipcMain.handle('km:desktop:install-update', (_e, p?: { force?: boolean }) =>
-    updater.tryInstallWhenIdle({ force: p?.force ?? true })
-  );
-  ipcMain.handle('km:desktop:open-external', (_e, url: string) => {
-    if (typeof url === 'string' && url.startsWith('https://github.com/H1B0B0/kyara-manager')) {
-      void shell.openExternal(url);
-    }
-  });
-  ipcMain.handle('km:desktop:test-discord', (_e, patch) => discordNotifier.sendTestDrop(patch));
-  ipcMain.handle('km:desktop:set-mini-mode', (_e, p) => applyMiniMode(Boolean(p?.enabled)));
-  ipcMain.handle('km:desktop:build-mobile-transfer-qr', (_e, p) =>
-    buildMobileTransferQr(store, { includeDiscord: p?.includeDiscord !== false })
-  );
-  ipcMain.handle('km:desktop:import-extension-config', (_e, p) => {
-    const targetId = String(p?.accountId || store.getConfig().selectedAccountId || '');
-    const acc = store.getAccount(targetId);
-    if (!acc) return { ok: false, message: 'Compte cible introuvable.' };
-    const parsed = parseExtensionMigrationJson(String(p?.rawJson || ''));
-    if (!parsed.ok) return { ok: false, message: 'error' in parsed ? parsed.error : 'JSON invalide.' };
-    const snap = buildSnapshot(acc.id);
-    const curSettings = store.storageGet(acc.id, 'local', 'settings').settings || {};
-    const nextSettings = {
-      ...curSettings,
-      ...parsed.settings,
-      masterEnabled: snap?.needsLogin ? false : Boolean(curSettings.masterEnabled)
-    };
-    const items: Record<string, any> = { settings: nextSettings };
-    if (parsed.pinnedCards.length > 0) items.kmPinnedCards = parsed.pinnedCards;
-    if (parsed.wishlist.length > 0) items.kmWishlist = parsed.wishlist;
-    store.storageSet(acc.id, 'local', items);
-    pushStateNow();
-    return {
-      ok: true,
-      message: `Importé sur ${acc.name} (${parsed.pinnedCards.length} carte(s) protégée(s), ${parsed.wishlist.length} envie(s)).`
-    };
   });
 
   const iconFile = fs.existsSync(path.join(desktopRoot, 'resources', 'icon.png'))
@@ -399,9 +313,19 @@ async function boot(): Promise<void> {
     webPreferences: {
       preload: path.join(preloadDir, 'shell-preload.cjs'),
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
       backgroundThrottling: true
     }
+  });
+
+  // The shell only ever shows our bundled renderer: block navigation and new windows.
+  const rendererUrl = pathToFileURL(rendererHtml).href;
+  mainWindow.webContents.on('will-navigate', (ev, url) => {
+    if (url.split('#')[0] !== rendererUrl) ev.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isKyaraHttpsUrl(url) || url.startsWith('https://github.com/H1B0B0/kyara-manager')) void shell.openExternal(url);
+    return { action: 'deny' };
   });
 
   const notifyWindowVisibility = (visible: boolean) => {

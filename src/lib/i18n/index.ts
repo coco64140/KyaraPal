@@ -25,7 +25,7 @@ export function getLanguage(): 'fr' | 'en' | 'es' {
 }
 
 export function t(key: string, params?: Record<string, string | number>, lang?: Language): string {
-  const l = lang || currentLang;
+  const l = lang && lang !== 'auto' ? lang : currentLang;
   const dict = TRANSLATIONS[l] || TRANSLATIONS.fr;
   let val: any = dict;
   if (key.includes('.')) {

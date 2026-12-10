@@ -39,6 +39,9 @@ jobs:
         working-directory: desktop
         run: npm ci
 
+      - name: Lint desktop
+        run: npm run lint:desktop
+
       - name: Type check & tests
         working-directory: desktop
         run: npm run check && npm test
@@ -66,10 +69,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install root dependencies
         run: npm ci

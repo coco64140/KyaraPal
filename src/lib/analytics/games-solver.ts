@@ -38,7 +38,7 @@ export function extractCardIdFromUrl(url: string | null | undefined): number | n
   return m ? Number(m[1]) : null;
 }
 
-function findByCatalog(id: number | null, nameHint: string | null | undefined, catalogById: Map<number, any> | null | undefined): any | null {
+function findByCatalog(id: number | null, nameHint: string | null | undefined, catalogById: Map<number, any> | null | undefined): any {
   if (!catalogById) return null;
   if (id && catalogById.has(id)) return catalogById.get(id);
   const norm = normalizeText(nameHint);
@@ -253,7 +253,7 @@ export function shouldHitKyara21(handSum: number, softMythicCount = 0): boolean 
 
 const LOT_PRIORITY = ['sceau-mythique', 'legendaire', 'dores-3', 'boosters-5'];
 
-export function recommendArcadeLot(balance: number, lots: any[]): any | null {
+export function recommendArcadeLot(balance: number, lots: any[]): any {
   if (!Array.isArray(lots) || !lots.length) return null;
   const available = lots.filter((l) => l && typeof l.price === 'number' && !l.soldOut && (l.left === undefined || l.left === null || l.left > 0));
   const candidates = available.filter((l) => LOT_PRIORITY.includes(String(l.id)) || l.kind === 'pack' || l.kind === 'golden' || l.kind === 'boosters');

@@ -183,7 +183,8 @@ export async function executeAutoSell(dashboard: any, ledger?: CardLedger, optio
         if (done) result.recycledCopies += done.qty;
         continue;
       }
-      if (!ev.canAutoSell) continue;
+      // canAutoSell implies a priced evaluation; skip defensively if pricing is missing.
+      if (!ev.canAutoSell || !ev.prices || !ev.fees) continue;
 
       let price = ev.prices.recommended;
       const hint = hints.get(cand.characterId);
@@ -231,7 +232,7 @@ export async function executeAutoSell(dashboard: any, ledger?: CardLedger, optio
         if (created?.id) state.previousActiveListings.set(String(created.id), info);
         await appendJournal(
           'sell',
-          `Mise en vente ${ev.sellTier === 'fast' ? '⚡ rapide' : ev.sellTier === 'patient' ? 'patiente' : 'auto'} : ${cand.name} [${cand.rarity}] à ${price} ◆ (net +${ev.fees.netProceeds} ◆ · prob 24h ${ev.saleProb.p24h}%)`
+          `Mise en vente ${ev.sellTier === 'fast' ? '⚡ rapide' : ev.sellTier === 'patient' ? 'patiente' : 'auto'} : ${cand.name} [${cand.rarity}] à ${price} ◆ (net +${ev.fees.netProceeds} ◆ · prob 24h ${ev.saleProb?.p24h ?? '?'}%)`
         );
       } catch (err: any) {
         book.release(cand.characterId, 1, 'list');

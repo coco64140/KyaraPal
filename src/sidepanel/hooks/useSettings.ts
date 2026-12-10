@@ -8,7 +8,7 @@ export function useSettings() {
   const [settings, setSettings] = useState<KyaraSettings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
-    chrome.storage.local.get('settings').then((stored: any) => {
+    void chrome.storage.local.get('settings').then((stored: any) => {
       if (stored.settings) {
         const merged = normalizeSettings(stored.settings);
         if (hydrated) return;

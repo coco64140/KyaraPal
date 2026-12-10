@@ -1,13 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import { createChromeShim } from './chrome-shim';
 
 interface PreloadInfo {
   accountId: string;
   role: 'kyara' | 'games' | 'cockpit';
-  extensionDir: string;
   version: string;
+  /** content.js source, provided by main because sandboxed preloads cannot read files. */
+  contentScript: string;
 }
 
 const info = ipcRenderer.sendSync('km:preload:get-context') as PreloadInfo | null;
@@ -39,10 +38,9 @@ if (info && info.accountId) {
     };
     const injectContentScript = () => {
       try {
-        const contentPath = path.join(info.extensionDir, 'content', 'content.js');
-        if (!fs.existsSync(contentPath)) return;
-        const code = fs.readFileSync(contentPath, 'utf8');
-        (0, eval)(code);
+        if (!info.contentScript) return;
+        // oxlint-disable-next-line no-eval -- runs the bundled extension content script in the isolated world
+        (0, eval)(info.contentScript);
       } catch (err) {
         console.warn('[Kyara Desktop] Content injection error:', err);
       }

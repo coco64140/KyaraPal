@@ -347,7 +347,7 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
 let settingsQueue = Promise.resolve();
 
 chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.MessageSender, sendResponse: (res: any) => void) => {
-  (async () => {
+  void (async () => {
     try {
       if (!message || typeof message.type !== 'string') {
         sendResponse({ ok: false, error: 'Message invalide' });
@@ -377,7 +377,7 @@ chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.Messa
       if (message.type === 'km:save-settings') {
         const turn = settingsQueue.then(async () => {
           const stored = await chrome.storage.local.get('settings');
-          await chrome.storage.local.set({ settings: mergeSettings(stored.settings, message.settings || {}) });
+          await chrome.storage.local.set({ settings: mergeSettings((stored.settings as Partial<KyaraSettings> | undefined) || {}, message.settings || {}) });
         });
         settingsQueue = turn.catch(() => {});
         await turn;

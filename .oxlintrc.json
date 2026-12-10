@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "react",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": false
+      }
+    ],
+    "react/set-state-in-effect": "warn",
+    "react-hooks/exhaustive-deps": "warn",
+    "react/purity": "warn",
+    "react/refs": "warn",
+    "react/immutability": "warn",
+    "typescript/no-base-to-string": "warn"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "desktop/dist/**",
+    "desktop/release/**",
+    "desktop/resources/**",
+    "mobile/**",
+    "promo/**",
+    "**/*.js",
+    "**/*.cjs",
+    "**/*.mjs"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "**/tests/**",
+        "tests/**"
+      ],
+      "rules": {
+        "typescript/no-implied-eval": "off",
+        "typescript/no-base-to-string": "off",
+        "typescript/no-explicit-any": "off",
+        "typescript/no-this-alias": "off"
+      }
+    }
+  ]
+}

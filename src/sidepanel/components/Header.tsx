@@ -29,7 +29,7 @@ export const Header: React.FC<HeaderProps> = ({ dashboard, loading, onRefresh })
   const openFullscreen = () => {
     const manifest = chrome.runtime?.getManifest?.();
     const defaultPath = manifest?.side_panel?.default_path || 'sidepanel/index.html';
-    chrome.tabs.create({ url: chrome.runtime.getURL(`${defaultPath}?mode=full`) });
+    void chrome.tabs.create({ url: chrome.runtime.getURL(`${defaultPath}?mode=full`) });
   };
 
   const closeOverlay = () => {

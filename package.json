@@ -25,6 +25,8 @@
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "check": "tsc --noEmit",
+    "lint": "oxlint --type-aware src tests",
+    "lint:desktop": "oxlint --type-aware desktop/src desktop/tests",
     "package:cws": "node scripts/package-cws.mjs",
     "token:cws": "node scripts/get-cws-refresh-token.mjs",
     "release": "npm version patch && git push origin main --tags",
@@ -44,6 +46,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
     "esbuild": "^0.28.2",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"

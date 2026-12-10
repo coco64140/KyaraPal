@@ -7,7 +7,7 @@ export function useJournal() {
   const [buyHistory, setBuyHistory] = useState<BuyHistoryItem[]>([]);
 
   useEffect(() => {
-    chrome.storage.local.get(['kmJournal', 'kmBuyHistory']).then((stored) => {
+    void chrome.storage.local.get(['kmJournal', 'kmBuyHistory']).then((stored) => {
       if (Array.isArray(stored.kmJournal)) setJournal(stored.kmJournal);
       if (Array.isArray(stored.kmBuyHistory)) setBuyHistory(stored.kmBuyHistory);
     });
@@ -55,7 +55,7 @@ export function useCumulativeStats() {
   const [stats, setStats] = useState<CumulativeStats>(DEFAULT_CUMULATIVE_STATS);
 
   useEffect(() => {
-    chrome.storage.local.get('kmCumulativeStats').then((stored: any) => {
+    void chrome.storage.local.get('kmCumulativeStats').then((stored: any) => {
       if (stored.kmCumulativeStats) {
         setStats({ ...DEFAULT_CUMULATIVE_STATS, ...(stored.kmCumulativeStats as CumulativeStats) });
       }

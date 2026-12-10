@@ -35,7 +35,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
   const [catalogList, setCatalogList] = useState<any[]>([]);
 
   React.useEffect(() => {
-    chrome.storage?.local?.get('kmCatalogCache').then((stored: any) => {
+    void chrome.storage?.local?.get('kmCatalogCache').then((stored: any) => {
       if (Array.isArray(stored?.kmCatalogCache?.list)) setCatalogList(stored.kmCatalogCache.list);
     });
     const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {

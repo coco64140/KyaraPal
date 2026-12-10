@@ -5,7 +5,7 @@ export function useBestPulls() {
   const [bestPulls, setBestPulls] = useState<AutopilotPullRecord[]>([]);
 
   useEffect(() => {
-    chrome.storage.local.get('kmBestPulls').then((stored) => {
+    void chrome.storage.local.get('kmBestPulls').then((stored) => {
       if (Array.isArray(stored.kmBestPulls)) {
         setBestPulls(stored.kmBestPulls);
       }

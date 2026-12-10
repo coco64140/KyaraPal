@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import type { AccountMode, CockpitDrawerBounds, ViewportBounds } from '../shared/types';
+import { isExtensionBundleUrl } from './ipc-guard';
 
 export const BG_FREEZE_CSS = `
 *, *::before, *::after {
@@ -150,7 +151,8 @@ export class AccountViewsManager {
         partition: `persist:kyara-acc-${accountId}`,
         preload: this.kyaraPreloadPath,
         contextIsolation: true,
-        sandbox: false,
+        sandbox: true,
+        // Runs the (sandboxed) preload in km-ext:// overlay iframes; main-side IPC checks reject other frames.
         nodeIntegrationInSubFrames: true,
         backgroundThrottling: false
       }
@@ -193,6 +195,10 @@ export class AccountViewsManager {
       }
       return { action: 'deny' };
     });
+    // Kyara views may follow https redirects (e.g. third-party login) but never load local or custom schemes.
+    wc.on('will-navigate', (ev, url) => {
+      if (!/^https:/i.test(url)) ev.preventDefault();
+    });
 
     wc.on('did-start-loading', () => onPatch({ loading: true, lastError: null }));
     wc.on('did-stop-loading', () => onPatch({ loading: false, url: wc.getURL() || KYARA_HOME }));
@@ -233,7 +239,8 @@ export class AccountViewsManager {
         partition: `persist:kyara-acc-${accountId}`,
         preload: this.kyaraPreloadPath,
         contextIsolation: true,
-        sandbox: false,
+        sandbox: true,
+        // Runs the (sandboxed) preload in km-ext:// overlay iframes; main-side IPC checks reject other frames.
         nodeIntegrationInSubFrames: true,
         backgroundThrottling: false
       }
@@ -283,7 +290,7 @@ export class AccountViewsManager {
       webPreferences: {
         preload: this.cockpitPreloadPath,
         contextIsolation: true,
-        sandbox: false,
+        sandbox: true,
         backgroundThrottling: true
       }
     });
@@ -295,6 +302,9 @@ export class AccountViewsManager {
     cv.webContents.setWindowOpenHandler(({ url: openUrl }) => {
       if (/^https?:/i.test(openUrl)) this.onOpenExternal(openUrl);
       return { action: 'deny' };
+    });
+    cv.webContents.on('will-navigate', (ev, navUrl) => {
+      if (!isExtensionBundleUrl(navUrl)) ev.preventDefault();
     });
     cv.webContents.on('destroyed', () => this.contextByWcId.delete(wcId));
     this.ensureAttachedHidden(cv);

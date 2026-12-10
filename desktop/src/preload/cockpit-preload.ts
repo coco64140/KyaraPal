@@ -4,7 +4,6 @@ import { createChromeShim } from './chrome-shim';
 interface PreloadInfo {
   accountId: string;
   role: 'kyara' | 'games' | 'cockpit';
-  extensionDir: string;
   version: string;
 }
 

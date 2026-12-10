@@ -12,7 +12,7 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
     status === 'waiting' ||
     status === 'installing' ||
     status === 'updated' ||
-    (status === 'available' && Boolean(update?.availableVersion) && update?.dismissedVersion !== update.availableVersion);
+    (status === 'available' && Boolean(update?.availableVersion) && update?.dismissedVersion !== update?.availableVersion);
 
   dot?.classList.toggle('has-update', Boolean(hasVisibleUpdate));
   if (!toast) return;

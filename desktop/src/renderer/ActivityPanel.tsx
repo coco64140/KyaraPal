@@ -111,7 +111,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, onInspec
   const isMulti = accounts.length >= 2;
 
   const bestPulls = useMemo(() => {
-    const merged: Array<any & { accountName: string }> = [];
+    const merged: Array<Record<string, any> & { accountName: string }> = [];
     for (const s of accounts) {
       const pulls = s.bestPulls.length ? s.bestPulls : s.dashboard?.bestPulls || [];
       for (const p of pulls) merged.push({ ...p, accountName: s.account.name });
@@ -123,7 +123,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, onInspec
   }, [accounts, rarityFilter]);
 
   const journal = useMemo(() => {
-    const rows: Array<any & { accountName: string; highlight: ActivityHighlight }> = [];
+    const rows: Array<Record<string, any> & { accountName: string; highlight: ActivityHighlight }> = [];
     for (const s of accounts) {
       if (journalAccountId !== 'ALL' && s.account.id !== journalAccountId) continue;
       for (const entry of s.journal || []) {

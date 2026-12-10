@@ -57,6 +57,7 @@ async function storeUpdate(patch: Partial<UpdateState>): Promise<void> {
   const { kmUpdate } = await readUpdate();
   const cwsManaged = isCwsManaged();
   const next: UpdateState = {
+    status: 'idle',
     cwsInstall: cwsManaged,
     cwsUrl: getCwsStoreUrl(),
     ...kmUpdate,

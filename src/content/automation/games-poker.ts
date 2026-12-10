@@ -44,7 +44,7 @@ function lookupCatalogEntry(
   cardId: number | null,
   name: string,
   catalogById?: Map<number, any>
-): any | null {
+): any {
   if (!catalogById || !catalogById.size) return null;
   if (cardId !== null && catalogById.has(cardId)) return catalogById.get(cardId);
   const norm = normalizeName(name);

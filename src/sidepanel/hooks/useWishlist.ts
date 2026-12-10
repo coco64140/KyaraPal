@@ -6,7 +6,7 @@ export function useWishlist() {
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
 
   useEffect(() => {
-    chrome.storage.local.get('kmWishlist').then((stored) => {
+    void chrome.storage.local.get('kmWishlist').then((stored) => {
       if (Array.isArray(stored.kmWishlist)) {
         setWishlist(stored.kmWishlist);
       }

@@ -12,6 +12,7 @@ import { AutoTraderService } from './auto-trader';
 import { DesktopUpdater } from './updater';
 import { registerIpc } from './ipc';
 import { isKyaraHttpsUrl } from './ipc-guard';
+import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import type { AccountSnapshot, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 protocol.registerSchemesAsPrivileged([
@@ -71,6 +72,13 @@ async function boot(): Promise<void> {
 
   const { desktopRoot, extensionDir, preloadDir, rendererHtml } = resolvePaths();
   registerExtensionProtocol(extensionDir);
+
+  try {
+    const imported = importLegacyUserData(app.getPath('userData'), path.join(app.getPath('appData'), LEGACY_DIR_NAME));
+    if (imported !== 'already-initialized') console.info('[KyaraPal] Import Kyara Manager :', imported);
+  } catch (err) {
+    console.warn('[KyaraPal] Import Kyara Manager impossible :', err);
+  }
 
   const store = new AccountStore(app.getPath('userData'), { asyncLocalPersist: true });
   const bridge = new ChromeBridge(store);

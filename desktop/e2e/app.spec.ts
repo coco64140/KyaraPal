@@ -19,7 +19,10 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app?.close();
+  // The app may keep running in the tray: give it a few seconds to quit, then kill it.
+  const proc = app?.process();
+  await Promise.race([app?.close(), new Promise((r) => setTimeout(r, 10_000))]).catch(() => {});
+  if (proc && proc.exitCode === null) proc.kill('SIGKILL');
   await fake?.close();
   fs.rmSync(profileDir, { recursive: true, force: true });
 });

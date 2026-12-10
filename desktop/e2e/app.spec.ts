@@ -21,8 +21,11 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   // The app may keep running in the tray: give it a few seconds to quit, then kill it.
   const proc = app?.process();
+  // app.exit skips quit handlers (tray, persistence flush) that can stall under xvfb.
+  await app?.evaluate(({ app: electronApp }) => { setTimeout(() => electronApp.exit(0), 50); }).catch(() => {});
   await Promise.race([app?.close(), new Promise((r) => setTimeout(r, 10_000))]).catch(() => {});
-  if (proc && proc.exitCode === null) proc.kill('SIGKILL');
+  if (proc && proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+  console.log(`[e2e] teardown: exitCode=${proc?.exitCode} signal=${proc?.signalCode}`);
   await fake?.close();
   fs.rmSync(profileDir, { recursive: true, force: true });
 });

@@ -128,7 +128,7 @@ fun BatteryOptimizationBanner(onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Autoriser le farming écran éteint", color = cs.onSurface, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "Touchez ici pour passer Kyara Manager en « Sans restriction » sur Android / Nothing OS.",
+                    text = "Touchez ici pour passer KyaraPal en « Sans restriction » sur Android / Nothing OS.",
                     color = cs.onSurfaceVariant,
                     fontSize = 11.5.sp
                 )

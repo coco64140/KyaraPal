@@ -77,7 +77,7 @@ function buildContext(dashboard: any, wishlist: any[], pinnedCards: number[], se
 
 /**
  * Attaches a non-intrusive MutationObserver that annotates `/wiki/<id>` links
- * and injects contextual Kyara Manager tactical bars across kyara.games routes.
+ * and injects contextual KyaraPal tactical bars across kyara.games routes.
  */
 export function setupInPageEnhancer(): () => void {
   let ctx: EnhancerContext = {

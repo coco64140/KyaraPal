@@ -29,7 +29,7 @@ let pendingDedicatedTabClose = false;
 let lastWorkerGamesShouldClose = false;
 
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch((err) => {
-  console.warn('[Kyara Manager] setPanelBehavior warning:', err);
+  console.warn('[KyaraPal] setPanelBehavior warning:', err);
 });
 
 async function ensureAlarm(): Promise<void> {
@@ -48,7 +48,7 @@ async function updateBadgeFromState(): Promise<void> {
       await chrome.action.setBadgeBackgroundColor({ color: '#ff4d2e' });
     }
   } catch (err) {
-    console.warn('[Kyara Manager] Badge update failed:', err);
+    console.warn('[KyaraPal] Badge update failed:', err);
   }
 }
 
@@ -77,7 +77,7 @@ async function injectContentScriptIfNeeded(tabId: number): Promise<boolean> {
       }
       return true;
     } catch (err) {
-      console.warn('[Kyara Manager] Auto-inject failed on tab', tabId, err);
+      console.warn('[KyaraPal] Auto-inject failed on tab', tabId, err);
       return false;
     }
   })().finally(() => injections.delete(tabId));
@@ -211,7 +211,7 @@ async function showDesktopNotification(title: string, message: string, idPrefix 
       message
     });
   } catch (err) {
-    console.warn('[Kyara Manager] Notification error:', err);
+    console.warn('[KyaraPal] Notification error:', err);
   }
 }
 
@@ -401,7 +401,7 @@ chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.Messa
 
       if (message.type === 'km:notify') {
         await showDesktopNotification(
-          message.title || 'Kyara Manager',
+          message.title || 'KyaraPal',
           message.message || '',
           message.idPrefix || 'km'
         );

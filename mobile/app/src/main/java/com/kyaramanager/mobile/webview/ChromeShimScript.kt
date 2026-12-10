@@ -178,7 +178,7 @@ object ChromeShimScript {
   }
 
   const manifest = {
-    name: 'Kyara Manager',
+    name: 'KyaraPal',
     version: $verJson,
     side_panel: { default_path: 'sidepanel/index.html' }
   };
@@ -222,7 +222,7 @@ object ChromeShimScript {
     },
     notifications: {
       create(_id, opts) {
-        const msg = { type: 'km:notify', title: opts?.title || 'Kyara Manager', message: opts?.message || '' };
+        const msg = { type: 'km:notify', title: opts?.title || 'KyaraPal', message: opts?.message || '' };
         return callNative((id) => window.__kmNative.runtimeSendMessage(id, JSON.stringify(msg)));
       }
     }

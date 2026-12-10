@@ -31,7 +31,7 @@ export function parseExtensionMigrationJson(rawText: string): ParsedExtensionMig
       : null;
 
   if (!rawSettings) {
-    return { ok: false, error: 'Aucun réglage Kyara Manager trouvé dans ce JSON.' };
+    return { ok: false, error: 'Aucun réglage KyaraPal ou Kyara Manager trouvé dans ce JSON.' };
   }
 
   const settings = { ...rawSettings };

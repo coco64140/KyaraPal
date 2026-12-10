@@ -25,7 +25,7 @@ async function resolvePackDisplayName(packId?: string, detail?: any): Promise<st
   return 'Booster Live';
 }
 
-function initKyaraManager(): void {
+function initKyaraPal(): void {
   const version = chrome.runtime.getManifest().version;
   const host = globalThis as typeof globalThis & { __kyaraManagerRuntime?: { version: string; dispose: () => void } };
   host.__kyaraManagerRuntime?.dispose();
@@ -130,7 +130,7 @@ function initKyaraManager(): void {
     if (!isAndroidMobile && !disposed && state.currentSettings.masterEnabled && dashboard?.authenticated) {
       void runAutomationCycle({ manual: false });
     }
-  })().catch((err) => console.warn('[Kyara Manager] Initialisation impossible :', err));
+  })().catch((err) => console.warn('[KyaraPal] Initialisation impossible :', err));
 }
 
-initKyaraManager();
+initKyaraPal();

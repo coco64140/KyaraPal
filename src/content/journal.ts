@@ -81,7 +81,7 @@ export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = 
       await chrome.storage.local.set({ kmCumulativeStats: updated });
       return updated;
     } catch (err) {
-      console.warn('[KyaraManager] Failed to record cumulative metric:', err);
+      console.warn('[KyaraPal] Failed to record cumulative metric:', err);
       return null;
     }
   });
@@ -130,7 +130,7 @@ export async function appendJournal(kind: string, text: string, details: any = n
       }
       await chrome.storage.local.set(patch);
     } catch (err) {
-      console.warn('[KyaraManager] Journal write error:', err);
+      console.warn('[KyaraPal] Journal write error:', err);
     }
   });
 }

@@ -53,7 +53,7 @@ export const fr: Record<string, any> = {
 
       // ROI Dashboard
       roiTitle: "Tableau de bord des gains (ROI)",
-      roiSubtitle: "Gains nets cumulés générés par Kyara Manager",
+      roiSubtitle: "Gains nets cumulés générés par KyaraPal",
       roiTotalChakra: "CHAKRA TOTAL GÉNÉRÉ",
       roiSales: "VENTES MARCHÉ",
       roiRecycle: "RECYCLAGES",
@@ -232,7 +232,7 @@ export const fr: Record<string, any> = {
       groupLanguage: "文 · Langue / Language / Idioma",
       languageLabel: "Langue de l'interface",
       optLangTitle: "Langue de l'interface",
-      optLangDesc: "Choisissez la langue d'affichage de Kyara Manager",
+      optLangDesc: "Choisissez la langue d'affichage de KyaraPal",
       optLangAuto: "Automatique (Langue de Kyara)",
       optLangFr: "Français",
       optLangEn: "English",

@@ -1,5 +1,5 @@
-appId: com.kyara.manager.desktop
-productName: Kyara Manager Desktop
+appId: com.kyarapal.desktop
+productName: KyaraPal
 afterPack: ./scripts/after-pack.cjs
 directories:
   output: release
@@ -12,12 +12,12 @@ extraResources:
     to: extension
 publish:
   provider: generic
-  url: https://github.com/H1B0B0/kyara-manager/releases/download/desktop-latest
+  url: https://github.com/Nodaskyy/KyaraPal/releases/download/desktop-latest
 mac:
   category: public.app-category.games
   identity: null
   icon: resources/icon.png
-  artifactName: Kyara-Manager-Desktop-${version}-mac-${arch}.${ext}
+  artifactName: KyaraPal-${version}-mac-${arch}.${ext}
   target:
     - target: zip
       arch:
@@ -29,7 +29,7 @@ mac:
         - x64
 win:
   icon: resources/icon.png
-  artifactName: Kyara-Manager-Desktop-${version}-win-${arch}.${ext}
+  artifactName: KyaraPal-${version}-win-${arch}.${ext}
   target:
     - target: nsis
       arch:

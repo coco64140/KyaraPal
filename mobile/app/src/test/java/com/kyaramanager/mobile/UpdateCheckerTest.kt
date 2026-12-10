@@ -15,15 +15,15 @@ class UpdateCheckerTest {
                 200,
                 """
                 {
-                  "name": "Kyara Manager Mobile v1.2.0",
+                  "name": "KyaraPal Mobile v1.2.0",
                   "tag_name": "mobile-latest",
                   "body": "## Nouveautés\n- Échanges auto inter-comptes natifs\n- Bouclier doublons & historique détaillé\n- Thème Material 3 Expressive + Aurora",
-                  "html_url": "https://github.com/H1B0B0/kyara-manager/releases/tag/mobile-latest",
+                  "html_url": "https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest",
                   "assets": [
                     {
                       "name": "Kyara-Manager-Mobile-1.2.0.apk",
                       "size": 15482880,
-                      "browser_download_url": "https://github.com/H1B0B0/kyara-manager/releases/download/mobile-latest/Kyara-Manager-Mobile-1.2.0.apk"
+                      "browser_download_url": "https://github.com/Nodaskyy/KyaraPal/releases/download/mobile-latest/Kyara-Manager-Mobile-1.2.0.apk"
                     }
                   ]
                 }

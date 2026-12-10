@@ -40,7 +40,7 @@ describe('update lifecycle', () => {
   it('polls GitHub releases silently and supports dismissing available updates', async () => {
     const fetchSpy = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ tag_name: 'v2.9.0', html_url: 'https://github.com/H1B0B0/kyara-manager/releases/tag/v2.9.0', body: 'Optimisations UI' })
+      json: async () => ({ tag_name: 'v2.9.0', html_url: 'https://github.com/Nodaskyy/KyaraPal/releases/tag/v2.9.0', body: 'Optimisations UI' })
     }));
     vi.stubGlobal('fetch', fetchSpy);
     const { data } = mockChrome();
@@ -53,7 +53,7 @@ describe('update lifecycle', () => {
       status: 'available',
       availableVersion: '2.9.0',
       source: 'github',
-      releaseUrl: 'https://github.com/H1B0B0/kyara-manager/releases/tag/v2.9.0'
+      releaseUrl: 'https://github.com/Nodaskyy/KyaraPal/releases/tag/v2.9.0'
     });
 
     await dismissUpdateNotification();
@@ -65,7 +65,7 @@ describe('update lifecycle', () => {
     vi.useFakeTimers();
     const fetchSpy = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ tag_name: 'v2.6.2', html_url: 'https://github.com/H1B0B0/kyara-manager/releases/tag/v2.6.2', body: 'Fix CWS' })
+      json: async () => ({ tag_name: 'v2.6.2', html_url: 'https://github.com/Nodaskyy/KyaraPal/releases/tag/v2.6.2', body: 'Fix CWS' })
     }));
     vi.stubGlobal('fetch', fetchSpy);
     const { chrome, data } = mockChrome();
@@ -413,13 +413,13 @@ describe('floating HUD update toast', () => {
     expect(toast?.classList.contains('km-update-toast--modal')).toBe(true);
     expect(toast?.hidden).toBe(false);
     expect(document.getElementById('km-update-toast-title')?.textContent).toBe(
-      'Kyara Manager se met à jour (v2.6.2)…'
+      'KyaraPal se met à jour (v2.6.2)…'
     );
-    expect(toast?.textContent).toContain('Kyara Manager se met à jour (v2.6.2)…');
+    expect(toast?.textContent).toContain('KyaraPal se met à jour (v2.6.2)…');
   });
 
   it('sends km:update-apply and does not open GitHub URL on CWS install when clicking apply', async () => {
-    const githubReleaseUrl = 'https://github.com/H1B0B0/kyara-manager/releases/tag/v2.6.2';
+    const githubReleaseUrl = 'https://github.com/Nodaskyy/KyaraPal/releases/tag/v2.6.2';
     const availableUpdate = {
       status: 'available',
       availableVersion: '2.6.2',

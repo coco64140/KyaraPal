@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export const DESKTOP_RELEASE_URL = 'https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest';
+export const DESKTOP_RELEASE_URL = 'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
 export const DESKTOP_BANNER_STORAGE_KEY = 'kmDesktopBannerDismissed';
 
 export function shouldShowDesktopPromo(runtimeId: string | undefined, dismissed: boolean): boolean {
@@ -120,7 +120,7 @@ export const DesktopPromoBanner: React.FC = () => {
 
   if (!shouldShowDesktopPromo(runtimeId, dismissed)) {
     return (
-      <div className="desktop-promo-mini" role="region" aria-label="Kyara Manager Desktop">
+      <div className="desktop-promo-mini" role="region" aria-label="KyaraPal">
         <span className="desktop-promo-mini__left">
           <span className="desktop-promo-mini__icon"><MonitorIcon /></span>
           <span className="desktop-promo-mini__label"><b>Kyara Desktop</b> · Farm sans onglet</span>
@@ -140,7 +140,7 @@ export const DesktopPromoBanner: React.FC = () => {
   const platform = detectDesktopPlatformLabel();
 
   return (
-    <section className="desktop-promo-card" role="region" aria-label="Découvrir Kyara Manager Desktop">
+    <section className="desktop-promo-card" role="region" aria-label="Découvrir KyaraPal">
       <div className="desktop-promo-card__head">
         <div className="desktop-promo-card__identity">
           <span className="desktop-promo-card__icon"><MonitorIcon /></span>
@@ -191,7 +191,7 @@ export const DesktopPromoBanner: React.FC = () => {
           type="button"
           className={`desktop-promo-export ${copied ? 'is-copied' : ''}`}
           onClick={() => void handleExportConfig()}
-          title="Copie tes réglages, cartes protégées et envies pour les coller dans Kyara Manager Desktop"
+          title="Copie tes réglages, cartes protégées et envies pour les coller dans KyaraPal"
         >
           {copied ? '✓ Copiée' : 'Copier ma config'}
         </button>

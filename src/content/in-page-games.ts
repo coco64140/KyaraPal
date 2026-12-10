@@ -87,7 +87,7 @@ export function renderGamesBar(ctx: EnhancerContext): void {
   bar.className = 'km-inpage-bar';
   bar.dataset.mini = isMiniGame ? '1' : '0';
   bar.dataset.kmSig = sig;
-  bar.setAttribute('aria-label', 'Kyara Manager — Salle de Jeux');
+  bar.setAttribute('aria-label', 'KyaraPal — Salle de Jeux');
 
   const left = document.createElement('div');
   left.className = 'km-inpage-bar__left';

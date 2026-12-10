@@ -1,4 +1,4 @@
-/* Kyara Manager Desktop — Restrained Native Motion & Reduced-Motion Support */
+/* KyaraPal — Restrained Native Motion & Reduced-Motion Support */
 
 .acc-item, .btn, .pill, .seg-btn, .collection-row, .silent-tab {
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;

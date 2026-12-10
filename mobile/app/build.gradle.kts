@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.kyaramanager.mobile"
+        applicationId = "com.kyarapal.mobile"
         minSdk = 26
         targetSdk = 35
         versionCode = 9

@@ -19,7 +19,7 @@ class OkHttpUpdateClient(
         val req = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "KyaraManagerMobile")
+            .header("User-Agent", "KyaraPalMobile")
             .build()
         client.newCall(req).execute().use { resp ->
             return Pair(resp.code, resp.body?.string() ?: "")
@@ -91,9 +91,9 @@ class UpdateChecker(
 
     companion object {
         const val RELEASE_API_URL =
-            "https://api.github.com/repos/H1B0B0/kyara-manager/releases/tags/mobile-latest"
+            "https://api.github.com/repos/Nodaskyy/KyaraPal/releases/tags/mobile-latest"
         const val RELEASES_PAGE_URL =
-            "https://github.com/H1B0B0/kyara-manager/releases/tag/mobile-latest"
+            "https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest"
 
         private val VERSION_RE = Regex("v?(\\d+\\.\\d+\\.\\d+)")
 

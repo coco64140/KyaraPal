@@ -82,7 +82,7 @@ data class DiscordConfig(
     val relayMemberKey: String = "",
     val displayName: String = "",
     val mentionUserId: String = "",
-    val botUsername: String = "Kyara Manager Mobile ✨",
+    val botUsername: String = "KyaraPal Mobile ✨",
     val rarities: List<String> = listOf("M", "L"),
     val onlyNewCards: Boolean = false,
     val largeImage: Boolean = false,

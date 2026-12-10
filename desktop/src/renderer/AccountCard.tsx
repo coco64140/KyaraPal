@@ -294,7 +294,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
               </div>
               <span className="pilot-row__sub">
                 {!isMasterOn
-                  ? 'Active-le pour laisser Kyara Manager jouer automatiquement.'
+                  ? 'Active-le pour laisser KyaraPal jouer automatiquement.'
                   : isDryRun
                     ? 'Teste dans le journal sans rien vendre ni dépenser.'
                     : buildActiveSummary(settings)}

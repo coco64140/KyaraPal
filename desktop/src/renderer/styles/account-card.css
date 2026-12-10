@@ -1,4 +1,4 @@
-/* Kyara Manager Desktop — Cheerful Game-Companion Account Cards (Self-Contained, Align-Start Grid) */
+/* KyaraPal — Cheerful Game-Companion Account Cards (Self-Contained, Align-Start Grid) */
 .accounts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));

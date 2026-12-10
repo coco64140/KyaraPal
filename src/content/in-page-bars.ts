@@ -122,7 +122,7 @@ function createBar(id: string, kanji: string, titleText: string): {
   const bar = document.createElement('section');
   bar.id = id;
   bar.className = 'km-inpage-bar';
-  bar.setAttribute('aria-label', `Kyara Manager — ${titleText}`);
+  bar.setAttribute('aria-label', `KyaraPal — ${titleText}`);
 
   const left = document.createElement('div');
   left.className = 'km-inpage-bar__left';

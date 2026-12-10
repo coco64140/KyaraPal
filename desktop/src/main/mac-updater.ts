@@ -8,9 +8,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 export const DESKTOP_FEED_BASE_URL =
-  'https://github.com/H1B0B0/kyara-manager/releases/download/desktop-latest';
+  'https://github.com/Nodaskyy/KyaraPal/releases/download/desktop-latest';
 export const DESKTOP_RELEASES_URL =
-  'https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest';
+  'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
 
 export interface MacReleaseManifest {
   version: string;
@@ -134,7 +134,7 @@ export async function validateMacInstallTarget(
     return {
       ok: false,
       reason:
-        'L’application tourne depuis le DMG. Glissez « Kyara Manager Desktop.app » dans Applications puis relancez-la.'
+        'L’application tourne depuis le DMG. Glissez « KyaraPal.app » dans Applications puis relancez-la.'
     };
   }
   if (appBundlePath.includes('/AppTranslocation/')) {

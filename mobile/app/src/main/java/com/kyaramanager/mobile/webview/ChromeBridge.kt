@@ -200,7 +200,7 @@ class ChromeBridge(
         return when (type) {
             "km:notify" -> {
                 h.notifyUser(
-                    message.optString("title", "Kyara Manager"),
+                    message.optString("title", "KyaraPal"),
                     message.optString("message", ""),
                     message.optString("idPrefix", "km")
                 )

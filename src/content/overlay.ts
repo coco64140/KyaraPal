@@ -20,7 +20,7 @@ export function openCockpitOverlay(): void {
   overlay.className = 'km-overlay-backdrop';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', 'Kyara Manager Cockpit');
+  overlay.setAttribute('aria-label', 'KyaraPal Cockpit');
   overlay.tabIndex = -1;
 
   const shell = document.createElement('div');
@@ -30,7 +30,7 @@ export function openCockpitOverlay(): void {
   iframe.className = 'km-overlay-iframe';
   const defaultPath = chrome.runtime.getManifest?.()?.side_panel?.default_path || 'sidepanel/index.html';
   iframe.src = chrome.runtime.getURL(`${defaultPath}?mode=overlay`);
-  iframe.title = 'Kyara Manager Cockpit';
+  iframe.title = 'KyaraPal Cockpit';
 
   shell.appendChild(iframe);
   overlay.appendChild(shell);

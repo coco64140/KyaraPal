@@ -1,11 +1,11 @@
 {
-  "name": "kyara-manager-desktop",
+  "name": "kyarapal-desktop",
   "version": "1.3.4",
   "private": true,
-  "description": "Application desktop multi-comptes silencieuse et hybride pour Kyara Manager.",
+  "description": "Application desktop multi-comptes silencieuse et hybride pour KyaraPal.",
   "main": "dist/main/index.js",
   "type": "module",
-  "author": "H1B0B0",
+  "author": "Nodaskyy",
   "license": "MIT",
   "scripts": {
     "dev": "node scripts/build.mjs --extension-only && electron .",

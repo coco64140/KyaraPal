@@ -89,7 +89,7 @@ export function createChromeShim(ipcRenderer: IpcRenderer, ctx: ChromeShimContex
   });
 
   const manifest = {
-    name: 'Kyara Manager',
+    name: 'KyaraPal',
     version: ctx.version,
     side_panel: { default_path: 'sidepanel/index.html' }
   };
@@ -151,7 +151,7 @@ export function createChromeShim(ipcRenderer: IpcRenderer, ctx: ChromeShimContex
         return ipcRenderer.invoke('km:chrome:runtime-send-message', {
           accountId: ctx.accountId,
           role: ctx.role,
-          message: { type: 'km:notify', title: opts?.title || 'Kyara Manager', message: opts?.message || '' }
+          message: { type: 'km:notify', title: opts?.title || 'KyaraPal', message: opts?.message || '' }
         });
       }
     }

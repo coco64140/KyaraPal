@@ -8,7 +8,7 @@ import {
 } from '../src/sidepanel/components/DesktopPromoBanner';
 
 describe('DesktopPromoBanner', () => {
-  it('hides promo banner inside Kyara Manager Desktop and when dismissed by user', () => {
+  it('hides promo banner inside KyaraPal and when dismissed by user', () => {
     expect(shouldShowDesktopPromo('kyara-manager-desktop', false)).toBe(false);
     expect(shouldShowDesktopPromo('abcdefgchromeext', true)).toBe(false);
     expect(shouldShowDesktopPromo('abcdefgchromeext', false)).toBe(true);

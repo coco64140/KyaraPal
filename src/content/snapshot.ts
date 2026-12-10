@@ -177,7 +177,7 @@ async function buildDashboardSnapshot({
 
   const me = bootstrap?.me || bootstrap;
   if (!me || !me.id) {
-    return commitUnauth('Connecte-toi à ton compte sur kyara.games pour activer Kyara Manager.');
+    return commitUnauth('Connecte-toi à ton compte sur kyara.games pour activer KyaraPal.');
   }
   if (isGuestKyaraAccount(me)) {
     return commitUnauth(

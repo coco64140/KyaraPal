@@ -126,14 +126,14 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
       : `Mise à jour v${update?.availableVersion || versionBadge} prête sur Chrome Web Store. Fin de l’action en cours avant le rechargement automatique…`;
 
   const titleByStatus: Record<UpdateState['status'], string> = {
-    idle: `Kyara Manager v${versionBadge}`,
+    idle: `KyaraPal v${versionBadge}`,
     checking: 'Vérification Chrome Web Store…',
     available: alwaysShow
       ? `Nouvelle mise à jour disponible — v${update?.availableVersion || versionBadge}`
       : 'Nouvelle mise à jour disponible',
-    waiting: 'Kyara Manager se met à jour…',
-    installing: 'Kyara Manager se met à jour…',
-    updated: `Kyara Manager a été mis à jour (v${update?.currentVersion || versionBadge})`,
+    waiting: 'KyaraPal se met à jour…',
+    installing: 'KyaraPal se met à jour…',
+    updated: `KyaraPal a été mis à jour (v${update?.currentVersion || versionBadge})`,
     no_update: `Version v${versionBadge} à jour`,
     throttled: 'Vérification déjà effectuée',
     error: 'Échec de vérification de mise à jour'

@@ -56,7 +56,7 @@ object KyaraNotificationHelper {
 
         val updatesChannel = NotificationChannel(
             CHANNEL_UPDATES_ID,
-            "Mises à jour Kyara Manager",
+            "Mises à jour KyaraPal",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Prévient lorsqu'une nouvelle version APK est disponible."
@@ -91,7 +91,7 @@ object KyaraNotificationHelper {
         val title = if (activePilots > 0) {
             "Pilote actif · $activePilots/$totalAccounts compte(s)"
         } else {
-            "Kyara Manager en veille · $totalAccounts compte(s)"
+            "KyaraPal en veille · $totalAccounts compte(s)"
         }
         val ecoSuffix = if (ecoMode) " · Éco" else ""
         val cycleSuffix = if (lastCycleAtMs > 0L) {
@@ -163,7 +163,7 @@ object KyaraNotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES_ID)
             .setSmallIcon(R.drawable.ic_stat_kyara)
             .setContentTitle("Nouvelle version v${info.latestVersion} disponible")
-            .setContentText("Touchez pour télécharger et installer Kyara Manager$sizeSuffix.")
+            .setContentText("Touchez pour télécharger et installer KyaraPal$sizeSuffix.")
             .setAutoCancel(true)
             .setContentIntent(openIntent)
             .build()
@@ -175,7 +175,7 @@ object KyaraNotificationHelper {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         val notification = NotificationCompat.Builder(context, CHANNEL_DROPS_ID)
             .setSmallIcon(R.drawable.ic_stat_kyara)
-            .setContentTitle(title.ifBlank { "Kyara Manager" })
+            .setContentTitle(title.ifBlank { "KyaraPal" })
             .setContentText(message)
             .setAutoCancel(true)
             .build()

@@ -39,7 +39,7 @@ class ApkSelfUpdater(
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.android.package-archive, application/octet-stream, */*")
-            .header("User-Agent", "KyaraManagerMobile")
+            .header("User-Agent", "KyaraPalMobile")
             .build()
 
         client.newCall(request).execute().use { resp ->

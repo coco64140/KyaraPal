@@ -8,7 +8,7 @@ const clientSecret = process.argv[3] || process.env.CHROME_CLIENT_SECRET;
 if (!clientId || !clientSecret) {
   console.log(`
 ══════════════════════════════════════════════════════════════════
-🔑 Kyara Manager — Générateur de Refresh Token Chrome Web Store
+🔑 KyaraPal — Générateur de Refresh Token Chrome Web Store
 ══════════════════════════════════════════════════════════════════
 
 Usage :

@@ -9,7 +9,7 @@ Seule la dernière version publiée sur la branche `main` et sur le Chrome Web S
 | 1.1.x   | :white_check_mark: |
 | < 1.1.0 | :x:                |
 
-## Modèle de sécurité de Kyara Manager
+## Modèle de sécurité de KyaraPal
 
 - **Exécution 100 % locale** : Toutes les données de configuration et d'analyse résident dans `chrome.storage.local`.
 - **Périmètre d'hôte restreint** : Les permissions réseau (`host_permissions`) et d'injection (`content_scripts`) sont strictement limitées à `https://kyara.games/*`.
@@ -22,7 +22,7 @@ Si vous identifiez une faille de sécurité (par exemple : injection XSS dans le
 
 1. **Ne publiez pas d'issue publique immédiate** contenant un exploit fonctionnel.
 2. Utilisez la fonctionnalité **Report a vulnerability** (Security Advisories privées) du dépôt GitHub :  
-   `https://github.com/H1B0B0/kyara-manager/security/advisories/new`
+   `https://github.com/Nodaskyy/KyaraPal/security/advisories/new`
 3. Décrivez clairement :
    - Les étapes de reproduction ;
    - Le composant impacté (`content/content.js`, `background/service-worker.js`, `sidepanel/sidepanel.js`, `lib/analytics.js`) ;

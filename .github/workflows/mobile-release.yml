@@ -1,4 +1,4 @@
-name: CI & Release Kyara Manager Mobile (Android)
+name: CI & Release KyaraPal Mobile (Android)
 
 on:
   push:
@@ -120,7 +120,7 @@ jobs:
           LATEST_URL="https://github.com/${{ github.repository }}/releases/download/mobile-latest"
 
           cat <<EOF > version-notes.md
-          ### Téléchargement direct — Kyara Manager Mobile v${VERSION} (Android)
+          ### Téléchargement direct — KyaraPal Mobile v${VERSION} (Android)
 
           | Plateforme | Fichier | Téléchargement |
           | :--- | :--- | :--- |
@@ -144,7 +144,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/mobile-v') && github.ref_name || format('mobile-v{0}', steps.ver.outputs.version) }}
-          name: Kyara Manager Mobile v${{ steps.ver.outputs.version }}
+          name: KyaraPal Mobile v${{ steps.ver.outputs.version }}
           draft: false
           prerelease: false
           make_latest: false
@@ -166,9 +166,9 @@ jobs:
                 gh release delete-asset "$TAG" "$asset" --yes
               fi
             done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
-            gh release edit "$TAG" --title "Kyara Manager Mobile v${VERSION} (Dernière version)" --notes-file latest-notes.md --latest=false
+            gh release edit "$TAG" --title "KyaraPal Mobile v${VERSION} (Dernière version)" --notes-file latest-notes.md --latest=false
           else
-            gh release create "$TAG" mobile-artifacts/* --target "$TARGET" --title "Kyara Manager Mobile v${VERSION} (Dernière version)" --notes-file latest-notes.md --latest=false
+            gh release create "$TAG" mobile-artifacts/* --target "$TARGET" --title "KyaraPal Mobile v${VERSION} (Dernière version)" --notes-file latest-notes.md --latest=false
           fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

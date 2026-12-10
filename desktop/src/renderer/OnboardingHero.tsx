@@ -11,7 +11,7 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({ onConnectFirstAc
     <div className="onboarding-wrap">
       <section className="onboarding-hero" aria-labelledby="onboarding-title">
         <div>
-          <h1 id="onboarding-title" className="onboarding-hero__title">Bienvenue sur Kyara Manager</h1>
+          <h1 id="onboarding-title" className="onboarding-hero__title">Bienvenue sur KyaraPal</h1>
           <p className="onboarding-hero__sub">
             Automatise tes boosters gratuits, vends tes doublons et suis ta collection Kyara — pendant que tu fais autre chose.
           </p>

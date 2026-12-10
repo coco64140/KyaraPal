@@ -31,7 +31,7 @@ import type {
 } from '../shared/types';
 
 const ACCOUNT_MODES: readonly AccountMode[] = ['silent', 'hybrid', 'manual'];
-const PROJECT_URL_PREFIX = 'https://github.com/H1B0B0/kyara-manager';
+const PROJECT_URL_PREFIX = 'https://github.com/Nodaskyy/KyaraPal';
 
 export interface IpcDeps {
   store: AccountStore;

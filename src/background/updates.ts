@@ -1,6 +1,6 @@
 import type { UpdateState } from '../types/updates';
 
-const GITHUB_RELEASE_API = 'https://api.github.com/repos/H1B0B0/kyara-manager/releases/latest';
+const GITHUB_RELEASE_API = 'https://api.github.com/repos/Nodaskyy/KyaraPal/releases/latest';
 const REMOTE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 const CWS_AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const CWS_PENDING_AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -219,7 +219,7 @@ export function applyPendingUpdate(): Promise<void> {
       return;
     }
     await storeUpdate({ status: 'installing', cwsPending: false, cwsReady: true });
-    // Keep the "Kyara Manager se met à jour" modal visible before reloading extension contexts.
+    // Keep the "KyaraPal se met à jour" modal visible before reloading extension contexts.
     await new Promise((resolve) => setTimeout(resolve, RELOAD_MODAL_DELAY_MS));
     chrome.runtime.reload();
   })().finally(() => { applying = null; });

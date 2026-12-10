@@ -1,6 +1,6 @@
-# Guide de Contribution — Kyara Manager
+# Guide de Contribution — KyaraPal
 
-Merci de votre intérêt pour **Kyara Manager** ! Ce document détaille le flux de développement local, l'architecture du projet et les conventions à respecter pour proposer une Pull Request.
+Merci de votre intérêt pour **KyaraPal** ! Ce document détaille le flux de développement local, l'architecture du projet et les conventions à respecter pour proposer une Pull Request.
 
 ---
 
@@ -18,13 +18,13 @@ Aucune étape de transpilation (Webpack/Vite) n'est requise : l'extension utilis
 
 1. Clonez le dépôt :
    ```bash
-   git clone https://github.com/H1B0B0/kyara-manager.git
+   git clone https://github.com/Nodaskyy/KyaraPal.git
    cd kyara-manager
    ```
 2. Ouvrez Chrome et accédez à `chrome://extensions`.
 3. Activez le **Mode développeur** (en haut à droite).
 4. Cliquez sur **Charger l'extension non empaquetée** (*Load unpacked*) et sélectionnez le dossier racine `kyara-manager/`.
-5. Connectez-vous sur [https://kyara.games](https://kyara.games) puis ouvrez le panneau latéral **Kyara Manager**.
+5. Connectez-vous sur [https://kyara.games](https://kyara.games) puis ouvrez le panneau latéral **KyaraPal**.
 
 ---
 

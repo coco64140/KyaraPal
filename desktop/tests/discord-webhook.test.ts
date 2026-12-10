@@ -60,7 +60,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
     };
 
     const compactPayload = buildDiscordWebhookPayload(compactCfg, drop);
-    expect(compactPayload.username).toBe('Kyara Manager ✨');
+    expect(compactPayload.username).toBe('KyaraPal ✨');
     expect(compactPayload.allowed_mentions).toEqual({ parse: [], users: ['999'] });
     expect(compactPayload.embeds[0].color).toBe(0xf43f5e);
     expect(compactPayload.embeds[0].url).toBe('https://kyara.games/wiki/40');
@@ -85,9 +85,9 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       validateDiscordEndpoint({
         ...DEFAULT_DISCORD_CONFIG,
         mode: 'relay',
-        relayUrl: 'https://kyara-drops.workers.dev/drop'
+        relayUrl: 'https://votre-relais.workers.dev/drop'
       })
-    ).toEqual({ ok: true, url: 'https://kyara-drops.workers.dev/drop' });
+    ).toEqual({ ok: true, url: 'https://votre-relais.workers.dev/drop' });
   });
 
   it('resolves missing/dead card image via AniList GraphQL fallback, deduplicates pulls, and includes real image in test drop', async () => {
@@ -107,7 +107,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       ...DEFAULT_DISCORD_CONFIG,
       enabled: true,
       mode: 'relay',
-      relayUrl: 'https://kyara-drops.workers.dev/drop',
+      relayUrl: 'https://votre-relais.workers.dev/drop',
       relayMemberKey: 'vip-key',
       rarities: ['M'],
       onlyNewCards: true

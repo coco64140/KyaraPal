@@ -175,7 +175,7 @@ export const UpdateOverlay: React.FC<UpdateOverlayProps> = ({
       className="update-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Mise à jour Kyara Manager Desktop"
+      aria-label="Mise à jour KyaraPal"
       onClick={() => { if (!isInstalling) onDismiss(); }}
     >
       <div className={`update-card is-${status}`} onClick={(e) => e.stopPropagation()}>
@@ -240,7 +240,7 @@ export const UpdateOverlay: React.FC<UpdateOverlayProps> = ({
 
         <p className="update-message">
           {isInstalling
-            ? 'Application de la mise à jour… Kyara Manager Desktop va redémarrer automatiquement.'
+            ? 'Application de la mise à jour… KyaraPal va redémarrer automatiquement.'
             : message || 'Tout est à jour.'}
         </p>
 

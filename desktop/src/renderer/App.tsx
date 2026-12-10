@@ -27,7 +27,7 @@ import { DropToastHost } from './DropToastHost';
 import { buildCommandItems, CommandPalette } from './CommandPalette';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
 
-const RELEASES_FALLBACK_URL = 'https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest';
+const RELEASES_FALLBACK_URL = 'https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest';
 
 declare global {
   interface Window {
@@ -247,7 +247,7 @@ export const App: React.FC = () => {
   }, [data, selected, settingsDrawerAccountId]);
 
   if (!data) {
-    return <div className="desktop-shell" style={{ padding: 24 }}>Chargement de Kyara Manager Desktop…</div>;
+    return <div className="desktop-shell" style={{ padding: 24 }}>Chargement de KyaraPal…</div>;
   }
 
   const updater = data.updater;

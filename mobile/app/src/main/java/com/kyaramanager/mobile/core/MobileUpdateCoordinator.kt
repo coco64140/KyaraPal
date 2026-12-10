@@ -35,7 +35,7 @@ class MobileUpdateCoordinator(
                 KyaraNotificationHelper.notifyUpdateAvailable(appContext, info)
             }
             mainHandler.post {
-                val msg = if (!info.hasUpdate && !silent) "Kyara Manager Mobile est à jour (v${BuildConfig.VERSION_NAME})." else uiState.value.statusBanner
+                val msg = if (!info.hasUpdate && !silent) "KyaraPal Mobile est à jour (v${BuildConfig.VERSION_NAME})." else uiState.value.statusBanner
                 uiState.value = uiState.value.copy(
                     updateInfo = info,
                     dismissedUpdateVersion = if (!silent && info.hasUpdate) null else uiState.value.dismissedUpdateVersion,
@@ -61,7 +61,7 @@ class MobileUpdateCoordinator(
                     when (val outcome = apkSelfUpdater.triggerInstall(file)) {
                         ApkSelfUpdater.InstallOutcome.LaunchedInstaller -> Unit
                         ApkSelfUpdater.InstallOutcome.NeedsUnknownSourcesPermission -> {
-                            uiState.value = uiState.value.copy(statusBanner = "Autorisez « Sources inconnues » pour Kyara Manager puis réessayez.")
+                            uiState.value = uiState.value.copy(statusBanner = "Autorisez « Sources inconnues » pour KyaraPal puis réessayez.")
                         }
                         is ApkSelfUpdater.InstallOutcome.Failed -> {
                             uiState.value = uiState.value.copy(statusBanner = outcome.reason)

@@ -86,7 +86,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
         <div className="prefs-row">
           <div className="prefs-row__copy">
             <b><Power size={13} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 5 }} />Lancer au démarrage du PC</b>
-            <span>Ouvre discrètement Kyara Manager en arrière-plan dès ta session ouverte.</span>
+            <span>Ouvre discrètement KyaraPal en arrière-plan dès ta session ouverte.</span>
           </div>
           <button
             type="button"

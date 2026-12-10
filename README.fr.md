@@ -1,29 +1,29 @@
 🌐 [English](README.md) · **Français** · [Español](README.es.md)
 
-# Kyara Manager
+# KyaraPal
 
 **La suite open-source complète pour [kyara.games](https://kyara.games)** — disponible en **Extension Chrome**, **Application Desktop (Windows & macOS)** et **Application Android APK autonome**, toutes propulsées par le même moteur d'automatisation avec garde-fou **0 ◆ dépensé**.
 
-[![Application Desktop macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest)
-[![Android APK](https://img.shields.io/badge/Android_APK-T%C3%A9l%C3%A9charger_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/H1B0B0/kyara-manager/releases/tag/mobile-latest)
-[![Chrome Web Store](https://img.shields.io/badge/Extension_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/search/Kyara%20Manager)
+[![Application Desktop macOS & Windows](https://img.shields.io/badge/App_Desktop-Windows_%26_macOS-7C3AED?style=for-the-badge&logo=electron&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
+[![Android APK](https://img.shields.io/badge/Android_APK-T%C3%A9l%C3%A9charger_Mobile-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
+[![Chrome Web Store](https://img.shields.io/badge/Extension_Chrome-Chrome_Web_Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
 
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-22C55E?style=flat-square)](LICENSE)
-[![Extension Release](https://img.shields.io/github/v/release/H1B0B0/kyara-manager?label=Extension&style=flat-square)](https://github.com/H1B0B0/kyara-manager/releases/latest)
-[![Desktop Release](https://img.shields.io/github/v/release/H1B0B0/kyara-manager?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest)
-[![Android Release](https://img.shields.io/github/v/release/H1B0B0/kyara-manager?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/H1B0B0/kyara-manager/releases/tag/mobile-latest)
+[![Extension Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?label=Extension&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/latest)
+[![Desktop Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=desktop-v*&label=Desktop%20App&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest)
+[![Android Release](https://img.shields.io/github/v/release/Nodaskyy/KyaraPal?filter=mobile-v*&label=Android%20APK&style=flat-square)](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest)
 
 ---
 
 ## Un même moteur, trois plateformes
 
-Que vous jouiez sur PC/Mac avec plusieurs comptes H24 ou directement depuis votre téléphone Android sans ordinateur, **Kyara Manager s'adapte à chaque usage** :
+Que vous jouiez sur PC/Mac avec plusieurs comptes H24 ou directement depuis votre téléphone Android sans ordinateur, **KyaraPal s'adapte à chaque usage** :
 
 | Plateforme | Idéale pour | Téléchargement |
 | :--- | :--- | :--- |
-| **Application Desktop** *(Windows & macOS)* | Farm nocturne multi-comptes H24, détecteur d'échanges 1-pour-1, stats Économie 24h & Mini-Mode épinglé | [**Télécharger Desktop (`.exe` / `.dmg`)**](https://github.com/H1B0B0/kyara-manager/releases/tag/desktop-latest) |
-| **Application Android** *(APK autonome)* | Jouer et farmer depuis son téléphone sans PC, mode Éco batterie, alertes Discord `#drop` & MÀJ auto intégrée | [**Télécharger l'APK Android (`.apk`)**](https://github.com/H1B0B0/kyara-manager/releases/tag/mobile-latest) |
-| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**Chrome Web Store**](https://chromewebstore.google.com/search/Kyara%20Manager) · [**ZIP**](https://github.com/H1B0B0/kyara-manager/releases/latest) |
+| **Application Desktop** *(Windows & macOS)* | Farm nocturne multi-comptes H24, détecteur d'échanges 1-pour-1, stats Économie 24h & Mini-Mode épinglé | [**Télécharger Desktop (`.exe` / `.dmg`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/desktop-latest) |
+| **Application Android** *(APK autonome)* | Jouer et farmer depuis son téléphone sans PC, mode Éco batterie, alertes Discord `#drop` & MÀJ auto intégrée | [**Télécharger l'APK Android (`.apk`)**](https://github.com/Nodaskyy/KyaraPal/releases/tag/mobile-latest) |
+| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**Chrome Web Store**](https://github.com/Nodaskyy/KyaraPal/releases/latest) · [**ZIP**](https://github.com/Nodaskyy/KyaraPal/releases/latest) |
 
 ---
 
@@ -67,3 +67,7 @@ cd mobile && ./gradlew testDebugUnitTest assembleDebug
 
 - Documentation technique & fiabilité : [docs/RELIABILITY.md](docs/RELIABILITY.md) · Relais Discord communautaire : [`discord-relay/`](discord-relay/README.md).
 - [Changelog](CHANGELOG.md) · [Contribution](CONTRIBUTING.md) · [Confidentialité](PRIVACY.md) · [Licence MIT](LICENSE)
+
+---
+
+KyaraPal est basé sur [Kyara Manager](https://github.com/H1B0B0/kyara-manager) de H1B0B0 et ses contributeurs, sous licence MIT.

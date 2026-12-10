@@ -1,4 +1,4 @@
-# Politique de Confidentialité / Privacy Policy — Kyara Manager
+# Politique de Confidentialité / Privacy Policy — KyaraPal
 
 *Dernière mise à jour / Last updated : 2026-11-04*
 
@@ -7,7 +7,7 @@
 ## 🇫🇷 Version Française
 
 ### 1. Principe fondamental : 100 % Local & Zéro Collecte
-**Kyara Manager** est une extension navigateur open-source fonctionnant intégralement en local sur votre appareil. L'extension **ne collecte, ne stocke sur des serveurs tiers, ne vend et ne transmet aucune donnée personnelle ou donnée de navigation** à l'équipe de développement ou à quelque tiers que ce soit.
+**KyaraPal** est une extension navigateur open-source fonctionnant intégralement en local sur votre appareil. L'extension **ne collecte, ne stocke sur des serveurs tiers, ne vend et ne transmet aucune donnée personnelle ou donnée de navigation** à l'équipe de développement ou à quelque tiers que ce soit.
 
 ### 2. Stockage des données (`chrome.storage.local`)
 Toutes les données utilisées pour le fonctionnement de l'extension sont conservées exclusivement en local dans votre navigateur via l'API `chrome.storage.local` :
@@ -18,7 +18,7 @@ Toutes les données utilisées pour le fonctionnement de l'extension sont conser
 Vous pouvez effacer l'intégralité de ces données à tout moment en supprimant l'extension ou en vidant les données locales depuis le panneau latéral.
 
 ### 3. Communications réseau et Authentification
-- **Domaine unique autorisé (`https://kyara.games/*`)** : Kyara Manager communique uniquement et directement avec l'API officielle `https://kyara.games/api/*`.
+- **Domaine unique autorisé (`https://kyara.games/*`)** : KyaraPal communique uniquement et directement avec l'API officielle `https://kyara.games/api/*`.
 - **Session existante** : L'extension utilise la session authentifiée déjà active dans votre navigateur sur `kyara.games`. Aucun mot de passe, identifiant ou jeton d'authentification n'est extrait ni envoyé vers un serveur externe.
 - **Zéro télémétrie / Zéro analytique tiers** : L'extension n'intègre aucun script de suivi (pas de Google Analytics, Sentry, Mixpanel ou serveur intermédiaire).
 
@@ -30,14 +30,14 @@ Vous pouvez effacer l'intégralité de ces données à tout moment en supprimant
 - `host_permissions` (`https://kyara.games/*`) : Requêtes directes vers `https://kyara.games/api/*` pour lire l'inventaire et exécuter les actions commandées par l'utilisateur.
 
 ### 5. Contact & Code source
-Le code source complet est public et auditable sur GitHub : [https://github.com/H1B0B0/kyara-manager](https://github.com/H1B0B0/kyara-manager). Pour toute question relative à la confidentialité, ouvrez une issue sur le dépôt GitHub.
+Le code source complet est public et auditable sur GitHub : [https://github.com/Nodaskyy/KyaraPal](https://github.com/Nodaskyy/KyaraPal). Pour toute question relative à la confidentialité, ouvrez une issue sur le dépôt GitHub.
 
 ---
 
 ## 🇬🇧 English Version
 
 ### 1. Core Principle: 100% Local & Zero Data Collection
-**Kyara Manager** is an open-source browser extension that operates strictly locally on your device. The extension **does not collect, store on external servers, sell, or transmit any personal data or browsing activity** to the developers or any third party.
+**KyaraPal** is an open-source browser extension that operates strictly locally on your device. The extension **does not collect, store on external servers, sell, or transmit any personal data or browsing activity** to the developers or any third party.
 
 ### 2. Local Data Storage (`chrome.storage.local`)
 All data required by the extension is stored exclusively inside your browser using `chrome.storage.local`:
@@ -48,16 +48,16 @@ All data required by the extension is stored exclusively inside your browser usi
 You can permanently delete all stored data at any time by uninstalling the extension or clearing the local state from the side panel.
 
 ### 3. Network Communication & Authentication
-- **Single Authorized Origin (`https://kyara.games/*`)**: Kyara Manager communicates exclusively and directly with `https://kyara.games/api/*`.
+- **Single Authorized Origin (`https://kyara.games/*`)**: KyaraPal communicates exclusively and directly with `https://kyara.games/api/*`.
 - **Existing Browser Session**: The extension relies on your existing authenticated session on `kyara.games`. Credentials, cookies, or session tokens are never exported or transmitted to any external server.
 - **Zero Telemetry / Zero Analytics**: No third-party tracking, telemetry, crash reporting, or external analytics SDKs are included.
 
 ### 4. Chrome Web Store Permissions Justification
 - `storage`: Persists user settings, automation thresholds, and collection analytics locally via `chrome.storage.local`.
-- `sidePanel`: Renders the Kyara Manager dashboard inside Chrome's native Side Panel.
+- `sidePanel`: Renders the KyaraPal dashboard inside Chrome's native Side Panel.
 - `alarms`: Triggers optional periodic background checks when explicitly enabled by the user.
 - `tabs` & `scripting`: Connects to active `https://kyara.games/*` tabs and drives the live booster opening UI (`/ouvrir/:id`) when initiated by the user.
 - `host_permissions` (`https://kyara.games/*`): Communicates directly with `https://kyara.games/api/*` to fetch inventory data and execute user-configured actions.
 
 ### 5. Contact & Open-Source Transparency
-The full source code is publicly available for inspection at [https://github.com/H1B0B0/kyara-manager](https://github.com/H1B0B0/kyara-manager). If you have any questions regarding privacy, please open an issue on the GitHub repository.
+The full source code is publicly available for inspection at [https://github.com/Nodaskyy/KyaraPal](https://github.com/Nodaskyy/KyaraPal). If you have any questions regarding privacy, please open an issue on the GitHub repository.

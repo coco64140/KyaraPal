@@ -15,7 +15,7 @@ const DEFAULT_CFG: DiscordConfig = {
   relayMemberKey: '',
   displayName: '',
   mentionUserId: '',
-  botUsername: 'Kyara Manager ✨',
+  botUsername: 'KyaraPal ✨',
   rarities: ['M', 'L'],
   onlyNewCards: false,
   largeImage: false,
@@ -139,7 +139,7 @@ export const DiscordModal: React.FC<{
                   <label className="field-lbl">URL du Relais communautaire #drop</label>
                   <input
                     className="input"
-                    placeholder="https://kyara-drops-relay.workers.dev/drop"
+                    placeholder="https://votre-relais.workers.dev/drop"
                     value={draft.relayUrl}
                     onChange={(e) => setDraft({ ...draft, relayUrl: e.target.value })}
                   />
@@ -251,7 +251,7 @@ export const DiscordModal: React.FC<{
             <div className="discord-preview">
               <div className="discord-msg-head">
                 <span className="discord-avatar"><Sparkles size={12} /></span>
-                <b>{draft.botUsername || 'Kyara Manager ✨'}</b>
+                <b>{draft.botUsername || 'KyaraPal ✨'}</b>
                 <span className="discord-bot-tag">APP</span>
                 <span className="discord-ts">Aujourd’hui à 02:15</span>
               </div>
@@ -278,7 +278,7 @@ export const DiscordModal: React.FC<{
                 {draft.largeImage && (
                   <img className="discord-embed__img-lg" src={SAMPLE_CARD_IMAGE} alt="Satoru Gojou" />
                 )}
-                <div className="discord-embed__foot">Kyara Manager Desktop • Partage auto #drop</div>
+                <div className="discord-embed__foot">KyaraPal • Partage auto #drop</div>
               </div>
             </div>
           </div>

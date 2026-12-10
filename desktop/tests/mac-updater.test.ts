@@ -13,16 +13,16 @@ import {
 
 const REAL_LATEST_MAC_YML = `version: 1.0.2
 files:
-  - url: Kyara-Manager-Desktop-1.0.2-mac-x64.zip
+  - url: KyaraPal-1.0.2-mac-x64.zip
     sha512: X64SHA512==
     size: 112045188
-  - url: Kyara-Manager-Desktop-1.0.2-mac-arm64.zip
+  - url: KyaraPal-1.0.2-mac-arm64.zip
     sha512: ARM64SHA512==
     size: 107645583
-  - url: Kyara-Manager-Desktop-1.0.2-mac-arm64.dmg
+  - url: KyaraPal-1.0.2-mac-arm64.dmg
     sha512: DMGSHA512==
     size: 111480060
-path: Kyara-Manager-Desktop-1.0.2-mac-x64.zip
+path: KyaraPal-1.0.2-mac-x64.zip
 sha512: X64SHA512==
 releaseDate: '2026-11-29T20:00:00.000Z'
 `;
@@ -45,7 +45,7 @@ describe('mac-updater helpers', () => {
     const arm64 = parseLatestMacYml(REAL_LATEST_MAC_YML, 'arm64');
     expect(arm64).toEqual({
       version: '1.0.2',
-      url: 'Kyara-Manager-Desktop-1.0.2-mac-arm64.zip',
+      url: 'KyaraPal-1.0.2-mac-arm64.zip',
       sha512: 'ARM64SHA512==',
       size: 107645583
     });
@@ -53,7 +53,7 @@ describe('mac-updater helpers', () => {
     const x64 = parseLatestMacYml(REAL_LATEST_MAC_YML, 'x64');
     expect(x64).toEqual({
       version: '1.0.2',
-      url: 'Kyara-Manager-Desktop-1.0.2-mac-x64.zip',
+      url: 'KyaraPal-1.0.2-mac-x64.zip',
       sha512: 'X64SHA512==',
       size: 112045188
     });
@@ -61,22 +61,22 @@ describe('mac-updater helpers', () => {
 
   it('resolves bundle path and rejects read-only DMG or AppTranslocation locations', async () => {
     expect(
-      resolveMacAppBundlePath('/Applications/Kyara Manager Desktop.app/Contents/MacOS/Kyara Manager Desktop')
-    ).toBe('/Applications/Kyara Manager Desktop.app');
+      resolveMacAppBundlePath('/Applications/KyaraPal.app/Contents/MacOS/KyaraPal')
+    ).toBe('/Applications/KyaraPal.app');
     expect(resolveMacAppBundlePath('/usr/local/bin/electron')).toBeNull();
 
-    const volRes = await validateMacInstallTarget('/Volumes/Kyara Manager Desktop/Kyara Manager Desktop.app');
+    const volRes = await validateMacInstallTarget('/Volumes/KyaraPal/KyaraPal.app');
     expect(volRes.ok).toBe(false);
 
     const transRes = await validateMacInstallTarget(
-      '/private/var/folders/xx/AppTranslocation/ABC/d/Kyara Manager Desktop.app'
+      '/private/var/folders/xx/AppTranslocation/ABC/d/KyaraPal.app'
     );
     expect(transRes.ok).toBe(false);
 
     const tmpAppParent = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'km-app-target-'));
     tempDirs.push(tmpAppParent);
-    const okRes = await validateMacInstallTarget(path.join(tmpAppParent, 'Kyara Manager Desktop.app'));
-    expect(okRes).toEqual({ ok: true, appPath: path.join(tmpAppParent, 'Kyara Manager Desktop.app') });
+    const okRes = await validateMacInstallTarget(path.join(tmpAppParent, 'KyaraPal.app'));
+    expect(okRes).toEqual({ ok: true, appPath: path.join(tmpAppParent, 'KyaraPal.app') });
   });
 
   it('downloads, verifies SHA-512, extracts .app, and cleans up on mismatch', async () => {
@@ -97,7 +97,7 @@ describe('mac-updater helpers', () => {
     const staged = await downloadAndStageMacUpdate({
       manifest: {
         version: '1.0.2',
-        url: 'Kyara-Manager-Desktop-1.0.2-mac-arm64.zip',
+        url: 'KyaraPal-1.0.2-mac-arm64.zip',
         sha512: validSha,
         size: payload.length
       },
@@ -105,18 +105,18 @@ describe('mac-updater helpers', () => {
       onVerifying: () => { verified = true; },
       fetchImpl: async () => mkResp(),
       extractZip: async (_zip, extractDir) => {
-        await fs.promises.mkdir(path.join(extractDir, 'Kyara Manager Desktop.app', 'Contents'), { recursive: true });
+        await fs.promises.mkdir(path.join(extractDir, 'KyaraPal.app', 'Contents'), { recursive: true });
       }
     });
     expect(verified).toBe(true);
-    expect(staged.stagedAppPath.endsWith('Kyara Manager Desktop.app')).toBe(true);
+    expect(staged.stagedAppPath.endsWith('KyaraPal.app')).toBe(true);
     expect(fs.existsSync(staged.stagedAppPath)).toBe(true);
 
     await expect(
       downloadAndStageMacUpdate({
         manifest: {
           version: '1.0.2',
-          url: 'Kyara-Manager-Desktop-1.0.2-mac-arm64.zip',
+          url: 'KyaraPal-1.0.2-mac-arm64.zip',
           sha512: 'WRONG_SHA==',
           size: payload.length
         },

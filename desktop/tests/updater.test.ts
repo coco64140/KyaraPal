@@ -70,7 +70,7 @@ describe('DesktopUpdater', () => {
   it('runs native macOS download, verify, swap-relaunch, and quit cleanly (darwin)', async () => {
     const { DesktopUpdater } = await import('../src/main/updater');
     const tmpApp = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'km-upd-mac-'));
-    const stagedApp = path.join(tmpApp, 'Kyara Manager Desktop.app');
+    const stagedApp = path.join(tmpApp, 'KyaraPal.app');
     await fs.promises.mkdir(stagedApp, { recursive: true });
 
     const events: string[] = [];
@@ -83,7 +83,7 @@ describe('DesktopUpdater', () => {
       isPackaged: true,
       platform: 'darwin',
       arch: 'arm64',
-      execPath: '/Applications/Kyara Manager Desktop.app/Contents/MacOS/Kyara Manager Desktop',
+      execPath: '/Applications/KyaraPal.app/Contents/MacOS/KyaraPal',
       initialDelayMs: 60_000,
       installDelayMs: 0,
       areAccountsBusy: async () => false,
@@ -94,7 +94,7 @@ describe('DesktopUpdater', () => {
       macOps: {
         fetchManifest: async () => ({
           version: '1.0.2',
-          url: 'Kyara-Manager-Desktop-1.0.2-mac-arm64.zip',
+          url: 'KyaraPal-1.0.2-mac-arm64.zip',
           sha512: 'ABC==',
           size: 100
         }),
@@ -103,7 +103,7 @@ describe('DesktopUpdater', () => {
           p.onVerifying?.();
           return { version: '1.0.2', stagedAppPath: stagedApp, tempRoot: tmpApp };
         },
-        validateTarget: async () => ({ ok: true, appPath: '/Applications/Kyara Manager Desktop.app' }),
+        validateTarget: async () => ({ ok: true, appPath: '/Applications/KyaraPal.app' }),
         launchSwapAndRelaunch: launchSwap
       }
     });

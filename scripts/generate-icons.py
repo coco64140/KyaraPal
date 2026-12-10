@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate crisp RGBA PNG icons for Kyara Manager (16, 32, 48, 128)."""
+"""Generate crisp RGBA PNG icons for KyaraPal (16, 32, 48, 128)."""
 
 import math
 import os

@@ -14,7 +14,7 @@ if (packageJson.version !== sourceManifest.version) {
   throw new Error('Versions package.json/manifest.json différentes. Exécute node scripts/sync-version.mjs.');
 }
 
-console.log('⚡ Building Kyara Manager (TypeScript + React 19 + Vite)...');
+console.log('⚡ Building KyaraPal (TypeScript + React 19 + Vite)...');
 
 // Clean dist directory
 if (fs.existsSync(distDir)) {

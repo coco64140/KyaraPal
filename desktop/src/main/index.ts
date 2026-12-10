@@ -307,7 +307,7 @@ async function boot(): Promise<void> {
     height: 920,
     minWidth: 1020,
     minHeight: 680,
-    title: 'Kyara Manager Desktop',
+    title: 'KyaraPal',
     backgroundColor: '#050507',
     icon: iconFile,
     webPreferences: {
@@ -324,7 +324,7 @@ async function boot(): Promise<void> {
     if (url.split('#')[0] !== rendererUrl) ev.preventDefault();
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isKyaraHttpsUrl(url) || url.startsWith('https://github.com/H1B0B0/kyara-manager')) void shell.openExternal(url);
+    if (isKyaraHttpsUrl(url) || url.startsWith('https://github.com/Nodaskyy/KyaraPal')) void shell.openExternal(url);
     return { action: 'deny' };
   });
 

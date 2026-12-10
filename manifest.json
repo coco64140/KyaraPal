@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Kyara Manager — Pilote Auto, Doublons, Marché & Boosters",
-  "short_name": "Kyara Manager",
+  "name": "KyaraPal : pilote auto, doublons, marché et boosters",
+  "short_name": "KyaraPal",
   "version": "2.8.22",
   "description": "Pilote auto Kyara.games : auto-vente des doublons, recyclage, flip marché et ouverture live des boosters gratuits conseillés.",
   "icons": {
@@ -11,7 +11,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Ouvrir Kyara Manager",
+    "default_title": "Ouvrir KyaraPal",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

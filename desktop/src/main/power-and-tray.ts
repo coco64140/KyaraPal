@@ -58,7 +58,7 @@ export class PowerAndTrayManager {
     const template: MenuItemConstructorOptions[] = [
       ...summaryItems,
       ...(summaryItems.length > 0 ? [{ type: 'separator' as const }] : []),
-      { label: 'Afficher Kyara Manager Desktop', click: () => this.showMainWindow() },
+      { label: 'Afficher KyaraPal', click: () => this.showMainWindow() },
       ...(onToggleMiniMode
         ? [{ label: 'Mode Mini (toujours visible)', type: 'checkbox' as const, checked: miniMode, click: () => onToggleMiniMode() }]
         : []),
@@ -79,7 +79,7 @@ export class PowerAndTrayManager {
       icon = icon.resize({ width: 18, height: 18 });
     }
     this.tray = new Tray(icon);
-    this.tray.setToolTip('Kyara Manager Desktop');
+    this.tray.setToolTip('KyaraPal');
     this.tray.setContextMenu(this.buildMenu([], false));
     this.tray.on('double-click', () => this.showMainWindow());
   }
@@ -118,8 +118,8 @@ export class PowerAndTrayManager {
     const totPacksMax = rows.reduce((a, r) => a + r.packsMax, 0);
     const maxPity = rows.reduce((a, r) => Math.max(a, r.maxPity), 0);
     const tip = rows.some((r) => r.packsMax > 0)
-      ? `Kyara Manager · ${totChakra.toLocaleString('fr-FR')} ◆ · ${totPacks}/${totPacksMax} packs · Pitié ${maxPity}/250`
-      : 'Kyara Manager Desktop';
+      ? `KyaraPal · ${totChakra.toLocaleString('fr-FR')} ◆ · ${totPacks}/${totPacksMax} packs · Pitié ${maxPity}/250`
+      : 'KyaraPal';
     this.tray.setToolTip(tip);
 
     const summaryItems: MenuItemConstructorOptions[] = rows.map((r) => ({ label: r.label, enabled: false }));

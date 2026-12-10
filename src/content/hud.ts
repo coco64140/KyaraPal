@@ -49,7 +49,7 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
   toast.classList.add('km-update-toast--modal');
 
   if (status === 'waiting' || status === 'installing') {
-    titleEl.textContent = `Kyara Manager se met à jour (v${update?.availableVersion || ''})…`;
+    titleEl.textContent = `KyaraPal se met à jour (v${update?.availableVersion || ''})…`;
     descEl.textContent =
       status === 'waiting'
         ? 'Mise à jour prête sur Chrome Web Store. Fin de l’action en cours avant rechargement automatique…'
@@ -59,7 +59,7 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
     storeBtn.hidden = true;
     closeBtn.hidden = true;
   } else if (status === 'updated') {
-    titleEl.textContent = `Kyara Manager a été mis à jour (v${update?.currentVersion || ''})`;
+    titleEl.textContent = `KyaraPal a été mis à jour (v${update?.currentVersion || ''})`;
     descEl.textContent = 'Les dernières optimisations Chrome Web Store sont maintenant actives.';
     progressEl.hidden = true;
     applyBtn.hidden = true;
@@ -108,7 +108,7 @@ export function mountFloatingHud(): () => void {
   const hud = document.createElement('aside');
   hud.id = 'km-floating-hud';
   hud.className = 'km-hud';
-  hud.setAttribute('aria-label', 'Kyara Manager Autopilot');
+  hud.setAttribute('aria-label', 'KyaraPal Autopilot');
 
   let isCollapsed = false;
   try {
@@ -121,7 +121,7 @@ export function mountFloatingHud(): () => void {
   seal.className = 'km-hud__seal';
   seal.id = 'km-hud-dot';
   seal.textContent = '操';
-  seal.title = 'Kyara Manager (clique pour réduire/agrandir)';
+  seal.title = 'KyaraPal (clique pour réduire/agrandir)';
   seal.addEventListener('click', () => {
     hud.classList.toggle('is-collapsed');
     try {

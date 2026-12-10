@@ -148,7 +148,7 @@ export class ChromeBridge {
   async handleRuntimeMessage(accountId: string, _senderRole: string, message: any): Promise<any> {
     if (!message || typeof message !== 'object') return { ok: false };
     if (message.type === 'km:notify') {
-      this.hooks.notify(String(message.title || 'Kyara Manager'), String(message.message || ''));
+      this.hooks.notify(String(message.title || 'KyaraPal'), String(message.message || ''));
       return { ok: true };
     }
     if (message.type === 'km:open-kyara-tab') {

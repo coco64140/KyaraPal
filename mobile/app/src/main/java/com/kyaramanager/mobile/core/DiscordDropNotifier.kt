@@ -337,7 +337,7 @@ class DiscordDropNotifier(
                 relayMemberKey = raw.relayMemberKey.trim(),
                 displayName = raw.displayName.trim(),
                 mentionUserId = raw.mentionUserId.replace(Regex("\\D"), "").take(24),
-                botUsername = raw.botUsername.trim().ifBlank { "Kyara Manager Mobile ✨" }.take(80),
+                botUsername = raw.botUsername.trim().ifBlank { "KyaraPal Mobile ✨" }.take(80),
                 rarities = validRarities,
                 template = raw.template.trim().ifBlank { DiscordConfig.DEFAULT_DISCORD_TEMPLATE }
             )
@@ -410,10 +410,10 @@ class DiscordDropNotifier(
                 put(
                     "description",
                     if (drop.isNew) "✨ **Nouvelle carte débloquée dans la collection !**"
-                    else "📦 **Nouveau tirage enregistré par Kyara Manager Mobile**"
+                    else "📦 **Nouveau tirage enregistré par KyaraPal Mobile**"
                 )
                 put("fields", fields)
-                put("footer", JSONObject().put("text", "Kyara Manager Mobile • Partage auto #drop"))
+                put("footer", JSONObject().put("text", "KyaraPal Mobile • Partage auto #drop"))
                 put("timestamp", Instant.ofEpochMilli(if (drop.pulledAt > 0) drop.pulledAt else System.currentTimeMillis()).toString())
                 if (isUsableCardImageUrl(drop.image)) {
                     val imgObj = JSONObject().put("url", drop.image)
@@ -427,7 +427,7 @@ class DiscordDropNotifier(
             }
 
             return JSONObject().apply {
-                put("username", cfg.botUsername.ifBlank { "Kyara Manager Mobile ✨" })
+                put("username", cfg.botUsername.ifBlank { "KyaraPal Mobile ✨" })
                 put("content", renderTemplate(cfg.template, cfg, drop, kyaraPseudo, pity))
                 put("embeds", JSONArray().put(embed))
                 put("allowed_mentions", allowedMentions)

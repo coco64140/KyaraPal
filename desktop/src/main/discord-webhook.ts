@@ -15,7 +15,7 @@ export const DEFAULT_DISCORD_CONFIG: DiscordConfig = {
   relayMemberKey: '',
   displayName: '',
   mentionUserId: '',
-  botUsername: 'Kyara Manager ✨',
+  botUsername: 'KyaraPal ✨',
   rarities: ['M', 'L'],
   onlyNewCards: false,
   largeImage: false,
@@ -168,7 +168,7 @@ export function buildDiscordWebhookPayload(cfg: DiscordConfig, drop: DiscordDrop
     },
     description: drop.isNew
       ? '✨ **Nouvelle carte débloquée dans la collection !**'
-      : '📦 **Nouveau tirage enregistré par Kyara Manager**',
+      : '📦 **Nouveau tirage enregistré par KyaraPal**',
     fields: [
       { name: 'Rareté', value: `\`[${code}]\` ${meta.label}`, inline: true },
       { name: 'Valeur estimée', value: `**${priceText}**`, inline: true },
@@ -177,7 +177,7 @@ export function buildDiscordWebhookPayload(cfg: DiscordConfig, drop: DiscordDrop
       { name: 'Booster', value: drop.packName || 'Booster', inline: true },
       { name: 'Compte', value: drop.accountName || 'Principal', inline: true }
     ],
-    footer: { text: 'Kyara Manager Desktop • Partage auto #drop' },
+    footer: { text: 'KyaraPal • Partage auto #drop' },
     timestamp: new Date(drop.pulledAt || Date.now()).toISOString()
   };
 

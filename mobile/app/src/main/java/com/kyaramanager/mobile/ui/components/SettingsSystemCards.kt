@@ -137,7 +137,7 @@ fun AppUpdatesCard(
     val cs = MaterialTheme.colorScheme
     SettingsSectionCard(title = "Application & Mises à jour") {
         Text(
-            text = "Kyara Manager Mobile v${BuildConfig.VERSION_NAME}",
+            text = "KyaraPal Mobile v${BuildConfig.VERSION_NAME}",
             color = cs.onSurface,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.5.sp

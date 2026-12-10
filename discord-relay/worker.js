@@ -1,5 +1,5 @@
 /**
- * Relais Cloudflare Worker minimal pour #drop communautaire (Kyara Manager Desktop).
+ * Relais Cloudflare Worker minimal pour #drop communautaire (KyaraPal).
  * Permet à tous les membres de poster leurs drops dans #drop sans jamais exposer l'URL secrète du Webhook.
  *
  * Secrets requis (wrangler secret put):
@@ -73,7 +73,7 @@ export default {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: typeof body?.username === 'string' ? body.username.slice(0, 80) : 'Kyara Manager ✨',
+        username: typeof body?.username === 'string' ? body.username.slice(0, 80) : 'KyaraPal ✨',
         content,
         embeds: safeEmbeds,
         allowed_mentions: { parse: ['users'] }

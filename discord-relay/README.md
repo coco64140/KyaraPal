@@ -1,6 +1,6 @@
 # Relais Communautaire `#drop` (Cloudflare Worker gratuit)
 
-Ce mini-relais permet à **tous les membres de ton serveur Discord** de partager automatiquement leurs drops depuis Kyara Manager Desktop dans ton salon `#drop`, **sans avoir les droits admin** ni connaître l'URL privée de ton Webhook.
+Ce mini-relais permet à **tous les membres de ton serveur Discord** de partager automatiquement leurs drops depuis KyaraPal dans ton salon `#drop`, **sans avoir les droits admin** ni connaître l'URL privée de ton Webhook.
 
 ## Déploiement en 2 minutes (0 €/mois — Cloudflare Workers Free)
 
@@ -19,4 +19,4 @@ Ce mini-relais permet à **tous les membres de ton serveur Discord** de partager
 
 3. **Partager l'URL avec ta communauté** :
    - Donne l'URL `https://kyara-drops-relay.<ton-sous-domaine>.workers.dev/drop` à tes membres.
-   - Dans **Kyara Manager Desktop → Discord → Salon communautaire #drop (Relais)**, chacun colle cette URL (et le code éventuel) et personnalise son pseudo + son message !
+   - Dans **KyaraPal → Discord → Salon communautaire #drop (Relais)**, chacun colle cette URL (et le code éventuel) et personnalise son pseudo + son message !

@@ -28,7 +28,7 @@ object ExtensionMigration {
             val looksLikeSettings = parsed.has("autoSellEnabled") || parsed.has("autoBoosterEnabled") || parsed.has("masterEnabled")
             if (!hasFormat && looksLikeSettings) parsed else null
         } ?: return Triple(
-            ExtensionMigrationResult(ok = false, error = "Aucun réglage Kyara Manager trouvé dans ce JSON."),
+            ExtensionMigrationResult(ok = false, error = "Aucun réglage KyaraPal ou Kyara Manager trouvé dans ce JSON."),
             null,
             null
         )

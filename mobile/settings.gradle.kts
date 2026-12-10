@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KyaraManagerMobile"
+rootProject.name = "KyaraPalMobile"
 include(":app")

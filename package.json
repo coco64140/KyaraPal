@@ -1,15 +1,15 @@
 {
-  "name": "kyara-manager",
+  "name": "kyarapal",
   "version": "2.8.22",
   "description": "Pilote automatique et tableau de bord analytique pour Kyara.games (Manifest V3) : auto-vente des doublons, auto-recyclage, flip marché et ouverture live de boosters.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/H1B0B0/kyara-manager.git"
+    "url": "https://github.com/Nodaskyy/KyaraPal.git"
   },
-  "homepage": "https://github.com/H1B0B0/kyara-manager#readme",
+  "homepage": "https://github.com/Nodaskyy/KyaraPal#readme",
   "bugs": {
-    "url": "https://github.com/H1B0B0/kyara-manager/issues"
+    "url": "https://github.com/Nodaskyy/KyaraPal/issues"
   },
   "keywords": [
     "kyara",

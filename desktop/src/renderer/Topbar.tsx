@@ -46,7 +46,7 @@ export const Topbar: React.FC<TopbarProps> = ({
     <header className="topbar">
       <div className="topbar__brand">
         <span className="brand-mark" aria-hidden="true" />
-        <span className="topbar__title">Kyara Manager</span>
+        <span className="topbar__title">KyaraPal</span>
         <span className="topbar__sub">Desktop</span>
         {isMulti && (
           <span className="topbar__badge mono-num">

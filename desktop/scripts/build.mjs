@@ -74,4 +74,4 @@ for (const entry of preloadEntries) {
   });
 }
 
-console.log('✅ Kyara Manager Desktop built into desktop/dist/');
+console.log('✅ KyaraPal built into desktop/dist/');

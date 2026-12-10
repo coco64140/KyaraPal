@@ -51,7 +51,7 @@ const HallCard: React.FC<{ item: InspectableCard; idx: number; onInspectCard?: (
   );
 };
 
-/** Economy & 24h Chakra Analytics dashboard exclusively for Kyara Manager Desktop. */
+/** Economy & 24h Chakra Analytics dashboard exclusively for KyaraPal. */
 export const EconomyPanel: React.FC<EconomyPanelProps> = ({ accounts, onInspectCard }) => {
   const report = useMemo(() => buildEconomyReport(accounts), [accounts]);
   const maxVal = Math.max(10, report.maxHourlyTotal);

@@ -3,7 +3,7 @@ import * as Analytics from '../src/lib/analytics';
 import * as i18n from '../src/lib/i18n';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
 
-describe('Kyara Manager Analytics (TypeScript)', () => {
+describe('KyaraPal Analytics (TypeScript)', () => {
   it('Market fee & net proceeds calculation (5% tax + 2% deposit fee, min 1 ◆)', () => {
     expect(Analytics.computeListingFee(3)).toBe(1);
     expect(Analytics.computeListingFee(100)).toBe(2);

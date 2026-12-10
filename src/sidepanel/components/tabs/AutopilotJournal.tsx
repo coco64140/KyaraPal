@@ -26,7 +26,7 @@ function formatJournalTimestamp(ts: number): string {
 }
 
 function escapeCsvCell(val: unknown): string {
-  const s = String(val ?? '').replace(/"/g, '""');
+  const s = (val !== null && typeof val === 'object' ? JSON.stringify(val) : String(val ?? '')).replace(/"/g, '""');
   return `"${s}"`;
 }
 

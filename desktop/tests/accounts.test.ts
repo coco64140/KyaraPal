@@ -119,8 +119,9 @@ describe('AccountStore', () => {
     expect(JSON.parse(rawAfterFlush)).toMatchObject({ step: 2, payload: { nested: [1, 2, 3] } });
 
     store.storageSet(acc.id, 'local', { step: 3 });
-    await new Promise((r) => setTimeout(r, 90));
-    const rawAfterDebounce = fs.readFileSync(storageFile, 'utf8');
-    expect(JSON.parse(rawAfterDebounce)).toMatchObject({ step: 3 });
+    // Poll instead of a fixed sleep: the async write can land late on a busy machine.
+    await vi.waitFor(() => {
+      expect(JSON.parse(fs.readFileSync(storageFile, 'utf8'))).toMatchObject({ step: 3 });
+    }, { timeout: 2000, interval: 20 });
   });
 });

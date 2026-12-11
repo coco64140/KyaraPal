@@ -13,6 +13,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Tests E2E Playwright (`desktop/e2e`, `npm run test:e2e`) contre un faux kyara.games local, lancés par la CI.
 - Mode léger (desktop) : les comptes cachés tournent sur une page vide à l'origine kyara.games, sans charger le site. Mesuré sur 3 comptes : 1043 Mo vers 663 Mo. Le vrai site revient quand le compte est affiché, et repasse en léger 2 min après. Réglage dans les Préférences.
 - Planificateur unique (desktop) : une seule file dans le processus principal, triée sur la prochaine échéance, pilote les cycles, la veille du marché et les jeux de tous les comptes, avec au plus un départ par seconde. Les pages n'ont plus leurs propres minuteries (avant : cycle en double et veille du marché toutes les 6 s par vue).
+- Écritures `chrome.storage` regroupées (desktop) : les événements de changement d'un compte sont fusionnés sur 50 ms avant d'être diffusés aux vues, et ne recopient plus les valeurs. Mesuré sur un cycle : 35 écritures, 16 diffusions.
 
 ## Avant la première release
 
@@ -25,7 +26,6 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 ## Performances
 
 - Lire les données dans les réponses JSON interceptées par `page-hook` plutôt que dans le DOM.
-- Regrouper les écritures `chrome.storage` qui transitent par l'IPC.
 
 ## Fonctionnalités
 

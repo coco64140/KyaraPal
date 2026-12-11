@@ -59,6 +59,11 @@ const DEFAULT_CONFIG: DesktopConfig = {
 export interface AccountStoreOptions {
   asyncLocalPersist?: boolean;
   persistDebounceMs?: number;
+  /**
+   * Merges the change events of one account and area over this window (first oldValue, last
+   * newValue per key), so a burst of writes reaches the views as one event. 0 emits each write.
+   */
+  changeBatchMs?: number;
 }
 
 function safeReadJson<T>(filePath: string, fallback: T): T {
@@ -84,6 +89,8 @@ export class AccountStore {
   private readonly accountsDir: string;
   private readonly asyncLocalPersist: boolean;
   private readonly persistDebounceMs: number;
+  private readonly changeBatchMs: number;
+  private pendingChanges = new Map<string, { accountId: string; area: StorageArea; changes: StorageChanges }>();
   private accounts: KyaraAccount[] = [];
   private config: DesktopConfig = { ...DEFAULT_CONFIG };
   private localCache = new Map<string, Record<string, any>>();
@@ -98,6 +105,7 @@ export class AccountStore {
     this.accountsDir = path.join(baseDir, 'accounts');
     this.asyncLocalPersist = Boolean(opts.asyncLocalPersist);
     this.persistDebounceMs = Math.max(10, Number(opts.persistDebounceMs ?? 250));
+    this.changeBatchMs = Math.max(0, Number(opts.changeBatchMs ?? 0));
     this.load();
   }
 
@@ -147,6 +155,31 @@ export class AccountStore {
 
   private emitChanges(accountId: string, area: StorageArea, changes: StorageChanges): void {
     if (Object.keys(changes).length === 0) return;
+    if (this.changeBatchMs <= 0) {
+      this.notifyListeners(accountId, area, changes);
+      return;
+    }
+    const batchKey = `${accountId}\u0000${area}`;
+    const batch = this.pendingChanges.get(batchKey);
+    if (!batch) {
+      this.pendingChanges.set(batchKey, { accountId, area, changes: { ...changes } });
+      setTimeout(() => this.flushChanges(batchKey), this.changeBatchMs);
+      return;
+    }
+    for (const [k, change] of Object.entries(changes)) {
+      const prev = batch.changes[k];
+      batch.changes[k] = prev ? { oldValue: prev.oldValue, newValue: change.newValue } : change;
+    }
+  }
+
+  private flushChanges(batchKey: string): void {
+    const batch = this.pendingChanges.get(batchKey);
+    if (!batch) return;
+    this.pendingChanges.delete(batchKey);
+    this.notifyListeners(batch.accountId, batch.area, batch.changes);
+  }
+
+  private notifyListeners(accountId: string, area: StorageArea, changes: StorageChanges): void {
     for (const listener of this.listeners) {
       try { listener(accountId, area, changes); } catch {}
     }
@@ -311,7 +344,8 @@ export class AccountStore {
     const store = this.getAreaMap(accountId, area);
     const changes: StorageChanges = {};
     for (const [k, v] of Object.entries(items || {})) {
-      const oldValue = k in store ? structuredClone(store[k]) : undefined;
+      // Stored values are replaced on write, never mutated in place: events can share them uncloned.
+      const oldValue = k in store ? store[k] : undefined;
       if (v === undefined) {
         if (k in store) {
           delete store[k];
@@ -320,7 +354,7 @@ export class AccountStore {
       } else {
         const cloned = structuredClone(v);
         store[k] = cloned;
-        changes[k] = { oldValue, newValue: structuredClone(cloned) };
+        changes[k] = { oldValue, newValue: cloned };
       }
     }
     if (area === 'local' && Object.keys(changes).length > 0) this.persistLocal(accountId);
@@ -333,7 +367,7 @@ export class AccountStore {
     const changes: StorageChanges = {};
     for (const k of list) {
       if (k in store) {
-        changes[k] = { oldValue: structuredClone(store[k]), newValue: undefined };
+        changes[k] = { oldValue: store[k], newValue: undefined };
         delete store[k];
       }
     }

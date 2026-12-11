@@ -84,7 +84,7 @@ async function boot(): Promise<void> {
     console.warn('[KyaraPal] Import Kyara Manager impossible :', err);
   }
 
-  const store = new AccountStore(app.getPath('userData'), { asyncLocalPersist: true });
+  const store = new AccountStore(app.getPath('userData'), { asyncLocalPersist: true, changeBatchMs: 50 });
   const bridge = new ChromeBridge(store);
   const sharedHub = new SharedMarketHub(store);
   const discordNotifier = new DiscordDropNotifier(store);

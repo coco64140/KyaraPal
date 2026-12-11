@@ -140,7 +140,7 @@ export async function executeAutoSell(dashboard: any, ledger?: CardLedger, optio
   if (pool.length === 0) return result;
 
   // Market reads for upcoming cards run ahead while the current card is being listed.
-  const conservative = Boolean(settings.multiAccountSafeMode || (globalThis as any).__kmAndroidShimReady);
+  const conservative = Boolean(settings.multiAccountSafeMode || globalThis.__kmAndroidShimReady);
   const lookahead = conservative
     ? Math.min(pool.length, Math.max(1, Math.min(3, slots)))
     : Math.min(pool.length, Math.max(1, Math.min(8, slots * 2)));

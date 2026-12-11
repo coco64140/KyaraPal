@@ -1,5 +1,6 @@
 import type { CumulativeStats, HourlyChakraBucket } from '../types/journal';
 import * as cacheModule from './cache';
+import type { PriceInfo, PulledCard, StoredPull } from './types';
 import { RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
 import { computeNetProceeds } from '../lib/analytics/fees';
 
@@ -61,7 +62,7 @@ export const DEFAULT_CUMULATIVE_STATS: CumulativeStats = {
 export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = {}): Promise<CumulativeStats | null> {
   return navigator.locks.request('kyara-manager-metrics', async () => {
     try {
-      const { kmCumulativeStats } = (await chrome.storage.local.get('kmCumulativeStats')) as { kmCumulativeStats?: any };
+      const { kmCumulativeStats } = (await chrome.storage.local.get('kmCumulativeStats')) as { kmCumulativeStats?: Partial<CumulativeStats> };
       const current = { ...DEFAULT_CUMULATIVE_STATS, ...(kmCumulativeStats || {}) };
       const deltaSales = deltas.chakraFromSales || 0;
       const deltaRecycle = deltas.chakraFromRecycle || 0;
@@ -91,8 +92,8 @@ export async function appendJournal(kind: string, text: string, details: any = n
   await navigator.locks.request('kyara-manager-journal', async () => {
     try {
       const { kmJournal, kmBuyHistory } = (await chrome.storage.local.get(['kmJournal', 'kmBuyHistory'])) as {
-        kmJournal?: any[];
-        kmBuyHistory?: any[];
+        kmJournal?: unknown[];
+        kmBuyHistory?: unknown[];
       };
       const now = Date.now();
       const id = `${now}-${Math.random().toString(36).slice(2, 7)}`;
@@ -107,7 +108,7 @@ export async function appendJournal(kind: string, text: string, details: any = n
         details
       };
       const updated = [entry, ...(Array.isArray(kmJournal) ? kmJournal : [])].slice(0, JOURNAL_MAX);
-      const patch: Record<string, any> = { kmJournal: updated };
+      const patch: Record<string, unknown> = { kmJournal: updated };
       if (kind === 'buy' && !details?.dryRun) {
         const buyEntry = {
           id,
@@ -145,7 +146,7 @@ export interface RecordBestPullsMeta {
 }
 
 /** Computes a deterministic signature of all cards in a booster pull for duplicate detection. */
-export function computePullFingerprint(cards: any[]): string {
+export function computePullFingerprint(cards: PulledCard[]): string {
   if (!Array.isArray(cards) || cards.length === 0) return '';
   return cards
     .map((c) => `${Number(c?.id ?? c?.characterId) || 0}:${String(c?.rarity || 'C').toUpperCase()}:${c?.isNew ? 1 : 0}`)
@@ -160,13 +161,13 @@ async function withPullsLock<T>(fn: () => Promise<T>): Promise<T> {
   return fn();
 }
 
-export async function recordBestPulls(cards: any[], packName: string, meta?: RecordBestPullsMeta): Promise<void> {
+export async function recordBestPulls(cards: PulledCard[], packName: string, meta?: RecordBestPullsMeta): Promise<void> {
   if (!Array.isArray(cards) || cards.length === 0) return;
-  const runtimeCache = cacheModule.runtimeCache as any;
+  const runtimeCache = cacheModule.runtimeCache;
   const fingerprint = meta?.pullFingerprint || computePullFingerprint(cards);
   const pullId = typeof meta?.pullId === 'string' && meta.pullId ? meta.pullId : undefined;
   const seenOccByCid = new Map<number, number>();
-  const eligible: Array<{ card: any; cid: number; rarity: string; occurrenceIndex: number }> = [];
+  const eligible: Array<{ card: PulledCard; cid: number; rarity: string; occurrenceIndex: number }> = [];
   for (const card of cards) {
     const cid = Number(card?.id ?? card?.characterId);
     if (!Number.isFinite(cid) || cid <= 0) continue;
@@ -191,20 +192,21 @@ export async function recordBestPulls(cards: any[], packName: string, meta?: Rec
     )
   );
 
-  let hydrateFn: any;
-  try { hydrateFn = (cacheModule as any).hydrateCharacterPrices; } catch {}
+  let hydrateFn: typeof cacheModule.hydrateCharacterPrices | undefined;
+  // Read guarded: test mocks of the cache module may not define this export.
+  try { hydrateFn = cacheModule.hydrateCharacterPrices; } catch {}
   if (missingIds.length > 0 && typeof hydrateFn === 'function') {
     await hydrateFn(missingIds, { fallbackDetailIds: missingIds, detailLimit: 10 }).catch(() => {});
   }
 
   await withPullsLock(async () => {
     try {
-      const { kmBestPulls } = (await chrome.storage.local.get('kmBestPulls')) as { kmBestPulls?: any[] };
+      const { kmBestPulls } = (await chrome.storage.local.get('kmBestPulls')) as { kmBestPulls?: StoredPull[] };
       const existing = Array.isArray(kmBestPulls) ? kmBestPulls.map((e) => ({ ...e })) : [];
       const now = Date.now();
       let upgradedExisting = false;
 
-      const newEntries: any[] = [];
+      const newEntries: StoredPull[] = [];
       for (const { card: c, cid, rarity: r, occurrenceIndex } of eligible) {
         const dup = existing.find((e) => {
           const eCid = Number(e?.characterId);
@@ -273,7 +275,7 @@ export async function recordBestPulls(cards: any[], packName: string, meta?: Rec
           ...(pullId ? { pullId } : {}),
           ...(fingerprint ? { pullFingerprint: fingerprint } : {}),
           ...(meta?.isManual ? { isManual: true } : {}),
-          image: c.image || c.imageUrl || (catalogCard as any).image || undefined,
+          image: c.image || c.imageUrl || catalogCard.image || undefined,
           medianPrice,
           ...(hasRealPrice ? {} : { isFloorFallback: true })
         });
@@ -296,17 +298,17 @@ export async function recordBestPulls(cards: any[], packName: string, meta?: Rec
 }
 
 /** Refreshes cached market prices on stored pulls atomically under the pulls lock. */
-export async function rehydrateStoredBestPulls(prices: Map<number, any>): Promise<any[]> {
+export async function rehydrateStoredBestPulls(prices: Map<number, PriceInfo>): Promise<StoredPull[]> {
   return withPullsLock(async () => {
     try {
-      const { kmBestPulls } = (await chrome.storage.local.get('kmBestPulls')) as { kmBestPulls?: any[] };
+      const { kmBestPulls } = (await chrome.storage.local.get('kmBestPulls')) as { kmBestPulls?: StoredPull[] };
       const bestPulls = Array.isArray(kmBestPulls) ? kmBestPulls : [];
       if (bestPulls.length === 0) return [];
 
       let changed = false;
       const list = bestPulls.map((pull) => {
         const cid = Number(pull?.characterId);
-        const p = cid > 0 ? (prices.get(cid) as any) : null;
+        const p = cid > 0 ? prices.get(cid) : null;
         const realMedian = Number(p?.median7d ?? p?.median30d ?? p?.lastPrice);
         if (Number.isFinite(realMedian) && realMedian > 0 && (pull?.medianPrice !== realMedian || pull?.isFloorFallback)) {
           changed = true;

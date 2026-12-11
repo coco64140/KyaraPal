@@ -30,7 +30,7 @@ let rateLimitStreak = 0;
 
 function getSharedCooldownUntil(): number {
   try {
-    const shared = (globalThis as any).__kmSharedRateLimit;
+    const shared = globalThis.__kmSharedRateLimit;
     const val = typeof shared?.getCooldownUntil === 'function' ? Number(shared.getCooldownUntil()) : 0;
     return Number.isFinite(val) && val > 0 ? val : 0;
   } catch {
@@ -40,7 +40,7 @@ function getSharedCooldownUntil(): number {
 
 function reportSharedCooldown(untilMs: number): void {
   try {
-    const shared = (globalThis as any).__kmSharedRateLimit;
+    const shared = globalThis.__kmSharedRateLimit;
     if (typeof shared?.reportCooldown === 'function') {
       shared.reportCooldown(untilMs);
     }
@@ -103,7 +103,7 @@ async function pumpWrites(): Promise<void> {
         return;
       }
       const writeGap =
-        state.currentSettings.multiAccountSafeMode || Boolean((globalThis as any).__kmAndroidShimReady)
+        state.currentSettings.multiAccountSafeMode || Boolean(globalThis.__kmAndroidShimReady)
           ? 400
           : WRITE_GAP_MS;
       const waitMs = lastWriteAt + writeGap * rushMultiplier + randomJitter(WRITE_JITTER_MS) - Date.now();
@@ -139,8 +139,8 @@ interface DesktopHubBridge {
 }
 
 function getDesktopHub(): DesktopHubBridge | null {
-  const hub = (globalThis as any).__kmDesktopHub;
-  return hub && typeof hub === 'object' ? hub : null;
+  const hub = globalThis.__kmDesktopHub;
+  return hub && typeof hub === 'object' ? (hub as DesktopHubBridge) : null;
 }
 
 export async function kyaraApi<T = any>(
@@ -173,8 +173,8 @@ export async function kyaraApi<T = any>(
         sleptCooldown = true;
         await sleep(Math.min(MAX_COOLDOWN_MS, rem));
       }
-      const isAndroidMobile = Boolean((globalThis as any).__kmAndroidShimReady);
-      const isMultiAndroid = isAndroidMobile && Boolean((globalThis as any).__kmAndroidMultiAccount);
+      const isAndroidMobile = Boolean(globalThis.__kmAndroidShimReady);
+      const isMultiAndroid = isAndroidMobile && Boolean(globalThis.__kmAndroidMultiAccount);
       const conservative = Boolean(state.currentSettings.multiAccountSafeMode || isMultiAndroid);
       if (!sleptCooldown && lastReadAt > 0 && (conservative || isAndroidMobile || rateLimitStreak > 0)) {
         const paceMs = conservative

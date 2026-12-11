@@ -62,7 +62,7 @@ async function injectContentScriptIfNeeded(tabId: number): Promise<boolean> {
       if (pong?.version === version) return true;
       const [legacy] = await chrome.scripting.executeScript({
         target: { tabId },
-        func: () => Boolean((globalThis as any).__kyaraManagerInjected) && !(globalThis as any).__kyaraManagerRuntime
+        func: () => Boolean(globalThis.__kyaraManagerInjected) && !globalThis.__kyaraManagerRuntime
       });
       if (legacy?.result) {
         // Versions <=1.4.1 cannot dispose their old timers and listeners.

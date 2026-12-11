@@ -70,6 +70,43 @@ export interface ActiveListingInfo {
   createdAt: string | null;
 }
 
+/** Carte tirée d'un booster, telle que l'API ou la page la renvoie. */
+export interface PulledCard {
+  id?: number;
+  characterId?: number;
+  name?: string;
+  series?: string;
+  rarity?: string;
+  isNew?: boolean;
+  image?: string;
+  imageUrl?: string;
+  medianPrice?: number;
+  price?: number;
+}
+
+/** Résultat d'une ouverture de booster. */
+export interface PackOpenResult {
+  cards?: PulledCard[];
+}
+
+/** Tirage gardé dans `kmBestPulls`. */
+export interface StoredPull {
+  characterId: number;
+  name: string;
+  rarity: string;
+  series: string;
+  packName: string;
+  pulledAt: number;
+  isNew: boolean;
+  occurrenceIndex?: number;
+  pullId?: string;
+  pullFingerprint?: string;
+  isManual?: boolean;
+  image?: string;
+  medianPrice: number;
+  isFloorFallback?: boolean;
+}
+
 export interface PullEventDetail {
   at: number;
   detail: any;

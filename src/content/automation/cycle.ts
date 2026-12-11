@@ -25,7 +25,7 @@ export async function runAutomationCycle({ manual = false } = {}): Promise<any> 
       await loadSettings();
       const { kmLastAutoCycleAt } = await chrome.storage.local.get('kmLastAutoCycleAt');
       const interval = Math.max(20, Number(state.currentSettings.loopIntervalSec) || 45) * 1000;
-      const isAndroidMobile = Boolean((globalThis as any).__kmAndroidShimReady);
+      const isAndroidMobile = Boolean(globalThis.__kmAndroidShimReady);
       const effectiveInterval = isAndroidMobile ? Math.max(15_000, interval - 4_000) : interval;
       if (!manual && Date.now() - (Number(kmLastAutoCycleAt) || 0) < effectiveInterval) return { ok: true, skipped: true };
       if (!manual && !state.currentSettings.masterEnabled) return { ok: true, skipped: true };
@@ -59,7 +59,7 @@ async function settle<T>(run: () => Promise<T>): Promise<PromiseSettledResult<T>
 async function runMarketStage(dashboard: any, summary: CycleSummary): Promise<boolean> {
   const { autoRecycleEnabled, autoSellEnabled, multiAccountSafeMode } = state.currentSettings;
   const book = await loadCardLedger();
-  const sequential = Boolean(multiAccountSafeMode || (globalThis as any).__kmAndroidShimReady);
+  const sequential = Boolean(multiAccountSafeMode || globalThis.__kmAndroidShimReady);
   const runRecycle = () => (autoRecycleEnabled ? executeAutoRecycle(dashboard, book) : Promise.resolve(null));
   const runSell = () => (autoSellEnabled ? executeAutoSell(dashboard, book) : Promise.resolve(null));
   const [recycled, sold] = sequential

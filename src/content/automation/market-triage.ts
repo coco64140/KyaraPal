@@ -35,7 +35,7 @@ export async function triageDuplicatesLive(
     return !cached?.liveDepth;
   });
 
-  const conservative = Boolean((settings as any)?.multiAccountSafeMode || (globalThis as any).__kmAndroidShimReady);
+  const conservative = Boolean(settings?.multiAccountSafeMode || globalThis.__kmAndroidShimReady);
   const probeCap = conservative ? Math.min(maxProbes, 10) : maxProbes;
   const probeConcurrency = conservative ? 2 : 6;
 

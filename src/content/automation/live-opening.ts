@@ -8,6 +8,8 @@ import { setHudStatusText } from '../hud';
 import { navigateSpaTo, waitForElement } from './spa-navigator';
 import { refreshDashboardSnapshot } from '../snapshot';
 import { RARITIES } from '../../lib/analytics/constants';
+import type { BoosterPack, BoosterRecommendations, Rarity } from '../../types/kyara';
+import type { PackOpenResult, PulledCard } from '../types';
 
 function isManualOpeningActive(): boolean {
   return (
@@ -17,32 +19,31 @@ function isManualOpeningActive(): boolean {
 }
 
 export function isBackgroundBoosterContext(): boolean {
-  const g = globalThis as any;
-  if (g.__kmAndroidShimReady === true && g.__kmMobileLiveVisible !== true) return true;
+  if (globalThis.__kmAndroidShimReady === true && globalThis.__kmMobileLiveVisible !== true) return true;
   // No document at all: the headless engine (src/engine/headless.ts) has no page to pilot.
   return typeof document === 'undefined' || document.visibilityState === 'hidden';
 }
 
 async function recordOpenedPulls(
-  pulledCards: any[],
+  pulledCards: PulledCard[],
   openedCount: number,
   packName: string,
   liveMode: boolean,
   pullId?: string
 ): Promise<number> {
-  const newCards = pulledCards.filter((c: any) => c.isNew);
+  const newCards = pulledCards.filter((c) => c.isNew);
   const minRank = RARITIES.indexOf(state.currentSettings.notifyMinRarity || 'L');
-  const highRarity = pulledCards.filter((c: any) => RARITIES.indexOf(c.rarity) >= Math.max(0, minRank));
+  const highRarity = pulledCards.filter((c) => RARITIES.indexOf(c.rarity as Rarity) >= Math.max(0, minRank));
   const raritySummary = RARITIES.map((r) => {
-    const n = pulledCards.filter((c: any) => c.rarity === r).length;
+    const n = pulledCards.filter((c) => c.rarity === r).length;
     return n > 0 ? `${r}×${n}` : null;
   }).filter(Boolean).join(' ');
 
   await recordCumulativeMetric({
     boostersOpenedCount: openedCount,
     newCardsPulledCount: newCards.length,
-    mythicsPulledCount: pulledCards.filter((c: any) => c.rarity === 'M').length,
-    legendariesPulledCount: pulledCards.filter((c: any) => c.rarity === 'L').length
+    mythicsPulledCount: pulledCards.filter((c) => c.rarity === 'M').length,
+    legendariesPulledCount: pulledCards.filter((c) => c.rarity === 'L').length
   });
 
   const msg = liveMode
@@ -51,7 +52,7 @@ async function recordOpenedPulls(
   await appendJournal('open', msg);
 
   if (highRarity.length > 0) {
-    const names = highRarity.map((c: any) => `${c.name} [${c.rarity}]`).join(', ');
+    const names = highRarity.map((c) => `${c.name} [${c.rarity}]`).join(', ');
     notifyDesktop('Tirage à signaler !', `Obtenu dans ${packName} : ${names}`, 'km-pull');
   }
   await recordBestPulls(pulledCards, packName, pullId ? { pullId } : undefined);
@@ -78,15 +79,15 @@ export async function fallbackApiOpenBooster(packId: string, packName: string, c
   const reqId = newRequestId();
   const prevLiveOpening = state.isLiveOpening;
   state.isLiveOpening = true;
-  let results: any[] = [];
+  let results: PackOpenResult[] = [];
   try {
     if (countToOpen <= 1) {
-      const single = await kyaraApi(`/packs/${encodeURIComponent(packId)}/open`, {
+      const single = await kyaraApi<PackOpenResult | null>(`/packs/${encodeURIComponent(packId)}/open`, {
         method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { maxChakra: 0 }
       });
       if (single) results = [single];
     } else {
-      const many = await kyaraApi(`/packs/${encodeURIComponent(packId)}/open-many`, {
+      const many = await kyaraApi<{ results?: PackOpenResult[] } | null>(`/packs/${encodeURIComponent(packId)}/open-many`, {
         method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { count: Math.min(10, countToOpen), maxChakra: 0 }
       });
       results = Array.isArray(many?.results) ? many.results : [];
@@ -95,7 +96,7 @@ export async function fallbackApiOpenBooster(packId: string, packName: string, c
     state.isLiveOpening = prevLiveOpening;
   }
 
-  const pulledCards = results.flatMap((r: any) => r.cards || []);
+  const pulledCards = results.flatMap((r) => r.cards || []);
   const newCardsCount = results.length > 0 ? await recordOpenedPulls(pulledCards, results.length, packName, false, reqId) : 0;
   return { openedCount: results.length, newCardsCount };
 }
@@ -156,14 +157,14 @@ async function runLiveBoosterOpeningFlow(
     const openModalCloseBtn = document.querySelector(
       ".modal .close, button.close, [class*='modal'] [class*='close'], button[aria-label='Close'], .overlay [class*='close']"
     ) as HTMLElement | null;
-    if (openModalCloseBtn && !(openModalCloseBtn as any).disabled) {
+    if (openModalCloseBtn && !(openModalCloseBtn as HTMLButtonElement).disabled) {
       openModalCloseBtn.click();
       await sleep(200);
     }
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 
     const summaryAgainBtn = document.querySelector('.summary button, button.again, button.btn-again') as HTMLElement | null;
-    if (summaryAgainBtn && !(summaryAgainBtn as any).disabled) {
+    if (summaryAgainBtn && !(summaryAgainBtn as HTMLButtonElement).disabled) {
       // "Again" can initiate another opening immediately. Use the capped API instead.
       return await fallbackApiOpenBooster(packId, packName, requestedCount);
     }
@@ -216,7 +217,7 @@ async function runLiveBoosterOpeningFlow(
       return await fallbackApiOpenBooster(packId, packName, requestedCount);
     }
 
-    const openDialog = document.querySelector('dialog[open], .modal, .card-zoom') as any;
+    const openDialog = document.querySelector('dialog[open], .modal, .card-zoom') as HTMLDialogElement | null;
     if (openDialog) {
       try { if (typeof openDialog.close === 'function') openDialog.close(); } catch {}
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
@@ -335,7 +336,7 @@ async function runLiveBoosterOpeningFlow(
 
     const leftoverDialogs = document.querySelectorAll('dialog[open], .modal, .card-preview, .card-zoom');
     for (const d of Array.from(leftoverDialogs)) {
-      try { if (typeof (d as any).close === 'function') (d as any).close(); } catch {}
+      try { if (typeof (d as HTMLDialogElement).close === 'function') (d as HTMLDialogElement).close(); } catch {}
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     }
 
@@ -344,7 +345,7 @@ async function runLiveBoosterOpeningFlow(
     const recentPull = pullEntry?.detail || null;
     const pullId = pullEntry?.pullId || (typeof recentPull?.__kmPullId === 'string' ? recentPull.__kmPullId : undefined);
     const results = Array.isArray(recentPull?.results) ? recentPull.results : recentPull?.cards ? [recentPull] : [];
-    const pulledCards = results.flatMap((result: any) => Array.isArray(result.cards) ? result.cards : []);
+    const pulledCards = (results as PackOpenResult[]).flatMap((result) => Array.isArray(result.cards) ? result.cards : []);
     const openedCount = results.length;
     if (!openedCount) {
       await appendJournal('warn', 'Ouverture non confirmée par Kyara. Aucun tirage ajouté aux statistiques.');
@@ -366,8 +367,8 @@ async function runLiveBoosterOpeningFlow(
 export async function executeAutoOpenBoosters(
   dashboard: any,
   options?: { backgroundOnly?: boolean }
-): Promise<{ openedCount: number; newCardsCount: number; targetPack?: any; deferredForGame?: boolean }> {
-  let boosters = dashboard?.boosters;
+): Promise<{ openedCount: number; newCardsCount: number; targetPack?: BoosterPack; deferredForGame?: boolean }> {
+  let boosters = dashboard?.boosters as BoosterRecommendations | undefined;
   let openedCount = 0;
   let newCardsCount = 0;
   if (!boosters) return { openedCount, newCardsCount };
@@ -393,7 +394,7 @@ export async function executeAutoOpenBoosters(
 
   let deferredForGame = false;
   if (state.currentSettings.autoOpenDailyPack !== false) {
-    const dailyPack = (boosters.all || []).find((p: any) => p.packId === 'daily');
+    const dailyPack = (boosters.all || []).find((p) => p.packId === 'daily');
     if (dailyPack?.canOpenNow) {
       const dailyRes = await openBoosterStep('daily', dailyPack.name || 'Pack du Jour', 1);
       openedCount += dailyRes.openedCount;
@@ -401,7 +402,7 @@ export async function executeAutoOpenBoosters(
       deferredForGame ||= Boolean(dailyRes.deferredForGame);
       if (dailyRes.openedCount > 0) {
         dashboard = await refreshDashboardSnapshot({ forcePrices: false });
-        boosters = dashboard.boosters;
+        boosters = dashboard.boosters as BoosterRecommendations;
       }
     }
   }
@@ -411,7 +412,7 @@ export async function executeAutoOpenBoosters(
     : state.currentSettings.autoBoosterStrategy === 'ev' || state.currentSettings.autoOpenMode === 'recommended_ev'
       ? boosters.recommendedEv
       : boosters.all?.[0] || boosters.recommendedNew;
-  let targetPack = baseTargetPack;
+  let targetPack: BoosterPack | null | undefined = baseTargetPack;
   if (boosters.isGoldenNext && boosters.recommendedGolden && state.currentSettings.autoOpenGoldenSniper !== false && !boosters.isPityNear && state.currentSettings.autoOpenMode !== 'custom') {
     targetPack = boosters.recommendedGolden;
   }
@@ -419,7 +420,7 @@ export async function executeAutoOpenBoosters(
     targetPack = boosters.recommendedPity;
   }
   if (state.currentSettings.autoOpenMode === 'custom' && state.currentSettings.autoOpenCustomPackId) {
-    targetPack = boosters.all.find((p: any) => p.packId === state.currentSettings.autoOpenCustomPackId);
+    targetPack = boosters.all.find((p) => p.packId === state.currentSettings.autoOpenCustomPackId);
   }
   if (!targetPack?.canOpenNow || (targetPack.packId === 'daily' && openedCount > 0)) {
     return { openedCount, newCardsCount, ...(deferredForGame ? { deferredForGame: true } : {}) };
@@ -444,7 +445,7 @@ export async function executeAutoOpenBoosters(
   const isGaugeFull = Number(dashboard?.me?.freePacks) >= Number(dashboard?.me?.freePacksMax ?? 10);
   const rawGoldenIn = dashboard?.me?.goldenIn;
   const goldenIn = rawGoldenIn !== null && rawGoldenIn !== undefined && rawGoldenIn !== '' ? Number(rawGoldenIn) : null;
-  const pity = Number(dashboard?.me?.pity ?? boosters.pity ?? 0);
+  const pity = Number(dashboard?.me?.pity ?? 0);
   const isSniperExact = Boolean(
     (boosters.isGoldenNext && state.currentSettings.autoOpenGoldenSniper !== false) ||
     (pity >= 249 && state.currentSettings.autoOpenPitySniper !== false)

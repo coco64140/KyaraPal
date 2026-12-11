@@ -83,9 +83,9 @@ function initKyaraPal(): void {
   cleanups.push(setupMessageListener());
 
   // Storage listener for settings synchronization
-  const isAndroidMobile = Boolean((globalThis as any).__kmAndroidShimReady);
+  const isAndroidMobile = Boolean(globalThis.__kmAndroidShimReady);
   // The desktop app runs one scheduler for all accounts (desktop/src/main/scheduler.ts) and sends the ticks.
-  const isDesktopDriven = Boolean((globalThis as any).__kmDesktopHub);
+  const isDesktopDriven = Boolean(globalThis.__kmDesktopHub);
   const ownsLoopTimer = !isAndroidMobile && !isDesktopDriven;
   const onStorage = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
     if (areaName === 'local' && changes.settings?.newValue) {

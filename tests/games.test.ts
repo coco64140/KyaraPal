@@ -21,6 +21,8 @@ import {
   type DailyHandCard
 } from '../src/lib/analytics/games-solver';
 import { normalizeSettings, type KyaraGameId } from '../src/types/settings';
+import type { CatalogItem } from '../src/content/types';
+import type { Rarity } from '../src/types/kyara';
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
@@ -39,7 +41,7 @@ vi.mock('../src/content/safety', () => ({ isInterrupted: () => false }));
 vi.mock('../src/content/automation/spa-navigator', () => ({ navigateSpaTo: mocks.navigate }));
 
 describe('games solver & room farmer', () => {
-  const catalog = new Map<number, any>([
+  const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
     [101, { id: 101, name: 'Gojo Satoru', series: 'Jujutsu Kaisen', rarity: 'L', rank: 4 }],
     [102, { id: 102, name: 'Random Villager', series: 'Test Series', rarity: 'C', rank: 980 }],
     [103, { id: 103, name: 'Megumi Fushiguro', series: 'Jujutsu Kaisen', rarity: 'E', rank: 22 }]
@@ -159,7 +161,7 @@ describe('games solver & room farmer', () => {
     for (const target of ['all', ...expectedSlugs] as KyaraGameId[]) {
       expect(normalizeSettings({ autoGamesTargetGame: target }).autoGamesTargetGame).toBe(target);
     }
-    expect(normalizeSettings({ autoGamesTargetGame: 'unknown-slug' as any }).autoGamesTargetGame).toBe('all');
+    expect(normalizeSettings({ autoGamesTargetGame: 'unknown-slug' as never }).autoGamesTargetGame).toBe('all');
   });
 
   it('chooses top 5 raid cards by power, rarity and series synergy', () => {
@@ -263,7 +265,7 @@ describe('games solver & room farmer', () => {
 });
 
 describe('Kyara solver exact specs', () => {
-  const c = (series: string, family: string, rarity: any, pow?: number) => ({ name: series + family + rarity, series, family, rarity, pow });
+  const c = (series: string, family: string, rarity: Rarity, pow?: number) => ({ name: series + family + rarity, series, family, rarity, pow });
 
   it('evaluates pair with pow bonus only on scoring cards', () => {
     const r = evaluateKyaraPokerHand([c('A', 'f1', 'C', 100), c('A', 'f2', 'E', 50), c('B', 'f3', 'L', 999), c('D', 'f4', 'M', 999), c('E', 'f5', 'R', 999)]);
@@ -299,7 +301,7 @@ describe('Kyara solver exact specs', () => {
   });
 
   it('chooses exactly 5 expedition cards within budget', () => {
-    const cards = ['M', 'L', 'E', 'R', 'U', 'C', 'C', 'U'].map((rarity: any, i) => ({ rarity, attack: 10 + i, health: 100, series: i % 2 ? 'A' : 'B' }));
+    const cards = (['M', 'L', 'E', 'R', 'U', 'C', 'C', 'U'] as Rarity[]).map((rarity, i) => ({ rarity, attack: 10 + i, health: 100, series: i % 2 ? 'A' : 'B' }));
     const idx = chooseExpeditionTeamIndices(cards, 14);
     expect(idx).toHaveLength(5);
     expect(new Set(idx).size).toBe(5);

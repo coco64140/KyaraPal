@@ -11,7 +11,7 @@ describe('Multi-Account Synergy hooks (Extension core)', () => {
   });
 
   afterEach(() => {
-    delete (globalThis as any).__kmDesktopHub;
+    delete (globalThis as unknown as Record<string, unknown>).__kmDesktopHub;
     vi.unstubAllGlobals();
   });
 
@@ -49,7 +49,7 @@ describe('Multi-Account Synergy hooks (Extension core)', () => {
     vi.stubGlobal('fetch', fetcher);
     const getSharedCache = vi.fn().mockResolvedValue({ hit: true, data: { items: [{ id: 'cached-1' }] } });
     const putSharedCache = vi.fn();
-    (globalThis as any).__kmDesktopHub = { getSharedCache, putSharedCache };
+    (globalThis as unknown as Record<string, unknown>).__kmDesktopHub = { getSharedCache, putSharedCache };
 
     const { kyaraApi } = await import('../src/content/api');
     const res = await kyaraApi('/market/listings?sort=newest&pageSize=50&page=1', { auth: true });

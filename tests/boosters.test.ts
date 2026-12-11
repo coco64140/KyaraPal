@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
 import { evaluateBoosterPack } from '../src/lib/analytics/boosters';
+import type { CatalogItem } from '../src/content/types';
 const mocks = vi.hoisted(() => ({ api: vi.fn(), metric: vi.fn(), pulls: vi.fn(), notify: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/journal', () => ({ appendJournal: vi.fn(), recordCumulativeMetric: mocks.metric, recordBestPulls: mocks.pulls }));
@@ -47,7 +48,7 @@ describe('free booster safeguards', () => {
   });
 
   it('opens daily and free packs via direct maxChakra=0 API when Android WebView is hidden (not on Kyara Live)', async () => {
-    const g = globalThis as any;
+    const g = globalThis as unknown as Record<string, unknown>;
     const liveOpeningDuringApi: boolean[] = [];
     const { state } = await import('../src/content/state');
     g.__kmAndroidShimReady = true;
@@ -107,7 +108,7 @@ describe('free booster safeguards', () => {
 
 describe('evaluateBoosterPack rateUp probability', () => {
   it('returns pNewGivenRarity = 1 (not featuredShare) when 100% of a rarity is featured and unowned', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'M1', rarity: 'M' }],
       [2, { id: 2, name: 'M2', rarity: 'M' }]
     ]);
@@ -124,7 +125,7 @@ describe('evaluateBoosterPack rateUp probability', () => {
   });
 
   it('ignores featuredIds outside poolIds when computing featured probabilities', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'L1', rarity: 'L' }],
       [2, { id: 2, name: 'L2', rarity: 'L' }],
       [99, { id: 99, name: 'OutOfPool', rarity: 'L' }]

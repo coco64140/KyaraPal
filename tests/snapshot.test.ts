@@ -12,7 +12,7 @@ vi.mock('../src/content/cache', () => ({
 vi.mock('../src/content/utils', () => ({ notifyDesktop: vi.fn() }));
 
 describe('snapshot integrity', () => {
-  let market: any;
+  let market: unknown;
   beforeEach(() => {
     vi.resetModules(); vi.clearAllMocks();
     market = { listings: [] };

@@ -134,12 +134,12 @@ describe('real price hydration & retroactive bestPulls rehydration', () => {
     });
     expect(dashboard.bestPulls?.[0]).not.toHaveProperty('isFloorFallback');
 
-    expect(data.kmBestPulls[0]).toMatchObject({
+    expect(data.kmBestPulls?.[0]).toMatchObject({
       characterId: 89,
       name: 'Shinji Ikari',
       medianPrice: 1225
     });
-    expect(data.kmBestPulls[0]).not.toHaveProperty('isFloorFallback');
+    expect(data.kmBestPulls?.[0]).not.toHaveProperty('isFloorFallback');
     expect(chrome.storage.local.set).toHaveBeenCalledWith(
       expect.objectContaining({
         kmBestPulls: [expect.objectContaining({ characterId: 89, medianPrice: 1225 })]

@@ -31,10 +31,10 @@ describe('placeBatchBuyOrders', () => {
   }
 
   it('tracks placedIds and stops with stoppedByReserve when reserve would be breached', async () => {
-    mocks.api.mockImplementation(async (path: string, opts?: any) => {
+    mocks.api.mockImplementation(async (path: string, opts?: { method?: string; body?: unknown; auth?: boolean }) => {
       if (path === '/me/bootstrap') return { me: { chakra: 250 } };
       if (path === '/market/buy-orders' && opts?.method === 'POST') {
-        return { user: { chakra: 250 - opts.body.price } };
+        return { user: { chakra: 250 - (opts.body as { price: number }).price } };
       }
       return {};
     });
@@ -78,7 +78,7 @@ describe('placeBatchBuyOrders', () => {
   });
 
   it('sets interrupted=true and stops when interruption triggers mid-batch', async () => {
-    mocks.api.mockImplementation(async (path: string, opts?: any) => {
+    mocks.api.mockImplementation(async (path: string, opts?: { method?: string; body?: unknown; auth?: boolean }) => {
       if (path === '/me/bootstrap') return { me: { chakra: 500 } };
       if (path === '/market/buy-orders' && opts?.method === 'POST') {
         mocks.interrupted = true;
@@ -104,10 +104,10 @@ describe('placeBatchBuyOrders', () => {
   });
 
   it('increments failedCount and excludes failed cards from placedIds', async () => {
-    mocks.api.mockImplementation(async (path: string, opts?: any) => {
+    mocks.api.mockImplementation(async (path: string, opts?: { method?: string; body?: unknown; auth?: boolean }) => {
       if (path === '/me/bootstrap') return { me: { chakra: 500 } };
       if (path === '/market/buy-orders' && opts?.method === 'POST') {
-        if (opts.body.characterId === 202) throw new Error('API failure');
+        if ((opts.body as { characterId: number }).characterId === 202) throw new Error('API failure');
         return { user: { chakra: 470 } };
       }
       return {};

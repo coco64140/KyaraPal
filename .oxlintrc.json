@@ -9,7 +9,7 @@
     "correctness": "error"
   },
   "rules": {
-    "typescript/no-explicit-any": "warn",
+    "typescript/no-explicit-any": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": [
       "error",
@@ -37,12 +37,6 @@
   ],
   "overrides": [
     {
-      "files": ["src/**", "desktop/src/**"],
-      "rules": {
-        "typescript/no-explicit-any": "error"
-      }
-    },
-    {
       "files": [
         "**/tests/**",
         "tests/**",
@@ -51,14 +45,7 @@
       "rules": {
         "typescript/no-implied-eval": "off",
         "typescript/no-base-to-string": "off",
-        "typescript/no-explicit-any": "off",
         "typescript/no-this-alias": "off"
-      }
-    },
-    {
-      "files": ["desktop/tests/**", "desktop/e2e/**"],
-      "rules": {
-        "typescript/no-explicit-any": "error"
       }
     }
   ]

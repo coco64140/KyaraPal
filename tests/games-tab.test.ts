@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockChrome } from './chrome';
+import { mockChrome, type FakeTab } from './chrome';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/types/settings';
+import type { CommandResponse } from '../src/types/messages';
 
 describe('dedicated background games tab', () => {
   beforeEach(() => {
@@ -15,10 +16,10 @@ describe('dedicated background games tab', () => {
 
   it('creates an inactive pinned tab on /jouer, waits for load, injects, and reuses it', async () => {
     const { chrome } = mockChrome();
-    const tabsById = new Map<number, any>();
+    const tabsById = new Map<number, FakeTab>();
 
-    chrome.tabs.create.mockImplementation(async (opts: any) => {
-      const tab = { id: 77, url: opts.url, status: 'loading', active: opts.active, pinned: opts.pinned };
+    chrome.tabs.create.mockImplementation(async (opts: { url?: string; active?: boolean; pinned?: boolean }) => {
+      const tab: FakeTab = { id: 77, url: opts.url, status: 'loading', active: opts.active, pinned: opts.pinned };
       tabsById.set(77, tab);
       setTimeout(() => {
         tab.status = 'complete';
@@ -64,13 +65,13 @@ describe('dedicated background games tab', () => {
 
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockImplementation(async (id: number) => (id === 77 ? workerTab : mainTab));
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       return { ok: true, playedGames: 2, ticketsEarned: 6 };
     });
 
     const sw = await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
 
     // Spawn worker tab via km:cmd:run-games-farm
     const farmRes = await message({ type: 'km:cmd:run-games-farm', gameId: 'plus-aime' });
@@ -118,7 +119,7 @@ describe('dedicated background games tab', () => {
     chrome.tabs.query.mockResolvedValue([mainTab]);
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockResolvedValue(workerTab);
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       return { ok: true };
     });
@@ -156,13 +157,13 @@ describe('dedicated background games tab', () => {
     const workerTab = { id: 91, url: 'https://kyara.games/jouer', active: false, pinned: true, status: 'complete' };
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockResolvedValue(workerTab);
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       return { ok: true };
     });
 
     await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
 
     // Open dedicated worker tab first
     const farmRes = await message({ type: 'km:cmd:run-games-farm', gameId: 'memoire' });
@@ -199,7 +200,7 @@ describe('dedicated background games tab', () => {
     chrome.tabs.query.mockResolvedValue([mainTab]);
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockResolvedValue(workerTab);
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       return { ok: true, arcade: { enabled: true, blocked: null, today: 59, dayCap: 60, week: 121, weekCap: 300 } };
     });
@@ -241,9 +242,9 @@ describe('dedicated background games tab', () => {
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockResolvedValue(workerTab);
 
-    let resolveFirstRun!: (val: any) => void;
+    let resolveFirstRun!: (val: unknown) => void;
     let farmCalls = 0;
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       if (payload.type === 'km:cmd:run-games-farm') {
         farmCalls += 1;
@@ -256,7 +257,7 @@ describe('dedicated background games tab', () => {
     });
 
     await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
 
     // Start first alarm run (remains in-flight)
     const firstAlarm = Promise.all(chrome.alarms.onAlarm.emit({ name: 'kyara-manager-tick' }));
@@ -296,8 +297,8 @@ describe('dedicated background games tab', () => {
     chrome.tabs.create.mockResolvedValue(workerTab);
     chrome.tabs.get.mockResolvedValue(workerTab);
 
-    let resolveManualRun!: (val: any) => void;
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    let resolveManualRun!: (val: unknown) => void;
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       if (payload.type === 'km:cmd:run-games-farm') {
         return await new Promise((resolve) => { resolveManualRun = resolve; });
@@ -306,7 +307,7 @@ describe('dedicated background games tab', () => {
     });
 
     await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
 
     const manualPromise = message({ type: 'km:cmd:run-games-farm', gameId: 'memoire' });
     await new Promise((r) => setTimeout(r, 10));
@@ -354,9 +355,9 @@ describe('dedicated background games tab', () => {
     chrome.tabs.get.mockResolvedValue(workerTab);
 
     let farmCalls = 0;
-    let resolveRun1!: (val: any) => void;
-    let resolveRun2!: (val: any) => void;
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
+    let resolveRun1!: (val: unknown) => void;
+    let resolveRun2!: (val: unknown) => void;
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string; [key: string]: unknown }) => {
       if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version };
       if (payload.type === 'km:cmd:run-games-farm') {
         farmCalls += 1;
@@ -367,7 +368,7 @@ describe('dedicated background games tab', () => {
     });
 
     await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
 
     // Start alarm run (#1)
     const alarmPromise = Promise.all(chrome.alarms.onAlarm.emit({ name: 'kyara-manager-tick' }));

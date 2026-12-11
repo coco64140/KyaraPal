@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
+import type { CommandResponse } from '../src/types/messages';
 
 describe('background routing', () => {
   beforeEach(() => vi.resetModules());
   async function start(initial = {}) {
     const result = mockChrome(initial);
     await import('../src/background/service-worker');
-    const message = (payload: any) => new Promise<any>((resolve) => result.chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => result.chrome.runtime.onMessage.emit(payload, {}, resolve));
     return { ...result, message };
   }
   it('saves concurrent settings patches without requiring a Kyara tab', async () => {
@@ -16,16 +17,16 @@ describe('background routing', () => {
       message({ type: 'km:save-settings', settings: { autoMarketEnabled: true } })
     ]);
     expect(results.every((result) => result.ok)).toBe(true);
-    expect(data.settings.autoBoosterEnabled).toBe(false);
-    expect(data.settings.autoOpenEnabled).toBe(false);
-    expect(data.settings.autoBuyFlipEnabled).toBe(true);
+    expect(data.settings?.autoBoosterEnabled).toBe(false);
+    expect(data.settings?.autoOpenEnabled).toBe(false);
+    expect(data.settings?.autoBuyFlipEnabled).toBe(true);
     expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
   });
   it('never retries a mutation in another tab after a response is lost', async () => {
     const { message, chrome } = await start();
     chrome.tabs.query.mockResolvedValue([{ id: 1, active: true }, { id: 2 }]);
-    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: any) => {
-      if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version } as any;
+    chrome.tabs.sendMessage.mockImplementation(async (_id: number, payload: { type?: string }) => {
+      if (payload.type === 'km:ping') return { ok: true, version: chrome.runtime.getManifest().version } as never;
       throw new Error('port closed');
     });
     const response = await message({ type: 'km:cmd:single-recycle', characterId: 1, qty: 1 });

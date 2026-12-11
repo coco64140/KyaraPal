@@ -1,27 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
-import { DEFAULT_SETTINGS } from '../src/types/settings';
+import { DEFAULT_SETTINGS, type KyaraSettings } from '../src/types/settings';
+import type { DuplicateCard } from '../src/types/kyara';
 import { resolveSellProfile } from '../src/lib/analytics/sell-profile';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/snapshot', () => ({
   refreshDashboardSnapshot: vi.fn(),
-  extractActiveListings: (market: any) => market.listings.filter((l: any) => l.status === 'active')
+  extractActiveListings: (market: { listings: Array<{ status?: string }> }) => market.listings.filter((l) => l.status === 'active')
 }));
 vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric }));
 
-const card = (id: number, over: any = {}) => ({
+// Partial duplicate rows: only the fields the sell logic reads.
+const card = (id: number, over: Record<string, unknown> = {}) => ({
   characterId: id, name: `Card ${id}`, series: 'S', rarity: 'R', owned: 3, spare: 2, canAutoSell: true,
   referenceMedian: 22, sales7d: 20, recycleValue: 3, fees: { netProceeds: 20 }, saleProb: { p12h: 60 }, ...over
-});
+}) as DuplicateCard;
 const entries = (...ids: number[]) => ids.map((id) => ({ characterId: id, qty: 3, locked: 0 }));
 const posts = (path?: string) => mocks.api.mock.calls.filter(([p, o]) => o?.method === 'POST' && (!path || p === path));
 
-function marketApi(lowest = 25, extra: Record<string, any> = {}) {
+function marketApi(lowest = 25, extra: Record<string, unknown> = {}) {
   let inFlight = 0;
   const stats = { maxInFlight: 0 };
-  mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+  mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
     inFlight += 1;
     stats.maxInFlight = Math.max(stats.maxInFlight, inFlight);
     await new Promise((resolve) => setTimeout(resolve, 3));
@@ -39,7 +41,7 @@ function marketApi(lowest = 25, extra: Record<string, any> = {}) {
 describe('auto-sell', () => {
   beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); mockChrome(); });
 
-  async function setup(settings: any = {}) {
+  async function setup(settings: Partial<KyaraSettings> = {}) {
     const { state } = await import('../src/content/state');
     state.currentSettings = { ...DEFAULT_SETTINGS, ...settings };
     const { buildCardLedger } = await import('../src/content/safety');
@@ -115,7 +117,7 @@ describe('auto-sell', () => {
 
   it('releases the reservation and stops when the market refuses a listing', async () => {
     marketApi();
-    mocks.api.mockImplementationOnce(async () => null).mockImplementation(async (path: string, options: any = {}) => {
+    mocks.api.mockImplementationOnce(async () => null).mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (options.method === 'POST') throw Object.assign(new Error('full'), { code: 'too_many_listings' });
       return path.startsWith('/market/listings?') ? { items: [] } : [];
     });

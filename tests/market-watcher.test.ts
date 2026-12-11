@@ -5,11 +5,12 @@ import { computeRenaissanceSummary } from '../src/lib/analytics/renaissance';
 import { computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
 import { state } from '../src/content/state';
 import { PRICES_TTL_MS, runtimeCache } from '../src/content/cache';
-import { scanMarketDealsInternal, scanProfitableTrades } from '../src/content/scanner';
+import { scanMarketDealsInternal, scanProfitableTrades, type WishlistEntry } from '../src/content/scanner';
 import { executeAutoBuy } from '../src/content/automation/auto-buy';
 import { MARKET_WATCH_INTERVAL_MS, runMarketWatchTick, startMarketWatcher } from '../src/content/automation/market-watcher';
 import { PLAYSTYLE_PRESETS } from '../src/lib/presets';
 import { computeLiveMarketDepth } from '../src/lib/analytics/market-depth';
+import type { CatalogItem } from '../src/content/types';
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
@@ -36,11 +37,11 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
   });
 
   it('Test 1: computeRenaissanceSummary caps Rebirth 1 targets (E=505, M=10) on large catalog and normalizeSettings cleans legacy overrides', () => {
-    const catalog = new Map<number, any>();
+    const catalog = new Map<number, CatalogItem>();
     let id = 1;
-    for (let i = 0; i < 1010; i++) catalog.set(id, { id: id++, rarity: 'E' });
-    for (let i = 0; i < 203; i++) catalog.set(id, { id: id++, rarity: 'M' });
-    for (let i = 0; i < 1500; i++) catalog.set(id, { id: id++, rarity: 'C' });
+    for (let i = 0; i < 1010; i++) catalog.set(id, { id: id++, rarity: 'E' } as CatalogItem);
+    for (let i = 0; i < 203; i++) catalog.set(id, { id: id++, rarity: 'M' } as CatalogItem);
+    for (let i = 0; i < 1500; i++) catalog.set(id, { id: id++, rarity: 'C' } as CatalogItem);
 
     const cleaned = normalizeSettings({ renaissanceTargets: { E: 1010, L: 250, M: 203, C: 1400 } });
     expect(cleaned.renaissanceTargets).toEqual({ C: 1400 });
@@ -93,7 +94,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     });
 
     const bought: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [{ characterId: 1, qty: 1 }];
       if (path.startsWith('/market/listings?')) {
         return {
@@ -116,12 +117,12 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     expect(res.boughtCount).toBe(1);
     expect(res.dealsFound).toBe(2);
     expect(bought).toEqual(['l-cheap']);
-    expect(data.kmDashboard.marketWatch).toMatchObject({
+    expect(data.kmDashboard?.marketWatch).toMatchObject({
       active: true,
       dealsFound: 2,
       boughtLastTick: 1
     });
-    expect(data.kmDashboard.me.chakra).toBe(202);
+    expect(data.kmDashboard?.me?.chakra).toBe(202);
   });
 
   it('Test 4: runMarketWatchTick executes active market observation and returns { ok: true, boughtCount, dealsFound }', async () => {
@@ -138,7 +139,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     });
     state.currentSettings = activeSettings;
 
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path.startsWith('/market/listings?')) {
         return {
@@ -184,7 +185,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     state.currentSettings = renOnlySettings;
 
     const bought: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path.startsWith('/market/listings?')) {
         return {
@@ -236,7 +237,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
   });
 
   it('Test 8: computeRenaissanceSummary parses real GET /api/me/renaissance requirements array (legendaries, mythics, boosters) and scanProfitableTrades parses GET /api/trades/offers wantIds[]', async () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'Card C', rarity: 'C' }],
       [2, { id: 2, name: 'Card L', rarity: 'L' }],
       [3, { id: 3, name: 'Card M', rarity: 'M' }]
@@ -261,7 +262,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     expect(summary.boostersTarget).toBe(1600);
     expect(summary.estimatedRenown).toBe(4250);
 
-    runtimeCache.catalogById = new Map<number, any>([
+    runtimeCache.catalogById = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [701, { id: 701, name: 'Offered Epic', rarity: 'E', series: 'S1' }],
       [702, { id: 702, name: 'My Spare Rare', rarity: 'R', series: 'S1' }]
     ]);
@@ -326,7 +327,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     state.currentSettings = legacyCurSettings;
 
     const bought: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') {
         return [{ characterId: 1001, qty: 1 }];
       }
@@ -396,7 +397,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
 
     mocks.api.mockImplementation(async (path: string) => {
       if (path.startsWith('/market/listings?')) {
-        const items: any[] = [
+        const items: unknown[] = [
           { id: 'l-illiquid', status: 'active', type: 'fixed', price: 10, character: { id: 7101, name: 'Illiquid Card', rarity: 'R' } },
           { id: 'l-m30-only', status: 'active', type: 'fixed', price: 10, character: { id: 7102, name: 'Median30d Card', rarity: 'R' } }
         ];
@@ -441,7 +442,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
 
     const bought: string[] = [];
     const price = 4;
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path === '/me/bootstrap') return { me: { chakra: 500 } };
       if (path.startsWith('/market/listings?')) {
@@ -462,7 +463,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     const res = await executeAutoBuy({ me: { chakra: 190 } });
     expect(res.boughtCount).toBe(1);
     expect(bought).toEqual(['l-fresh-bal']);
-    expect(data.kmDashboard.me.chakra).toBe(500 - price);
+    expect(data.kmDashboard?.me?.chakra).toBe(500 - price);
   });
 
   it('Test 13: executeAutoBuy breaks immediately on fatal pass_required error without attempting remaining deals', async () => {
@@ -476,7 +477,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     });
 
     const buyCalls: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path === '/me/bootstrap') return { me: { chakra: 1000 } };
       if (path.startsWith('/market/listings?')) {
@@ -493,10 +494,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
       if (path === '/market/listings/l-fatal-3') return { id: 'l-fatal-3', status: 'active', type: 'fixed', price: 4 };
       if (path.endsWith('/buy') && opts.method === 'POST') {
         buyCalls.push(path);
-        const err: any = new Error('Pass requis');
-        err.code = 'pass_required';
-        err.status = 403;
-        throw err;
+        throw Object.assign(new Error('Pass requis'), { code: 'pass_required', status: 403 });
       }
       return {};
     });
@@ -520,7 +518,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     state.abortWhenMasterOff = true;
 
     const buyCalls: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path === '/me/bootstrap') return { me: { chakra: 1000 } };
       if (path.startsWith('/market/listings?')) {
@@ -596,7 +594,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     });
 
     const bought: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [];
       if (path === '/me/bootstrap') return { me: { chakra: 1000 } };
       if (path.startsWith('/market/listings?')) {
@@ -647,7 +645,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
       character: { id: 2000 + idx, name: `Global ${idx + 1}`, rarity: 'E' }
     }));
 
-    const wishlistMap = new Map<number, any>();
+    const wishlistMap = new Map<number, WishlistEntry>();
     // Already-owned card must be skipped from targeted wishlist queries
     wishlistMap.set(1, { characterId: 1, name: 'Owned Wish', rarity: 'E', budgetChakra: 50, autoBuy: true });
     wishlistMap.set(9501, { characterId: 9501, name: 'Off-Top50 Wish', rarity: 'E', budgetChakra: 45, autoBuy: true });
@@ -679,7 +677,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
             wishMaxInFlight = Math.max(wishMaxInFlight, wishInFlight);
             await new Promise((r) => setTimeout(r, 2));
             wishInFlight -= 1;
-            return null as any;
+            return null as never;
           })();
         }
         if (path.includes('characterId=9601') || path.includes('characterId=9602') || path.includes('characterId=9603') || path.includes('characterId=9604')) {
@@ -692,7 +690,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
           })();
         }
         // Deliberately return raw undefined (non-Promise) to verify nullish mock resilience
-        return undefined as any;
+        return undefined as never;
       }
       if (path.startsWith('/market/listings?')) {
         return Promise.resolve({ items: globalItems });
@@ -876,11 +874,11 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     const owned: Array<{ characterId: number; qty: number }> = [];
     const bought: string[] = [];
 
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (path === '/me/collection?lean=1') return [...owned];
       if (path === '/me/bootstrap') return { me: { chakra } };
       if (path.startsWith('/market/listings?')) {
-        const items: any[] = [];
+        const items: unknown[] = [];
         if (tickPass === 1) {
           items.push({ id: 'l-c1', status: 'active', type: 'fixed', price: 3, character: { id: 9701, name: 'Ren C1', rarity: 'C' } });
         } else {
@@ -925,21 +923,21 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
       await vi.advanceTimersByTimeAsync(MARKET_WATCH_INTERVAL_MS);
       await flushMicrotasks();
       expect(bought).toEqual(['/market/listings/l-c1/buy']);
-      expect(data.kmDashboard.renaissance.byRarity.C).toMatchObject({ owned: 1431, remainingForTarget: 1 });
+      expect(data.kmDashboard?.renaissance?.byRarity.C).toMatchObject({ owned: 1431, remainingForTarget: 1 });
       expect(state.isMarketWatchRunning).toBe(false);
 
       tickPass = 2;
       await vi.advanceTimersByTimeAsync(MARKET_WATCH_INTERVAL_MS);
       await flushMicrotasks();
       expect(bought).toEqual(['/market/listings/l-c1/buy', '/market/listings/l-c2/buy']);
-      expect(data.kmDashboard.renaissance.byRarity.C).toMatchObject({ owned: 1432, remainingForTarget: 0 });
+      expect(data.kmDashboard?.renaissance?.byRarity.C).toMatchObject({ owned: 1432, remainingForTarget: 0 });
       expect(state.isMarketWatchRunning).toBe(false);
 
       tickPass = 3;
       await vi.advanceTimersByTimeAsync(MARKET_WATCH_INTERVAL_MS);
       await flushMicrotasks();
       expect(bought).toEqual(['/market/listings/l-c1/buy', '/market/listings/l-c2/buy']);
-      expect(data.kmDashboard.renaissance.byRarity.C).toMatchObject({ owned: 1432, remainingForTarget: 0 });
+      expect(data.kmDashboard?.renaissance?.byRarity.C).toMatchObject({ owned: 1432, remainingForTarget: 0 });
     } finally {
       stopWatcher();
       runtimeCache.catalogById = prevCatalog;
@@ -949,7 +947,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
 
   it('Test 21: executeAutoBuy recomputes live remainingForTarget from runtimeCache.catalogById and ownedSet when kmDashboard.renaissance is stale', async () => {
     const prevCatalog = runtimeCache.catalogById;
-    runtimeCache.catalogById = new Map<number, any>([
+    runtimeCache.catalogById = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'C1', rarity: 'C' }],
       [2, { id: 2, name: 'C2', rarity: 'C' }],
       [3, { id: 3, name: 'C3', rarity: 'C' }],
@@ -980,7 +978,7 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     state.currentSettings = renSettings;
 
     const bought: string[] = [];
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       // Player already owns 3/5 C cards (e.g. pulled from boosters since last snapshot)
       if (path === '/me/collection?lean=1') {
         return [
@@ -1005,10 +1003,10 @@ describe('v2.3.1 Renaissance Rebirth 1 targets & active market watcher', () => {
     });
 
     try {
-      const res = await executeAutoBuy(data.kmDashboard);
+      const res = await executeAutoBuy(data.kmDashboard!);
       expect(res.boughtCount).toBe(0);
       expect(bought).toHaveLength(0);
-      expect(data.kmDashboard.renaissance.byRarity.C).toMatchObject({ owned: 3, remainingForTarget: 0 });
+      expect(data.kmDashboard?.renaissance?.byRarity.C).toMatchObject({ owned: 3, remainingForTarget: 0 });
     } finally {
       runtimeCache.catalogById = prevCatalog;
     }

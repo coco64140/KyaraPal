@@ -2,6 +2,7 @@ import vm from 'node:vm';
 import * as esbuild from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startFakeKyara, type FakeKyara } from '../desktop/e2e/fake-kyara';
+import type { TestStorage } from './chrome';
 
 /**
  * Runs the headless engine bundle in an empty vm context (JS builtins only, like QuickJS) that only gets the
@@ -27,12 +28,12 @@ afterAll(async () => { await fake?.close(); });
 
 /** Same string-only native API as the Android QuickJS host (src/engine/native-host.ts). */
 function makeHost(settings: Record<string, unknown>, token: string | null) {
-  const areas: Record<string, Record<string, any>> = { local: { settings }, session: {} };
-  const store = areas.local;
+  const areas: Record<string, Record<string, unknown>> = { local: { settings }, session: {} };
+  const store = areas.local as TestStorage;
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
-  const messages: any[] = [];
-  const sandbox: Record<string, any> = {};
-  const host = () => sandbox.__kmHost;
+  const messages: unknown[] = [];
+  const sandbox: { __kmHost?: { resolveFetch: (id: number, json: string) => void; fireTimer: (id: number) => void }; [key: string]: unknown } = {};
+  const host = () => sandbox.__kmHost!;
   sandbox.__kmNative = {
     storageGet: (area: string) => JSON.stringify(areas[area] ?? {}),
     storageSet: (area: string, json: string) => Object.assign(areas[area], JSON.parse(json)),
@@ -53,7 +54,7 @@ function makeHost(settings: Record<string, unknown>, token: string | null) {
   };
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
-  return { engine: sandbox.KyaraEngine as { runCycle: (m?: boolean) => Promise<any>; refresh: () => Promise<any> }, store, messages };
+  return { engine: sandbox.KyaraEngine as { runCycle: (m?: boolean) => Promise<{ ok?: boolean } | undefined>; refresh: () => Promise<unknown> }, store, messages };
 }
 
 describe('headless engine', () => {
@@ -75,7 +76,7 @@ describe('headless engine', () => {
     const listings = fake.writes.filter((w) => w.path === '/api/market/listings');
     expect(listings.length).toBeGreaterThan(0);
     expect(listings.every((w) => { const b = w.body as { characterId: number; price: number }; return b.characterId === 5 && b.price >= 350; })).toBe(true);
-    const errors = (store.kmJournal || []).filter((e: any) => e.kind === 'error' || e.type === 'error');
+    const errors = (store.kmJournal || []).filter((e) => e.kind === 'error' || e.type === 'error');
     expect(errors).toEqual([]);
   }, 60_000);
 });

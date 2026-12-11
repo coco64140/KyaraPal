@@ -5,6 +5,7 @@ import { evaluateBoosterPack, rankBoostersForCollection } from '../src/lib/analy
 import { computeLiveMarketDepth } from '../src/lib/analytics/market-depth';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 import { DEFAULT_RECYCLE_VALUES } from '../src/lib/analytics/constants';
+import type { CatalogItem } from '../src/content/types';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), metric: vi.fn(), pulls: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
@@ -28,7 +29,7 @@ describe('GitHub Issue #1 — protect bonus & ticket packs from auto-open by def
   });
 
   it('evaluateBoosterPack separates autoOpenableFreeCount from bonus/grant packs unless enabled', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'C1', rarity: 'C' }],
       [2, { id: 2, name: 'C2', rarity: 'C' }]
     ]);

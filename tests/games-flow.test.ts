@@ -36,8 +36,9 @@ import {
   solveActiveMiniGameRound,
   solveDailyHandStep
 } from '../src/content/automation/games';
+import type { CatalogItem } from '../src/content/types';
 
-type ClickHandler = (ev: any) => void;
+type ClickHandler = (ev: unknown) => void;
 
 class StubClassList {
   private set = new Set<string>();
@@ -83,14 +84,14 @@ class StubElement {
     this.tagName = tag.toUpperCase();
   }
 
-  get firstChild(): any {
+  get firstChild(): unknown {
     if (this._text) {
       return { nodeType: 3, nodeValue: this._text, nextSibling: this.children[0] ?? null };
     }
     return this.children[0] ?? null;
   }
 
-  get nextSibling(): any {
+  get nextSibling(): unknown {
     if (!this.parentElement) return null;
     const idx = this.parentElement.children.indexOf(this);
     return idx >= 0 && idx + 1 < this.parentElement.children.length ? this.parentElement.children[idx + 1] : null;
@@ -143,7 +144,7 @@ class StubElement {
 
   hasAttribute(name: string): boolean {
     if (name === 'hidden') return this.hidden;
-    if (name === 'disabled') return Boolean((this as any).disabled);
+    if (name === 'disabled') return Boolean((this as { disabled?: boolean }).disabled);
     return this.attrs.has(name);
   }
 
@@ -172,7 +173,7 @@ class StubElement {
   }
 
   click(): void {
-    if ((this as any).disabled) return;
+    if ((this as { disabled?: boolean }).disabled) return;
     this.clickCount += 1;
     const ev = { type: 'click', target: this, currentTarget: this, preventDefault() {}, stopPropagation() {} };
     if (typeof this.onclick === 'function') this.onclick(ev);
@@ -274,7 +275,7 @@ function tokenizeSelector(sel: string): string[] {
 }
 
 function matchesCompound(el: StubElement, compound: string): boolean {
-  if (compound === ':disabled') return Boolean((el as any).disabled);
+  if (compound === ':disabled') return Boolean((el as { disabled?: boolean }).disabled);
   let rest = compound;
   const tagMatch = rest.match(/^([a-zA-Z][a-zA-Z0-9-]*)/);
   if (tagMatch) {
@@ -315,7 +316,7 @@ function matchesCompound(el: StubElement, compound: string): boolean {
       rest = rest.slice(end + 1);
       if (matchesCompound(el, inner)) return false;
     } else if (rest.startsWith(':disabled')) {
-      if (!(el as any).disabled) return false;
+      if (!(el as { disabled?: boolean }).disabled) return false;
       rest = rest.slice(':disabled'.length);
     } else {
       return false;
@@ -364,26 +365,26 @@ function installDomEnv(initialPath = '/'): {
   cleanup: () => void;
 } {
   const saved = {
-    document: (globalThis as any).document,
-    window: (globalThis as any).window,
-    location: (globalThis as any).location,
-    Element: (globalThis as any).Element,
-    HTMLElement: (globalThis as any).HTMLElement,
-    HTMLButtonElement: (globalThis as any).HTMLButtonElement,
-    HTMLImageElement: (globalThis as any).HTMLImageElement
+    document: (globalThis as unknown as Record<string, unknown>).document,
+    window: (globalThis as unknown as Record<string, unknown>).window,
+    location: (globalThis as unknown as Record<string, unknown>).location,
+    Element: (globalThis as unknown as Record<string, unknown>).Element,
+    HTMLElement: (globalThis as unknown as Record<string, unknown>).HTMLElement,
+    HTMLButtonElement: (globalThis as unknown as Record<string, unknown>).HTMLButtonElement,
+    HTMLImageElement: (globalThis as unknown as Record<string, unknown>).HTMLImageElement
   };
 
   const doc = new StubDocument();
   const loc = { pathname: initialPath };
   const win = { location: loc };
 
-  (globalThis as any).Element = StubElement;
-  (globalThis as any).HTMLElement = StubHTMLElement;
-  (globalThis as any).HTMLButtonElement = StubHTMLButtonElement;
-  (globalThis as any).HTMLImageElement = StubHTMLImageElement;
-  (globalThis as any).document = doc;
-  (globalThis as any).window = win;
-  (globalThis as any).location = loc;
+  (globalThis as unknown as Record<string, unknown>).Element = StubElement;
+  (globalThis as unknown as Record<string, unknown>).HTMLElement = StubHTMLElement;
+  (globalThis as unknown as Record<string, unknown>).HTMLButtonElement = StubHTMLButtonElement;
+  (globalThis as unknown as Record<string, unknown>).HTMLImageElement = StubHTMLImageElement;
+  (globalThis as unknown as Record<string, unknown>).document = doc;
+  (globalThis as unknown as Record<string, unknown>).window = win;
+  (globalThis as unknown as Record<string, unknown>).location = loc;
 
   const el = (
     tag: string,
@@ -424,15 +425,15 @@ function installDomEnv(initialPath = '/'): {
     img,
     cleanup: () => {
       for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete (globalThis as any)[k];
-        else (globalThis as any)[k] = v;
+        if (v === undefined) delete (globalThis as unknown as Record<string, unknown>)[k];
+        else (globalThis as unknown as Record<string, unknown>)[k] = v;
       }
     }
   };
 }
 
 describe('games DOM flow, next buttons, and anti-bot pacing', () => {
-  const catalog = new Map<number, any>([
+  const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
     [101, { id: 101, name: 'Gojo Satoru', series: 'Jujutsu Kaisen', rarity: 'L', rank: 4 }],
     [102, { id: 102, name: 'Random Villager', series: 'Filler', rarity: 'C', rank: 980 }],
     [103, { id: 103, name: 'Megumi Fushiguro', series: 'Jujutsu Kaisen', rarity: 'E', rank: 19 }]
@@ -998,7 +999,7 @@ describe('games DOM flow, next buttons, and anti-bot pacing', () => {
     let now = 1_000_000;
     let timerCalls = 0;
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: (...args: any[]) => void, ms?: number) => {
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: (...args: unknown[]) => void, ms?: number) => {
       timerCalls += 1;
       // Simulate Chrome background tab 1Hz throttling: any <= 1000ms timer fires after 1000ms wall clock
       now += Math.max(Number(ms) || 0, 1000);

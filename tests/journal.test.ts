@@ -10,7 +10,7 @@ describe('durable operation records', () => {
     await Promise.all(Array.from({ length: 8 }, (_, index) => appendJournal('info', `entry-${index}`)));
     await Promise.all(Array.from({ length: 8 }, () => recordCumulativeMetric({ cardsRecycled: 1 })));
     expect(data.kmJournal).toHaveLength(8);
-    expect(data.kmCumulativeStats.cardsRecycled).toBe(8);
+    expect(data.kmCumulativeStats?.cardsRecycled).toBe(8);
   });
   it('counts the same confirmed sale once across two refreshes', async () => {
     const { data } = mockChrome();
@@ -33,7 +33,7 @@ describe('durable operation records', () => {
       recordBestPulls(cards, 'Pack Éveil', { pullId: 'pull-abc-1' })
     ]);
     expect(data.kmBestPulls).toHaveLength(1);
-    expect(data.kmBestPulls[0]).toMatchObject({
+    expect(data.kmBestPulls?.[0]).toMatchObject({
       characterId: 5001,
       packName: 'Pack Éveil',
       pullId: 'pull-abc-1',
@@ -80,7 +80,7 @@ describe('durable operation records', () => {
       { pullId: 'pack-1' }
     );
     expect(data.kmBestPulls).toHaveLength(2);
-    expect(data.kmBestPulls.map((p: any) => p.occurrenceIndex).sort()).toEqual([0, 1]);
+    expect(data.kmBestPulls?.map((p) => p.occurrenceIndex).sort()).toEqual([0, 1]);
 
     // Pack #2: genuinely different pullId + different card composition + isNew:false
     await recordBestPulls(
@@ -91,7 +91,7 @@ describe('durable operation records', () => {
       'Pack Éveil',
       { pullId: 'pack-2' }
     );
-    expect(data.kmBestPulls.filter((p: any) => p.characterId === 8001)).toHaveLength(3);
+    expect(data.kmBestPulls?.filter((p) => p.characterId === 8001)).toHaveLength(3);
   });
 
   it('persists isManual: true when flagged, leaving automated pulls unmarked', async () => {
@@ -109,9 +109,9 @@ describe('durable operation records', () => {
       { pullId: 'auto-1' }
     );
 
-    const manual = data.kmBestPulls.find((p: any) => p.characterId === 9101);
-    const auto = data.kmBestPulls.find((p: any) => p.characterId === 9102);
-    expect(manual.isManual).toBe(true);
-    expect(auto.isManual).toBeUndefined();
+    const manual = data.kmBestPulls?.find((p) => p.characterId === 9101);
+    const auto = data.kmBestPulls?.find((p) => p.characterId === 9102);
+    expect(manual?.isManual).toBe(true);
+    expect(auto?.isManual).toBeUndefined();
   });
 });

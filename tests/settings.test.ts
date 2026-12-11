@@ -46,6 +46,6 @@ describe('settings migrations', () => {
   it('keeps a valid notification rarity threshold and falls back to L otherwise', () => {
     expect(normalizeSettings({}).notifyMinRarity).toBe('L');
     expect(normalizeSettings({ notifyMinRarity: 'R' }).notifyMinRarity).toBe('R');
-    expect(normalizeSettings({ notifyMinRarity: 'X' as any }).notifyMinRarity).toBe('L');
+    expect(normalizeSettings({ notifyMinRarity: 'X' as never }).notifyMinRarity).toBe('L');
   });
 });

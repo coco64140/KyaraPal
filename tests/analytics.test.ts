@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as Analytics from '../src/lib/analytics';
 import * as i18n from '../src/lib/i18n';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
+import type { CatalogItem } from '../src/content/types';
 
 describe('KyaraPal Analytics (TypeScript)', () => {
   it('Market fee & net proceeds calculation (5% tax + 2% deposit fee, min 1 ◆)', () => {
@@ -136,7 +137,7 @@ describe('KyaraPal Analytics (TypeScript)', () => {
   });
 
   it('Booster evaluation with full catalog and pools accurately computes slots probabilities', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'C1', rarity: 'C' }],
       [2, { id: 2, name: 'C2', rarity: 'C' }],
       [3, { id: 3, name: 'R1', rarity: 'R' }]

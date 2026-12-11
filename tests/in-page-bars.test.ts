@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
+import type { CatalogItem } from '../src/content/types';
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
@@ -152,8 +153,8 @@ function installMiniDom(initialPath = '/wiki/101') {
     location: { pathname: initialPath }
   };
 
-  (globalThis as any).document = doc;
-  (globalThis as any).window = win;
+  (globalThis as unknown as Record<string, unknown>).document = doc;
+  (globalThis as unknown as Record<string, unknown>).window = win;
 
   return {
     body,
@@ -173,11 +174,11 @@ describe('in-page-bars tactical bar refresh & wiki price fallback', () => {
   it('replaces the wiki bar on SPA navigation /wiki/101 -> /wiki/202 and uses median30d when median7d is null', async () => {
     const dom = installMiniDom('/wiki/101');
     const sendMessage = vi.fn().mockResolvedValue({ ok: true });
-    (globalThis as any).chrome.runtime.sendMessage = sendMessage;
+    (globalThis as unknown as { chrome: { runtime: { sendMessage: unknown } } }).chrome.runtime.sendMessage = sendMessage;
 
     const { runtimeCache } = await import('../src/content/cache');
     runtimeCache.collectionPrices.clear();
-    runtimeCache.catalogById = new Map<number, any>([
+    runtimeCache.catalogById = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [101, { id: 101, name: 'Gojo Satoru' }],
       [202, { id: 202, name: 'Naruto Uzumaki' }]
     ]);

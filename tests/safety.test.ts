@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../src/content/api', () => ({ kyaraApi: api }));
-vi.mock('../src/content/snapshot', () => ({ extractActiveListings: (market: any) => market.listings.filter((item: any) => item.status === 'active') }));
+vi.mock('../src/content/snapshot', () => ({ extractActiveListings: (market: { listings: Array<{ status?: string }> }) => market.listings.filter((item) => item.status === 'active') }));
 
 describe('fresh card availability', () => {
   beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); });

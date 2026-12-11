@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome, mockLocks } from './chrome';
+import type { CommandResponse } from '../src/types/messages';
 const mocks = vi.hoisted(() => ({ api: vi.fn(), snapshot: vi.fn(), availability: vi.fn(), ledger: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/snapshot', () => ({ refreshDashboardSnapshot: mocks.snapshot }));
 vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric, DEFAULT_CUMULATIVE_STATS: {} }));
-vi.mock('../src/content/safety', async (original) => ({ ...await original<any>(), getCardAvailability: mocks.availability, loadCardLedger: mocks.ledger }));
+vi.mock('../src/content/safety', async (original) => ({ ...await original<Record<string, unknown>>(), getCardAvailability: mocks.availability, loadCardLedger: mocks.ledger }));
 vi.mock('../src/content/automation/cycle', () => ({ runAutomationCycle: vi.fn() }));
 vi.mock('../src/content/automation/auto-sell', () => ({ executeAutoSell: vi.fn() }));
 vi.mock('../src/content/automation/live-opening', () => ({ executeAutoOpenBoosters: vi.fn(), pilotLiveBoosterOpening: vi.fn() }));
@@ -22,7 +23,7 @@ describe('content command safeguards', () => {
     const { state } = await import('../src/content/state');
     const { setupMessageListener } = await import('../src/content/messages');
     setupMessageListener();
-    const message = (payload: any) => new Promise<any>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
+    const message = (payload: { type: string; [key: string]: unknown }) => new Promise<CommandResponse>((resolve) => chrome.runtime.onMessage.emit(payload, {}, resolve));
     return { state, message, data };
   }
   it('rejects negative quantities and protected cards before sending a recycle request', async () => {
@@ -85,7 +86,7 @@ describe('content command safeguards', () => {
     const { message, data } = await start();
     mocks.snapshot.mockResolvedValue({ authenticated: true });
     expect((await message({ type: 'km:cmd:wishlist-add', characterId: 1, name: 'A', budgetChakra: 17, autoBuy: true })).ok).toBe(true);
-    expect(data.kmWishlist[0]).toMatchObject({ characterId: 1, budgetChakra: 17, autoBuy: true });
+    expect(data.kmWishlist?.[0]).toMatchObject({ characterId: 1, budgetChakra: 17, autoBuy: true });
   });
   it('skips non-manual km:cmd:run-games-farm immediately when state.isGamesRunning is already true', async () => {
     const { state, message } = await start();

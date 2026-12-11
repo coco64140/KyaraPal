@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome, mockLocks } from './chrome';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
+import type { PriceLike } from '../src/types/kyara';
 import { computeSeriesProgress } from '../src/lib/analytics/series';
 import {
   computeRenaissanceSummary,
@@ -13,6 +14,7 @@ import { runtimeCache } from '../src/content/cache';
 import { scanBuyOrderOpportunities, placeBuyOrder } from '../src/content/automation/buy-orders';
 import { previewBatchMissingBuy } from '../src/content/automation/batch-buy';
 import { recordConfirmedSale, recordCumulativeMetric } from '../src/content/journal';
+import type { CatalogItem } from '../src/content/types';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
@@ -32,7 +34,7 @@ describe('v2.2.0 features', () => {
   });
 
   it('computeSeriesProgress groups, filters <3 or complete, sorts missingCards by price asc, and prioritizes >=75%', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, name: 'T1', series: 'Tiny', rarity: 'C' }],
       [2, { id: 2, name: 'T2', series: 'Tiny', rarity: 'C' }],
       [3, { id: 3, name: 'C1', series: 'Complete', rarity: 'C' }],
@@ -51,7 +53,7 @@ describe('v2.2.0 features', () => {
       [32, { id: 32, name: 'S3', series: 'TwoThirds', rarity: 'R' }]
     ]);
     const owned = new Set([1, 3, 4, 5, 10, 11, 12, 20, 21, 30, 31]);
-    const prices = new Map<number, any>([
+    const prices = new Map<number, PriceLike>([
       [13, { median7d: 25 }],
       [22, { median7d: 40 }],
       [23, { median7d: 10 }],
@@ -75,7 +77,7 @@ describe('v2.2.0 features', () => {
       expect(emptySummary.byRarity[r].target).toBe(OFFICIAL_REBIRTH_1_TARGETS[r]);
     }
 
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, rarity: 'C' }],
       [2, { id: 2, rarity: 'U' }],
       [3, { id: 3, rarity: 'R' }],
@@ -104,7 +106,7 @@ describe('v2.2.0 features', () => {
   });
 
   it('rankBoostersForCollection activates Golden Pack Sniper when goldenIn === 1', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [1, { id: 1, rarity: 'M' }],
       [2, { id: 2, rarity: 'E' }],
       [3, { id: 3, rarity: 'C' }]
@@ -197,7 +199,7 @@ describe('v2.2.0 features', () => {
     await recordCumulativeMetric({ chakraFromRecycle: 15, cardsRecycled: 3 });
 
     const hour0 = Math.floor(t0 / 3600000) * 3600000;
-    expect(data.kmCumulativeStats.hourlyHistory).toEqual([
+    expect(data.kmCumulativeStats?.hourlyHistory).toEqual([
       { hourTs: hour0, salesChakra: 93, recycleChakra: 15, totalChakra: 108 }
     ]);
 
@@ -205,8 +207,8 @@ describe('v2.2.0 features', () => {
       vi.setSystemTime(t0 + h * 3600000);
       await recordCumulativeMetric({ chakraFromRecycle: 2 });
     }
-    expect(data.kmCumulativeStats.hourlyHistory).toHaveLength(24);
-    expect(data.kmCumulativeStats.hourlyHistory[0].hourTs).toBe(hour0 + 2 * 3600000);
-    expect(data.kmCumulativeStats.hourlyHistory[23].hourTs).toBe(hour0 + 25 * 3600000);
+    expect(data.kmCumulativeStats?.hourlyHistory).toHaveLength(24);
+    expect(data.kmCumulativeStats?.hourlyHistory?.[0].hourTs).toBe(hour0 + 2 * 3600000);
+    expect(data.kmCumulativeStats?.hourlyHistory?.[23].hourTs).toBe(hour0 + 25 * 3600000);
   });
 });

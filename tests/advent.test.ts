@@ -34,7 +34,7 @@ describe('advent calendar automation', () => {
     const futureReset = new Date(Date.now() + 3600_000).toISOString();
     const endsAt = new Date(Date.now() + 10 * 86400_000).toISOString();
 
-    mocks.api.mockImplementation(async (path: string, opts?: any) => {
+    mocks.api.mockImplementation(async (path: string, opts?: { method?: string; body?: unknown; auth?: boolean }) => {
       if (path === '/me/advent') {
         return {
           advent: {

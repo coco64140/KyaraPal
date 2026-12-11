@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn(
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/snapshot', () => ({
   refreshDashboardSnapshot: vi.fn(),
-  extractActiveListings: (market: any) => market.listings.filter((l: any) => l.status === 'active')
+  extractActiveListings: (market: { listings: Array<{ status?: string }> }) => market.listings.filter((l) => l.status === 'active')
 }));
 vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric }));
 
@@ -32,7 +32,7 @@ describe('GitHub Issue #8 — Smart Auto-Recycle per-rarity net threshold', () =
         E: 0,
         L: 25,
         M: 100
-      } as any
+      } as never
     });
     expect(normalized.autoRecycleMaxNetByRarity).toEqual({ C: 3, U: 3, R: 5 });
 
@@ -40,9 +40,9 @@ describe('GitHub Issue #8 — Smart Auto-Recycle per-rarity net threshold', () =
       autoRecycleMaxNetByRarity: {
         C: -4,
         U: Number.NaN,
-        R: '' as any,
+        R: '' as never,
         E: 99999
-      } as any
+      } as never
     });
     expect(dirty.autoRecycleMaxNetByRarity).toEqual({ E: 5000 });
   });
@@ -171,7 +171,7 @@ describe('GitHub Issue #8 — Smart Auto-Recycle per-rarity net threshold', () =
   });
 
   it('recycles cards crossing custom threshold during executeAutoSell even in patient mode without turbo', async () => {
-    mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (options.method === 'POST' && path.includes('/recycle')) return { gained: 3 };
       if (options.method === 'POST' && path === '/market/listings') return { id: 'listed-1' };
       if (path.startsWith('/market/prices')) return { median7d: 7, median30d: 7, sales7d: 10 };

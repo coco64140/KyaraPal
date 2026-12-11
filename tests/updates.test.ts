@@ -11,27 +11,27 @@ describe('update lifecycle', () => {
     chrome.tabs.sendMessage.mockResolvedValue({ ok: true, busy: true });
     const { updateAvailable, applyPendingUpdate } = await import('../src/background/updates');
     await updateAvailable('1.4.3');
-    expect(data.kmUpdate.status).toBe('waiting');
+    expect(data.kmUpdate?.status).toBe('waiting');
     expect(chrome.runtime.reload).not.toHaveBeenCalled();
     chrome.tabs.sendMessage.mockResolvedValue({ ok: true, busy: false });
     const applying = applyPendingUpdate();
     await vi.advanceTimersByTimeAsync(2000); await applying;
-    expect(data.kmUpdate.status).toBe('installing');
+    expect(data.kmUpdate?.status).toBe('installing');
     expect(chrome.runtime.reload).toHaveBeenCalledTimes(1);
   });
   it('checks on demand and reports Chrome throttling honestly', async () => {
     const { chrome, data } = mockChrome();
     const { checkForUpdate } = await import('../src/background/updates');
     await checkForUpdate();
-    expect(data.kmUpdate.status).toBe('no_update');
+    expect(data.kmUpdate?.status).toBe('no_update');
     await checkForUpdate();
-    expect(data.kmUpdate.status).toBe('throttled');
+    expect(data.kmUpdate?.status).toBe('throttled');
     expect(chrome.runtime.requestUpdateCheck).toHaveBeenCalledTimes(1);
   });
   it('deduplicates a simultaneous event and manual update check', async () => {
     vi.useFakeTimers();
     const { chrome } = mockChrome();
-    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '1.4.3' } as any);
+    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '1.4.3' } as never);
     const { checkForUpdate, updateAvailable } = await import('../src/background/updates');
     const a = checkForUpdate(); const b = updateAvailable('1.4.3');
     await vi.advanceTimersByTimeAsync(2000); await Promise.all([a, b]);
@@ -57,7 +57,7 @@ describe('update lifecycle', () => {
     });
 
     await dismissUpdateNotification();
-    expect(data.kmUpdate.dismissedVersion).toBe('2.9.0');
+    expect(data.kmUpdate?.dismissedVersion).toBe('2.9.0');
     vi.unstubAllGlobals();
   });
 
@@ -69,7 +69,7 @@ describe('update lifecycle', () => {
     }));
     vi.stubGlobal('fetch', fetchSpy);
     const { chrome, data } = mockChrome();
-    (chrome.runtime.getManifest as any).mockReturnValue({
+    chrome.runtime.getManifest.mockReturnValue({
       version: '2.6.1',
       update_url: 'https://clients2.google.com/service/update2/crx',
       content_scripts: []
@@ -87,7 +87,7 @@ describe('update lifecycle', () => {
     });
 
     await dismissUpdateNotification();
-    expect(data.kmUpdate.dismissedVersion).toBe('2.6.2');
+    expect(data.kmUpdate?.dismissedVersion).toBe('2.6.2');
 
     // Manual retry while CWS still reports no_update keeps cwsPending: true and records lastCheckStatus honestly
     await applyPendingUpdate();
@@ -105,7 +105,7 @@ describe('update lifecycle', () => {
     expect(chrome.runtime.requestUpdateCheck).toHaveBeenCalledTimes(3);
 
     // Once CWS pushes the update, updateAvailable clears dismissedVersion and cwsPending, shows modal 2000ms, then reloads
-    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.2' } as any);
+    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.2' } as never);
     const p = updateAvailable('2.6.2');
     await vi.advanceTimersByTimeAsync(2000);
     await p;
@@ -134,7 +134,7 @@ describe('update lifecycle', () => {
         dismissedVersion: '2.6.2'
       }
     });
-    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.2' } as any);
+    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.2' } as never);
     const { applyPendingUpdate, checkForUpdate, updateAvailable } = await import('../src/background/updates');
 
     const p = applyPendingUpdate();
@@ -166,7 +166,7 @@ describe('update lifecycle', () => {
 
     // bypassThrottle forces checkForUpdate even within 60s
     data.kmUpdate = { status: 'no_update', currentVersion: '2.6.1', checkedAt: Date.now() };
-    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'no_update' } as any);
+    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'no_update' } as never);
     await checkForUpdate({ bypassThrottle: true });
     expect(chrome.runtime.requestUpdateCheck).toHaveBeenCalledTimes(2);
 
@@ -182,7 +182,7 @@ describe('update lifecycle', () => {
         cwsPending: true
       }
     });
-    secondMock.chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.3' } as any);
+    secondMock.chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'update_available', version: '2.6.3' } as never);
     const secondMod = await import('../src/background/updates');
     const fallbackP = secondMod.applyPendingUpdate();
     await vi.advanceTimersByTimeAsync(8000);
@@ -217,11 +217,11 @@ describe('update lifecycle', () => {
     expect(chrome.runtime.requestUpdateCheck).toHaveBeenCalledTimes(1);
 
     // When Chrome returns throttled, background polling backs off for 60 minutes
-    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'throttled' } as any);
+    chrome.runtime.requestUpdateCheck.mockResolvedValue({ status: 'throttled' } as never);
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
     await pollForUpdateSilently();
     expect(chrome.runtime.requestUpdateCheck).toHaveBeenCalledTimes(2);
-    expect(data.kmUpdate.lastCheckStatus).toBe('throttled');
+    expect(data.kmUpdate?.lastCheckStatus).toBe('throttled');
 
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
     await pollForUpdateSilently();
@@ -257,13 +257,13 @@ interface StubElement {
   append: (...nodes: StubElement[]) => void;
   appendChild: (node: StubElement) => StubElement;
   remove: () => void;
-  addEventListener: (event: string, listener: (ev: any) => any) => void;
+  addEventListener: (event: string, listener: (ev: unknown) => unknown) => void;
   click: () => void;
 }
 
 function createStubElement(tagName: string): StubElement {
   const classes = new Set<string>();
-  const listeners = new Map<string, Array<(ev: any) => any>>();
+  const listeners = new Map<string, Array<(ev: unknown) => unknown>>();
   const attrs: Record<string, string> = {};
   let ownText = '';
 
@@ -322,7 +322,7 @@ function createStubElement(tagName: string): StubElement {
       el.parentElement.children = el.parentElement.children.filter((child) => child !== el);
       el.parentElement = null;
     },
-    addEventListener: (event: string, listener: (ev: any) => any) => {
+    addEventListener: (event: string, listener: (ev: unknown) => unknown) => {
       listeners.set(event, [...(listeners.get(event) || []), listener]);
     },
     click: () => {
@@ -429,7 +429,7 @@ describe('floating HUD update toast', () => {
       cwsUrl: 'https://chromewebstore.google.com/detail/test'
     };
     const { chrome } = mockChrome({ kmUpdate: availableUpdate });
-    chrome.runtime.sendMessage.mockResolvedValue({ ok: true, kmUpdate: availableUpdate } as any);
+    chrome.runtime.sendMessage.mockResolvedValue({ ok: true, kmUpdate: availableUpdate } as never);
 
     const { mountFloatingHud } = await import('../src/content/hud');
     mountFloatingHud();

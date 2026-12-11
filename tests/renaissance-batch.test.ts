@@ -7,6 +7,7 @@ import { state } from '../src/content/state';
 import { runtimeCache } from '../src/content/cache';
 import { previewBatchMissingBuy, executeBatchMissingBuy } from '../src/content/automation/batch-buy';
 import { scanMarketDealsInternal } from '../src/content/scanner';
+import type { CatalogItem } from '../src/content/types';
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
@@ -29,7 +30,7 @@ describe('v2.1.0 Renaissance & Batch Missing Buy', () => {
 
   describe('computeRenaissanceSummary', () => {
     it('computes counts across C..M, respects targets, ranks priorityRarities, and calculates cost & overallPct', () => {
-      const catalog = new Map<number, any>([
+      const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
         [1, { id: 1, rarity: 'C' }], [2, { id: 2, rarity: 'C' }], [3, { id: 3, rarity: 'C' }], [4, { id: 4, rarity: 'C' }],
         [5, { id: 5, rarity: 'U' }], [6, { id: 6, rarity: 'U' }], [7, { id: 7, rarity: 'U' }], [8, { id: 8, rarity: 'U' }],
         [9, { id: 9, rarity: 'R' }], [10, { id: 10, rarity: 'R' }], [11, { id: 11, rarity: 'R' }],
@@ -63,7 +64,7 @@ describe('v2.1.0 Renaissance & Batch Missing Buy', () => {
   });
 
   describe('rankBoostersForCollection (Renaissance Focus)', () => {
-    const catalog = new Map<number, any>([
+    const catalog = new Map<number, CatalogItem>(<Array<[number, CatalogItem]>>[
       [101, { id: 101, rarity: 'E' }], [102, { id: 102, rarity: 'E' }],
       [103, { id: 103, rarity: 'L' }], [104, { id: 104, rarity: 'L' }],
       [201, { id: 201, rarity: 'C' }], [202, { id: 202, rarity: 'C' }],
@@ -143,7 +144,7 @@ describe('v2.1.0 Renaissance & Batch Missing Buy', () => {
       state.currentSettings.autoBuyMinChakraReserve = 200;
       const boughtIds: string[] = [];
 
-      mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (path === '/me/bootstrap') return { me: { chakra: 207 } };
         if (path === '/me/collection?lean=1') return [];
         if (path.startsWith('/market/listings?')) {
@@ -185,7 +186,7 @@ describe('v2.1.0 Renaissance & Batch Missing Buy', () => {
       state.currentSettings.autoBuyMinChakraReserve = 200;
       state.currentSettings.renaissanceTargetRarities = ['C', 'U', 'R'];
 
-      mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (path === '/me/bootstrap') return { me: { chakra: 50 } };
         if (path === '/me/collection?lean=1') return [];
         if (path.includes('rarity=E') && path.includes('page=4')) {

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 describe('sidepanel command delivery', () => {
   beforeEach(() => vi.resetModules());
   it('ignores a second click while a transaction is pending and releases after confirmation', async () => {
-    let reply: (value: any) => void;
-    const sendMessage = vi.fn((_command: any, callback: (value: any) => void) => { reply = callback; });
+    let reply: (value: unknown) => void;
+    const sendMessage = vi.fn((_command: unknown, callback: (value: unknown) => void) => { reply = callback; });
     vi.stubGlobal('chrome', { runtime: { sendMessage } });
     const { sendCommand } = await import('../src/sidepanel/hooks/useDashboard');
     const first = sendCommand({ type: 'km:cmd:single-recycle', characterId: 1, qty: 1 });
@@ -16,11 +16,11 @@ describe('sidepanel command delivery', () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
   });
   it('allows reads during a transaction and surfaces a disconnected runtime without throwing', async () => {
-    let reply: (value: any) => void;
-    const runtime = { sendMessage: vi.fn((command: any, callback: (value: any) => void) => {
+    let reply: (value: unknown) => void;
+    const runtime = { sendMessage: vi.fn((command: { type?: string }, callback: (value: unknown) => void) => {
       if (command.type === 'km:cmd:refresh') callback({ ok: true });
       else reply = callback;
-    }), lastError: null as any };
+    }), lastError: null as { message: string } | null };
     vi.stubGlobal('chrome', { runtime });
     const { sendCommand } = await import('../src/sidepanel/hooks/useDashboard');
     const first = sendCommand({ type: 'km:cmd:run-cycle' });

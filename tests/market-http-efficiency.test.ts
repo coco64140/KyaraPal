@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
+import type { DuplicateCard } from '../src/types/kyara';
 import { resolveSellProfile } from '../src/lib/analytics/sell-profile';
 
 const mocks = vi.hoisted(() => ({
@@ -12,11 +13,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/snapshot', () => ({
   refreshDashboardSnapshot: vi.fn(),
-  extractActiveListings: (market: any) => market.listings.filter((l: any) => l.status === 'active')
+  extractActiveListings: (market: { listings: Array<{ status?: string }> }) => market.listings.filter((l) => l.status === 'active')
 }));
 vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric }));
 
-const card = (id: number, over: any = {}) => ({
+// Partial duplicate rows: only the fields the sell logic reads.
+const card = (id: number, over: Record<string, unknown> = {}) => ({
   characterId: id,
   name: `Card ${id}`,
   series: 'S',
@@ -30,7 +32,7 @@ const card = (id: number, over: any = {}) => ({
   fees: { netProceeds: 20 },
   saleProb: { p12h: 60 },
   ...over
-});
+}) as DuplicateCard;
 
 describe('market HTTP efficiency', () => {
   beforeEach(() => {
@@ -67,7 +69,7 @@ describe('market HTTP efficiency', () => {
 
   it('reprice makes 0 requests for recent (< 15 min) or pinned listings, and at most 1 GET (/market/listings) per eligible listing', async () => {
     mockChrome({ kmPinnedCards: [202] });
-    mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+    mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
       if (opts.method === 'POST' && path.endsWith('/cancel')) return {};
       if (path.startsWith('/market/listings?characterId=203')) {
         return { items: [{ price: 15, status: 'active' }] };
@@ -153,7 +155,7 @@ describe('market HTTP efficiency', () => {
       const { executeBatchMissingBuy } = await import('../src/content/automation/batch-buy');
 
       const buyCalls: string[] = [];
-      mocks.api.mockImplementation(async (path: string, opts: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, opts: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (path === '/me/bootstrap') return { me: { chakra: 1000 } };
         if (path === '/me/collection?lean=1') return [];
         if (path.startsWith('/market/listings?')) {

@@ -139,10 +139,10 @@ describe('GitHub Issue #5 — Persistent auto-buy history survives high-volume j
     await appendJournal('sell', 'Vente récente qui pousse hors de kmJournal');
 
     expect(data.kmJournal).toHaveLength(500);
-    expect(data.kmJournal.some((e: any) => e.message.includes('Naruto'))).toBe(false);
+    expect(data.kmJournal.some((e) => e.message.includes('Naruto'))).toBe(false);
     // Dedicated persistent kmBuyHistory still preserves the real buy (and excludes dryRun)
     expect(data.kmBuyHistory).toHaveLength(1);
-    expect(data.kmBuyHistory[0]).toMatchObject({
+    expect(data.kmBuyHistory?.[0]).toMatchObject({
       characterId: 10,
       name: 'Naruto',
       rarity: 'L',

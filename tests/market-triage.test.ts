@@ -192,9 +192,9 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
     it('recycles unpriced bulk C/U/R cards and queries live triage', async () => {
       const { executeAutoRecycle } = await import('../src/content/automation/auto-recycle');
 
-      mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (options.method === 'POST' && path.includes('/recycle')) {
-          const qty = Number(options.body?.qty) || 1;
+          const qty = Number((options.body as { qty?: number } | undefined)?.qty) || 1;
           const val = path.includes('301') ? 1 : 2;
           return { gained: qty * val };
         }
@@ -267,7 +267,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
     it('cancels active listing when undercut on live market after 15 minutes', async () => {
       const { retireStaleListings, loadRepriceHints } = await import('../src/content/automation/reprice');
 
-      mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (options.method === 'POST' && path.includes('/cancel')) return { ok: true };
         if (path.startsWith('/market/listings?characterId=401')) {
           // Live market has an undercut listing at 18
@@ -322,7 +322,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
     it('evicts a floor-locked listing after 2 * staleMinutes when slots are full or other cards wait', async () => {
       const { retireStaleListings, loadRepriceHints } = await import('../src/content/automation/reprice');
 
-      mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (options.method === 'POST' && path.includes('/cancel')) return { ok: true };
         if (path.startsWith('/market/listings?')) return { items: [{ price: 13 }] };
         return [];
@@ -403,7 +403,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
     it('does not evict a floor-locked listing when other duplicates are not sellable, already listed, or on eviction cooldown', async () => {
       const { retireStaleListings } = await import('../src/content/automation/reprice');
 
-      mocks.api.mockImplementation(async (path: string, options: any = {}) => {
+      mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
         if (options.method === 'POST' && path.includes('/cancel')) return { ok: true };
         if (path.startsWith('/market/listings?')) return { items: [{ price: 13 }] };
         return [];

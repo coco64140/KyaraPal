@@ -24,7 +24,7 @@ type StubElement = {
   append: (...nodes: StubElement[]) => void;
   appendChild: (node: StubElement) => StubElement;
   remove: () => void;
-  addEventListener: (event: string, listener: (ev: any) => any) => void;
+  addEventListener: (event: string, listener: (ev: unknown) => unknown) => void;
 };
 
 function createStubElement(tagName: string): StubElement {
@@ -139,7 +139,7 @@ describe('mountFloatingHud cleanup', () => {
 
   it('removes the storage.onChanged listener and HUD DOM nodes on cleanup', async () => {
     const { chrome } = mockChrome();
-    let resolveInitialGet!: (value: Record<string, any>) => void;
+    let resolveInitialGet!: (value: Record<string, unknown>) => void;
     chrome.storage.local.get.mockImplementationOnce(
       () =>
         new Promise((resolve) => {

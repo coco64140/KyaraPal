@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../src/types/settings';
+import { DEFAULT_SETTINGS, normalizeSettings, type KyaraSettings } from '../src/types/settings';
 import { nextRepriceCeiling, resolveSellProfile, resolveSellTier } from '../src/lib/analytics/sell-profile';
 import { DEFAULT_RECYCLE_VALUES } from '../src/lib/analytics/constants';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
@@ -35,7 +35,7 @@ describe('sell profiles', () => {
     expect(nextRepriceCeiling(1, 8)).toBe(1);
   });
   it('sanitizes invalid stored sell settings', () => {
-    const s = normalizeSettings({ autoSellMode: 'warp' as any, autoSellCheapBelow: -4, autoSellPremiumAbove: 1 });
+    const s = normalizeSettings({ autoSellMode: 'warp' as never, autoSellCheapBelow: -4, autoSellPremiumAbove: 1 });
     expect(s.autoSellMode).toBe('adaptive');
     expect(s.autoSellCheapBelow).toBeGreaterThanOrEqual(2);
     expect(s.autoSellPremiumAbove).toBeGreaterThan(s.autoSellCheapBelow);
@@ -43,7 +43,7 @@ describe('sell profiles', () => {
 });
 
 describe('duplicate evaluation across tiers', () => {
-  const evaluate = (rarity: string, median: number, lowest: number, settings: any = {}) =>
+  const evaluate = (rarity: string, median: number, lowest: number, settings: Partial<KyaraSettings> = {}) =>
     evaluateDuplicate(
       { id: 1, name: 'X', rarity },
       { characterId: 1, qty: 4 },

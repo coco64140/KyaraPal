@@ -11,13 +11,29 @@ import {
 } from '../src/content/overlay';
 import { buildSettingsBackup, parseSettingsBackup } from '../src/sidepanel/components/tabs/SettingsTab';
 
+interface MockEl {
+  tagName: string;
+  attributes: Record<string, string>;
+  children: MockEl[];
+  _id: string;
+  id: string;
+  className: string;
+  classList: { add: (...c: string[]) => void; remove: (...c: string[]) => void; contains: (c: string) => boolean };
+  setAttribute: (k: string, v: string) => void;
+  appendChild: (child: MockEl) => MockEl;
+  addEventListener: () => void;
+  remove: () => void;
+  focus: ReturnType<typeof vi.fn>;
+  [key: string]: unknown;
+}
+
 function createMockDom() {
-  const byId = new Map<string, any>();
-  const winListeners: Record<string, Set<(e: any) => void>> = {};
+  const byId = new Map<string, MockEl>();
+  const winListeners: Record<string, Set<(e: unknown) => void>> = {};
   const makeEl = (tag: string) => {
     const classes = new Set<string>();
-    const children: any[] = [];
-    const el: any = {
+    const children: MockEl[] = [];
+    const el: MockEl = {
       tagName: tag.toUpperCase(),
       attributes: {} as Record<string, string>,
       children,
@@ -39,7 +55,7 @@ function createMockDom() {
         contains: (c: string) => classes.has(c)
       },
       setAttribute: (k: string, v: string) => { el.attributes[k] = v; },
-      appendChild: (child: any) => { children.push(child); return child; },
+      appendChild: (child: MockEl) => { children.push(child); return child; },
       addEventListener: () => {},
       remove: () => { if (el._id) byId.delete(el._id); },
       focus: vi.fn()
@@ -49,12 +65,12 @@ function createMockDom() {
   const body = makeEl('body');
   vi.stubGlobal('document', { body, createElement: makeEl, getElementById: (id: string) => byId.get(id) ?? null });
   vi.stubGlobal('window', {
-    addEventListener: (ev: string, fn: (e: any) => void) => { (winListeners[ev] ||= new Set()).add(fn); },
-    removeEventListener: (ev: string, fn: (e: any) => void) => { winListeners[ev]?.delete(fn); }
+    addEventListener: (ev: string, fn: (e: unknown) => void) => { (winListeners[ev] ||= new Set()).add(fn); },
+    removeEventListener: (ev: string, fn: (e: unknown) => void) => { winListeners[ev]?.delete(fn); }
   });
   return {
     body,
-    dispatchWin: (ev: string, payload: any) => winListeners[ev]?.forEach((fn) => fn(payload))
+    dispatchWin: (ev: string, payload: unknown) => winListeners[ev]?.forEach((fn) => fn(payload))
   };
 }
 

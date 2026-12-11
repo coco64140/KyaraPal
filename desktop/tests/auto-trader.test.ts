@@ -73,7 +73,7 @@ const DEFAULT_CFG: AutoTradeConfig = {
 describe('AutoTraderService', () => {
   it('executes 1-for-1 swaps and 1-Chakra gifts end-to-end and persists the 48h gift ledger', async () => {
     const dir = makeTempDir();
-    const calls: Array<{ acc: string; cmd: any }> = [];
+    const calls: Array<{ acc: string; cmd: Record<string, unknown> }> = [];
     const main = makeSnap('a1', 'uid-1', 'Main', [101, 103], { 101: 2, 103: 2 });
     const smurf = makeSnap('a2', 'uid-2', 'Smurf', [102], { 102: 2 });
 
@@ -99,7 +99,7 @@ describe('AutoTraderService', () => {
     expect(status.rarityCounts).toEqual({ M: 2, L: 1 });
     expect(status.recentHistory).toHaveLength(2);
     expect(status.quotaUsed48h).toBe(119); // 120 - 1 Chakra counter-offer
-    expect(calls.some((c) => c.cmd.type === 'km:cmd:trade-create' && c.cmd.want.chakra === 1)).toBe(true);
+    expect(calls.some((c) => c.cmd.type === 'km:cmd:trade-create' && (c.cmd.want as { chakra?: number }).chakra === 1)).toBe(true);
     expect(calls.some((c) => c.cmd.type === 'km:cmd:trade-accept')).toBe(true);
 
     // Reloading service from same baseDir preserves the 48h ledger & persistent transfer history
@@ -119,7 +119,7 @@ describe('AutoTraderService', () => {
 
   it('rolls back pending trade via trade-cancel if accept fails, and ignores dryRun accounts', async () => {
     const dir = makeTempDir();
-    const calls: Array<{ acc: string; cmd: any }> = [];
+    const calls: Array<{ acc: string; cmd: Record<string, unknown> }> = [];
     const main = makeSnap('a1', 'uid-1', 'Main', [101], { 101: 2 });
     const smurfDry = makeSnap('a2', 'uid-2', 'Smurf', [], {}, { dryRun: true });
 

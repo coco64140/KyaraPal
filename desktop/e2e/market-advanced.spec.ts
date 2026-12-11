@@ -21,11 +21,11 @@ test.describe("ordres d'achat", () => {
   test("propose des offres sous l'offre la plus basse, jamais pour une carte possédée", async () => {
     const res = await accountCommand(ctx.shell, ctx.accountId, { type: 'km:cmd:scan-buy-orders' });
     expect(res.ok).toBe(true);
-    expect(res.opportunities.some((o: any) => o.characterId === 1)).toBe(false);
-    const delta = res.opportunities.find((o: any) => o.characterId === 4);
+    expect((res.opportunities ?? []).some((o) => o.characterId === 1)).toBe(false);
+    const delta = res.opportunities?.find((o) => o.characterId === 4);
     expect(delta).toBeTruthy();
-    expect(delta.suggestedBid).toBeLessThan(40);
-    expect(delta.suggestedBid).toBeGreaterThan(30);
+    expect(delta?.suggestedBid).toBeLessThan(40);
+    expect(delta?.suggestedBid).toBeGreaterThan(30);
     expect(orders()).toEqual([]);
   });
 

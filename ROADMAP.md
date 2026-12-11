@@ -23,7 +23,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Erreurs de l'API typées (`KyaraApiError`, `src/content/errors.ts`) à la place des `catch (err: any)` : 472 `any` ramenés à 439.
 - Moteur TypeScript sans page (`src/engine/`) : le même cycle que l'extension et le bureau tourne sans DOM sur une petite API native. Testé contre le faux kyara.games ; branché sur Android via QuickJS (`QuickJsKyaraEngine.kt`), derrière un interrupteur désactivé par défaut.
 - Plus aucun `any` dans l'extension et le moteur (`src/`) : 439 ramenés à 0, et `no-explicit-any` passe en erreur sur `src/` pour empêcher leur retour. `kyaraApi` renvoie `unknown` par défaut, chaque appel déclare la forme attendue (`ApiListing`, `CollectionEntry`, `ChakraBootstrap`, `WalletResponse`...).
-- Plus aucun `any` dans l'application desktop (`desktop/src`) : 112 ramenés à 0, règle en erreur. L'état d'un compte (`AccountSnapshot`) et le stockage lu par le desktop (`StoredData`) reprennent les types de l'extension. Corrige au passage l'estimation de valeur des échanges automatiques, qui lisait des champs de prix absents (`median7d`, `fairPrice`) au lieu de `referenceMedian`.
+- Plus aucun `any` dans l'application desktop (`desktop/src`) : 112 ramenés à 0, puis les 55 des tests du desktop (`desktop/tests`, `desktop/e2e`) ; règle en erreur sur tout `desktop/`. L'état d'un compte (`AccountSnapshot`) et le stockage lu par le desktop (`StoredData`) reprennent les types de l'extension. Corrige au passage l'estimation de valeur des échanges automatiques, qui lisait des champs de prix absents (`median7d`, `fairPrice`) au lieu de `referenceMedian`.
 
 ## Avant la première release
 
@@ -36,4 +36,4 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 ## Qualité
 
 - Moteur partagé sur Android : valider sur un vrai téléphone l'interrupteur « Moteur partagé en arrière-plan » (QuickJS), puis en faire le défaut et retirer `NativeKyaraEngine.kt`. Les jeux restent dans leur vue dédiée.
-- Réduire les `any` des tests du desktop (`desktop/tests`, `desktop/e2e`, 55 restants, la règle y reste en avertissement).
+- Réduire les `any` des tests de l'extension (`tests/`, 180 restants), où la règle est désactivée.

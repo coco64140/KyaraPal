@@ -74,7 +74,7 @@ describe('headless engine', () => {
     expect(fake.writes.map((w) => w.path)).toContain('/api/packs/std/open-many');
     const listings = fake.writes.filter((w) => w.path === '/api/market/listings');
     expect(listings.length).toBeGreaterThan(0);
-    expect(listings.every((w) => w.body.characterId === 5 && w.body.price >= 350)).toBe(true);
+    expect(listings.every((w) => { const b = w.body as { characterId: number; price: number }; return b.characterId === 5 && b.price >= 350; })).toBe(true);
     const errors = (store.kmJournal || []).filter((e: any) => e.kind === 'error' || e.type === 'error');
     expect(errors).toEqual([]);
   }, 60_000);

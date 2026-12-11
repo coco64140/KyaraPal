@@ -39,7 +39,7 @@ describe('encrypted backup', () => {
       kmPinnedCards: [5],
       kmDashboard: { big: true }
     });
-    source.updateConfig({ preventSleep: true, discord: { enabled: true, webhookUrl: 'https://discord.com/api/webhooks/1/x' } as any });
+    source.updateConfig({ preventSleep: true, discord: { enabled: true, webhookUrl: 'https://discord.com/api/webhooks/1/x' } });
 
     const file = encryptBackup(buildBackup(source), 'motdepasse-1');
     const target = tempStore();

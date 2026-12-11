@@ -52,7 +52,7 @@ test.describe('vente automatique', () => {
     await ctx.shell.waitForTimeout(3_000);
     for (const l of listings()) {
       expect(l.body).toMatchObject({ characterId: 5, type: 'fixed' }); // never the legendary (id 3)
-      expect(l.body.price).toBeGreaterThanOrEqual(350); // autoSellMedianFloorPct: 70 % of the 500 ◆ median
+      expect((l.body as { price: number }).price).toBeGreaterThanOrEqual(350); // autoSellMedianFloorPct: 70 % of the 500 ◆ median
     }
     expect(listings().length).toBeLessThanOrEqual(2); // 3 copies owned, at least one kept
   });
@@ -72,24 +72,25 @@ test.describe('échange entre deux comptes', () => {
     shell = await run.pageWhere(isShell);
     const first = await run.pageWhere(isKyara);
     await loginView(first, a.token);
-    await shell.evaluate(() => (window as any).kyaraDesktop.createAccount('Compte B'));
+    await shell.evaluate(() => window.kyaraDesktop.createAccount('Compte B'));
     await expect.poll(() => run.app.windows().filter((p) => isKyara(p.url())).length, { timeout: 20_000 }).toBe(2);
     await loginView(run.app.windows().find((p) => isKyara(p.url()) && p !== first)!, b.token);
     await expect
-      .poll(async () => (await desktopState(shell)).accounts.map((x: any) => x.dashboard?.me?.pseudo).sort(), { timeout: 30_000 })
+      .poll(async () => (await desktopState(shell)).accounts.map((x) => x.dashboard?.me?.pseudo ?? '').sort((p, q) => p.localeCompare(q)), { timeout: 30_000 })
       .toEqual(['Alice', 'Bob']);
   });
   test.afterAll(async () => { await run?.stop(); });
 
   test('échange un doublon contre une carte manquante, 1 pour 1 et sans chakra', async () => {
-    await shell.evaluate(() => (window as any).kyaraDesktop.runAutoTrades());
+    await shell.evaluate(() => window.kyaraDesktop.runAutoTrades());
     await expect.poll(() => run.fake.writes.some((w) => /\/accept$/.test(w.path)), { timeout: 30_000 }).toBe(true);
     const created = run.fake.writes.find((w) => w.path === '/api/trades')!;
     const accepted = run.fake.writes.find((w) => /\/accept$/.test(w.path))!;
     const [giver, taker] = created.by === 'Alice' ? [a, b] : [b, a];
-    expect(created.body.toUserId).toBe(taker.me.id);
-    expect(created.body.give).toEqual({ cards: [{ characterId: giver.collection[0].characterId, qty: 1 }], chakra: 0 });
-    expect(created.body.want).toEqual({ cards: [{ characterId: taker.collection[0].characterId, qty: 1 }], chakra: 0 });
+    const trade = created.body as { toUserId: unknown; give: unknown; want: unknown };
+    expect(trade.toUserId).toBe(taker.me.id);
+    expect(trade.give).toEqual({ cards: [{ characterId: giver.collection[0].characterId, qty: 1 }], chakra: 0 });
+    expect(trade.want).toEqual({ cards: [{ characterId: taker.collection[0].characterId, qty: 1 }], chakra: 0 });
     expect(accepted.by).toBe(taker.me.pseudo);
   });
 });

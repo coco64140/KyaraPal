@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AccountSnapshot, StoredBestPull } from '../src/shared/types';
 import { detectNewRareDrops } from '../src/renderer/DropToastHost';
 import { buildCommandItems, filterCommandItems } from '../src/renderer/CommandPalette';
 
-function makeAcc(id: string, name: string, bestPulls: any[]) {
+function makeAcc(id: string, name: string, bestPulls: StoredBestPull[]): AccountSnapshot {
   return {
     account: { id, name, mode: 'silent' as const, createdAt: 1 },
     settings: { masterEnabled: true },
@@ -33,11 +34,11 @@ describe('Desktop v1.3 UX helpers', () => {
       ])
     ];
 
-    const initialSeed = detectNewRareDrops(initialAccounts as any, seen);
+    const initialSeed = detectNewRareDrops(initialAccounts, seen);
     expect(initialSeed).toHaveLength(1);
 
     // Repeated poll with same items emits nothing
-    expect(detectNewRareDrops(initialAccounts as any, seen)).toHaveLength(0);
+    expect(detectNewRareDrops(initialAccounts, seen)).toHaveLength(0);
 
     // New Mythic + Common + Epic arrive -> only the new Mythic is returned
     const updatedAccounts = [
@@ -48,7 +49,7 @@ describe('Desktop v1.3 UX helpers', () => {
         { characterId: 10, name: 'Old Mythic', rarity: 'M', pulledAt: 1000 }
       ])
     ];
-    const fresh = detectNewRareDrops(updatedAccounts as any, seen);
+    const fresh = detectNewRareDrops(updatedAccounts, seen);
     expect(fresh).toHaveLength(1);
     expect(fresh[0].card.name).toBe('Gojo Satoru');
     expect(fresh[0].rarity).toBe('M');
@@ -61,14 +62,14 @@ describe('Desktop v1.3 UX helpers', () => {
         { characterId: 20, name: 'Gojo Satoru', rarity: 'M', pulledAt: 2000, pullId: 'p-new', medianPrice: 3100 }
       ])
     ];
-    expect(detectNewRareDrops(withManual as any, seen)).toHaveLength(0);
+    expect(detectNewRareDrops(withManual, seen)).toHaveLength(0);
   });
 
   it('filterCommandItems searches across accents, categories, accounts, and rare cards', () => {
     const items = buildCommandItems({
       accounts: [
-        makeAcc('acc-1', 'Principal', []) as any,
-        makeAcc('acc-2', 'Smurf', []) as any
+        makeAcc('acc-1', 'Principal', []),
+        makeAcc('acc-2', 'Smurf', [])
       ],
       rareGallery: [
         { name: 'Yuuta Okkotsu', rarity: 'M', medianPrice: 3650, packName: 'Shōnen Mix', series: 'Jujutsu Kaisen', accountName: 'Principal' },

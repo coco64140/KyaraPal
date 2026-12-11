@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AccountStore } from '../src/main/accounts';
+import { AccountStore, type StorageChanges } from '../src/main/accounts';
 
 const tmpDirs: string[] = [];
 
@@ -133,7 +133,7 @@ describe('AccountStore', () => {
       const store = new AccountStore(dir, { changeBatchMs: 50 });
       const acc = store.getAccounts()[0].id;
       const other = store.createAccount('B').id;
-      const events: Array<{ acc: string; area: string; changes: Record<string, any> }> = [];
+      const events: Array<{ acc: string; area: string; changes: StorageChanges }> = [];
       store.onStorageChanged((a, area, changes) => events.push({ acc: a, area, changes }));
 
       store.storageSet(acc, 'local', { kmDashboard: { v: 1 } });
@@ -149,7 +149,7 @@ describe('AccountStore', () => {
       const local = events.find((e) => e.acc === acc && e.area === 'local')!;
       expect(local.changes.kmDashboard).toEqual({ oldValue: undefined, newValue: { v: 2 } });
       expect(local.changes.kmOwnedIds).toEqual({ oldValue: undefined, newValue: undefined });
-      expect(events.find((e) => e.acc === other)!.changes.kmDashboard.newValue).toEqual({ v: 9 });
+      expect(events.find((e) => e.acc === other)!.changes.kmDashboard?.newValue).toEqual({ v: 9 });
 
       store.storageSet(acc, 'local', { kmDashboard: { v: 3 } });
       await vi.advanceTimersByTimeAsync(50);

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { WebContents } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,16 +11,28 @@ afterEach(() => {
   while (tmpDirs.length) fs.rmSync(tmpDirs.pop()!, { recursive: true, force: true });
 });
 
-function createFakeWc(onDeliver?: (payload: any, wc: any) => void) {
-  const sent: Array<{ ch: string; payload: any }> = [];
-  const wc: any = {
+interface DeliverPayload {
+  reqId: string;
+  accountId: string;
+  message: { type: string; manual?: boolean };
+}
+
+interface FakeWc {
+  isDestroyed: () => boolean;
+  send: (ch: string, payload: DeliverPayload) => void;
+}
+
+function createFakeWc(onDeliver?: (payload: DeliverPayload, wc: FakeWc) => void) {
+  const sent: Array<{ ch: string; payload: DeliverPayload }> = [];
+  const wc: FakeWc = {
     isDestroyed: () => false,
-    send: (ch: string, payload: any) => {
+    send: (ch: string, payload: DeliverPayload) => {
       sent.push({ ch, payload });
       if (ch === 'km:chrome:deliver-message' && onDeliver) onDeliver(payload, wc);
     }
   };
-  return { wc, sent };
+  // Only isDestroyed and send are used by the bridge.
+  return { wc: wc as unknown as WebContents, sent };
 }
 
 describe('ChromeBridge multi-account isolation & helpers', () => {
@@ -136,9 +149,9 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
       const wcs = new Map([acc1.id, acc2.id, acc3.id].map((id) => [id, wcFor(id)]));
       bridge.attachHooks({
         getTargetWebContents: (id) => wcs.get(id),
-        ensureGamesWebContents: async (id) => wcs.get(id),
+        ensureGamesWebContents: async (id) => wcs.get(id)!,
         closeGamesView: vi.fn(),
-        getAllAccountWebContents: (id) => [wcs.get(id)],
+        getAllAccountWebContents: (id) => [wcs.get(id)!],
         openKyaraUrlForAccount: vi.fn(),
         openExternalUrl: vi.fn(),
         notify: vi.fn(),

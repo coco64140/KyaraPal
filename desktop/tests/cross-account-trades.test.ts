@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeCrossAccountTrades } from '../src/renderer/cross-account-trades';
-import type { AccountSnapshot } from '../src/shared/types';
+import type { AccountSnapshot, DesktopDashboard } from '../src/shared/types';
 
 function makeAcc(
   id: string,
   name: string,
   ownedIds: number[],
-  duplicates: any[],
+  duplicates: NonNullable<DesktopDashboard['duplicates']>,
   pinnedCards: number[] = []
 ): AccountSnapshot {
   return {

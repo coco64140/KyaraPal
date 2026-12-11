@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { DiscordConfig } from '../src/shared/types';
 import {
   buildDiscordWebhookPayload,
   DEFAULT_DISCORD_CONFIG,
@@ -103,7 +104,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       return new Response(null, { status: 204 });
     });
 
-    const config: any = {
+    const config: DiscordConfig = {
       ...DEFAULT_DISCORD_CONFIG,
       enabled: true,
       mode: 'relay',
@@ -116,13 +117,13 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       getAccount: () => ({ id: 'acc-1', name: 'Compte 1', mode: 'silent' as const, createdAt: 1 }),
       getAccounts: () => [{ id: 'acc-1', name: 'Compte 1', mode: 'silent' as const, createdAt: 1 }],
       getConfig: () => ({ preventSleep: true, minimizeToTray: true, autoInstallUpdates: true, selectedAccountId: 'acc-1', discord: config }),
-      storageGet: (_accId: string, _area: string, key: any) => {
+      storageGet: (_accId: string, _area: string, key: unknown) => {
         if (key === 'kmBestPulls') return { kmBestPulls: [{ characterId: 1, pulledAt: 1000, rarity: 'M', isNew: true }] };
         return { kmDashboard: { me: { pseudo: 'Etienne', pity: 180 } } };
       }
     };
 
-    const notifier = new DiscordDropNotifier(store as any, fetchMock as any);
+    const notifier = new DiscordDropNotifier(store as never, fetchMock as never);
 
     // Pre-existing pull + unselected L rarity + non-new M rarity ignored
     const sent0 = await notifier.handleBestPullsChange('acc-1', [
@@ -166,7 +167,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
 
   it('prevents duplicate Discord alerts across mismatched pulledAt, same pullId/fingerprint, or double isNew:true while allowing genuinely distinct pulls', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    const config: any = {
+    const config: DiscordConfig = {
       ...DEFAULT_DISCORD_CONFIG,
       enabled: true,
       mode: 'webhook',
@@ -181,7 +182,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       storageGet: () => ({ kmDashboard: { me: { pseudo: 'Etienne', pity: 120 } } })
     };
 
-    const notifier = new DiscordDropNotifier(store as any, fetchMock as any);
+    const notifier = new DiscordDropNotifier(store as never, fetchMock as never);
     const baseAt = 1_796_000_000_000;
     const mythicImage = 'https://s4.anilist.co/file/anilistcdn/character/large/b127691-test.png';
 
@@ -260,7 +261,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
 
   it('auto-publishes manual live mythics to Discord #drop after configured reveal delay', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    const config: any = {
+    const config: DiscordConfig = {
       ...DEFAULT_DISCORD_CONFIG,
       enabled: true,
       mode: 'webhook',
@@ -274,7 +275,7 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
       getConfig: () => ({ preventSleep: true, minimizeToTray: true, autoInstallUpdates: true, selectedAccountId: 'acc-1', discord: config }),
       storageGet: () => ({ kmDashboard: { me: { pseudo: 'Etienne', pity: 120 } } })
     };
-    const notifier = new DiscordDropNotifier(store as any, fetchMock as any, 0);
+    const notifier = new DiscordDropNotifier(store as never, fetchMock as never, 0);
 
     const manualSent = await notifier.handleBestPullsChange('acc-1', [
       {

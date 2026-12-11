@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { startFakeKyara, type FakeKyara, type FakeScenario, type FakeUser } from './fake-kyara';
+import type { CommandResponse } from '../../src/types/messages';
 
 export interface KyaraPalRun {
   app: ElectronApplication;
@@ -14,7 +15,7 @@ export interface KyaraPalRun {
 
 export const isShell = (u: string) => u.startsWith('file:');
 export const isKyara = (u: string) => u.startsWith('https://kyara.games/');
-export const desktopState = (shell: Page) => shell.evaluate(() => (window as any).kyaraDesktop.getState());
+export const desktopState = (shell: Page) => shell.evaluate(() => window.kyaraDesktop.getState());
 
 /** Logs a kyara view in the way kyara.games does: the session token lives in the page's localStorage. */
 export async function loginView(kyara: Page, token: string): Promise<void> {
@@ -72,7 +73,7 @@ export async function startLoggedIn(scenario: FakeScenario): Promise<{ run: Kyar
 }
 
 export const patchSettings = (shell: Page, accountId: string, patch: Record<string, unknown>) =>
-  shell.evaluate(([id, p]) => (window as any).kyaraDesktop.patchAccountSettings(id, p), [accountId, patch] as const);
+  shell.evaluate(([id, p]) => window.kyaraDesktop.patchAccountSettings(id, p), [accountId, patch] as const);
 
-export const accountCommand = <T = any>(shell: Page, accountId: string, command: Record<string, unknown>) =>
-  shell.evaluate(([id, c]) => (window as any).kyaraDesktop.sendAccountCommand(id, c), [accountId, command] as const) as Promise<T>;
+export const accountCommand = <T = CommandResponse>(shell: Page, accountId: string, command: Record<string, unknown>) =>
+  shell.evaluate(([id, c]) => window.kyaraDesktop.sendAccountCommand(id, c), [accountId, command] as const) as Promise<T>;

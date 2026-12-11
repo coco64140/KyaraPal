@@ -16,9 +16,10 @@ describe('background freeze helpers for hidden AccountViews', () => {
     expect(() => new Function(freezeCode)).not.toThrow();
     expect(() => new Function(unfreezeCode)).not.toThrow();
 
-    const appended: any[] = [];
-    const removed: any[] = [];
-    const elements = new Map<string, any>();
+    type FakeEl = { id: string; parentNode?: { removeChild: (node: FakeEl) => void } };
+    const appended: FakeEl[] = [];
+    const removed: FakeEl[] = [];
+    const elements = new Map<string, FakeEl>();
     const origRaf = vi.fn((cb: FrameRequestCallback) => {
       cb(16);
       return 42;
@@ -26,11 +27,11 @@ describe('background freeze helpers for hidden AccountViews', () => {
     const origCancel = vi.fn();
     const fakeDoc = {
       head: {
-        appendChild: (el: any) => {
+        appendChild: (el: FakeEl) => {
           appended.push(el);
           elements.set(el.id, el);
           el.parentNode = {
-            removeChild: (node: any) => {
+            removeChild: (node: FakeEl) => {
               removed.push(node);
               elements.delete(node.id);
             }
@@ -42,10 +43,17 @@ describe('background freeze helpers for hidden AccountViews', () => {
       createElement: (tag: string) => ({ tagName: tag.toUpperCase(), id: '', textContent: '' }),
       querySelectorAll: () => []
     };
-    const fakeWin: any = {
+    // The script under test replaces requestAnimationFrame and sets __kmBgFrozen on this object.
+    const fakeWin: {
+      requestAnimationFrame: (cb: FrameRequestCallback) => number;
+      cancelAnimationFrame: (id: number) => void;
+      setTimeout: ReturnType<typeof vi.fn>;
+      clearTimeout: ReturnType<typeof vi.fn>;
+      __kmBgFrozen?: boolean;
+    } = {
       requestAnimationFrame: origRaf,
       cancelAnimationFrame: origCancel,
-      setTimeout: vi.fn((_fn: any, delay: number) => 777 + delay),
+      setTimeout: vi.fn((_fn: unknown, delay: number) => 777 + delay),
       clearTimeout: vi.fn()
     };
 

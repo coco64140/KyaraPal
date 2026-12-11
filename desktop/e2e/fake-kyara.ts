@@ -31,7 +31,7 @@ export interface FakeWrite {
   path: string;
   /** Pseudo of the logged-in user who sent it. */
   by: string;
-  body: any;
+  body: unknown;
 }
 
 export interface FakeKyara {
@@ -139,7 +139,7 @@ export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER
     let raw = '';
     req.on('data', (c) => { raw += c; });
     req.on('end', () => {
-      let body: any = null;
+      let body: unknown = null;
       try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
       writes.push({ method: req.method || '', path: url.pathname, by: user?.me.pseudo ?? 'anonyme', body });
       const out = writeRoute(url.pathname, writes.length);

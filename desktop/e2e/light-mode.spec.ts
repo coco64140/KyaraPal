@@ -22,7 +22,7 @@ const mainViewUrl = () =>
       .find((u) => u.startsWith('data:') || u.startsWith('https://kyara.games/'))
   );
 const desktop = <T>(fn: string, ...args: unknown[]) =>
-  shell.evaluate(([f, a]) => (window as any).kyaraDesktop[f as string](...(a as unknown[])), [fn, args] as const) as Promise<T>;
+  shell.evaluate(([f, a]) => (window.kyaraDesktop as unknown as Record<string, (...args: unknown[]) => unknown>)[f as string](...(a as unknown[])), [fn, args] as const) as Promise<T>;
 
 test("un compte caché tourne sur l'hôte léger, sans charger le site", async () => {
   await expect.poll(mainViewUrl).toMatch(/^data:/);

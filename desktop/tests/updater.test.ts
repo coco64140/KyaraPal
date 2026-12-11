@@ -4,7 +4,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
-  const listeners = new Map<string, Array<(...args: any[]) => void>>();
+  const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
   return {
     listeners,
     autoUpdater: {
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
       autoInstallOnAppQuit: false,
       checkForUpdates: vi.fn(async () => ({})),
       quitAndInstall: vi.fn(),
-      on: vi.fn((ev: string, fn: (...args: any[]) => void) => {
+      on: vi.fn((ev: string, fn: (...args: unknown[]) => void) => {
         const list = listeners.get(ev) || [];
         list.push(fn);
         listeners.set(ev, list);

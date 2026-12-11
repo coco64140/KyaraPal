@@ -28,18 +28,21 @@ test("remonte l'état non connecté de kyara.games jusqu'au shell", async () => 
 
 test("n'expose ni Node ni les API internes à la page kyara", async () => {
   const kyara = await run.pageWhere(isKyara);
-  const leaks = await kyara.evaluate(() => ({
-    require: typeof (window as any).require,
-    process: typeof (window as any).process,
-    kyaraDesktop: typeof (window as any).kyaraDesktop,
-    chromeStorage: typeof (window as any).chrome?.storage
-  }));
+  const leaks = await kyara.evaluate(() => {
+    const w = window as unknown as { require?: unknown; process?: unknown; kyaraDesktop?: unknown; chrome?: { storage?: unknown } };
+    return {
+      require: typeof w.require,
+      process: typeof w.process,
+      kyaraDesktop: typeof w.kyaraDesktop,
+      chromeStorage: typeof w.chrome?.storage
+    };
+  });
   expect(leaks).toEqual({ require: 'undefined', process: 'undefined', kyaraDesktop: 'undefined', chromeStorage: 'undefined' });
 });
 
 test('crée un second compte dont le moteur démarre dans sa propre vue', async () => {
   const shell = await run.pageWhere(isShell);
-  await shell.evaluate(() => (window as any).kyaraDesktop.createAccount('Compte E2E'));
+  await shell.evaluate(() => window.kyaraDesktop.createAccount('Compte E2E'));
   await expect.poll(async () => (await desktopState(shell)).accounts.length).toBe(2);
   await expect.poll(() => run.app.windows().filter((p) => isKyara(p.url())).length, { timeout: 20_000 }).toBe(2);
   await expect

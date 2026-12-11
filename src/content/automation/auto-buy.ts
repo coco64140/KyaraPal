@@ -5,11 +5,11 @@ import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
 import { notifyDesktop } from '../utils';
-import { getLastScannedListingsCount, scanMarketDealsInternal } from '../scanner';
+import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
 import { evaluateDeal } from '../../lib/analytics/deals';
 import { RARITY_PRICE_FLOORS } from '../../lib/analytics/constants';
 import { OFFICIAL_REBIRTH_1_TARGETS } from '../../lib/analytics/renaissance';
-import type { MarketWatchTelemetry, Rarity } from '../../types/kyara';
+import type { MarketDeal, MarketWatchTelemetry, Rarity } from '../../types/kyara';
 
 const ALL_RARITIES: Rarity[] = ['C', 'U', 'R', 'E', 'L', 'M'];
 const DEFAULT_REN_MAX_PRICE: Record<Rarity, number> = { C: 5, U: 6, R: 10, E: 35, L: 140, M: 600 };
@@ -160,8 +160,8 @@ export async function executeAutoBuy(
     if (e.qty > 0) ownedSet.add(Number(e.characterId));
   }
 
-  const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: any[] };
-  const wishlistMap = new Map((Array.isArray(kmWishlist) ? kmWishlist : []).map((w: any) => [Number(w.characterId), w]));
+  const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: WishlistEntry[] };
+  const wishlistMap = new Map((Array.isArray(kmWishlist) ? kmWishlist : []).map((w) => [Number(w.characterId), w]));
 
   const rawBootChakra = (initialBoot?.me || initialBoot)?.chakra;
   const bootChakra = rawBootChakra != null && rawBootChakra !== '' ? Number(rawBootChakra) : NaN;
@@ -226,26 +226,26 @@ export async function executeAutoBuy(
     }
     return baseCap;
   };
-  const isWithinRenCap = (rarity: Rarity, deal: any): boolean =>
+  const isWithinRenCap = (rarity: Rarity, deal: MarketDeal): boolean =>
     (deal.refMedian == null || deal.discountPct >= -15) &&
     deal.buyPrice <= getRenMaxPrice(rarity, deal.refMedian);
 
   // Deep scan fallback: when the player already owns ~90%+ of a rarity (e.g. 487/505 Epics),
   // pages 1-2 of price_asc often contain only already-owned cards. Walk pages 3-5 to find unowned ones.
   if (s.renaissanceFocusEnabled && activeFocusRarities.length > 0) {
-    const existingIds = new Set<string>(deals.map((d: any) => String(d.listingId)));
+    const existingIds = new Set<string>(deals.map((d) => String(d.listingId)));
     for (const r of activeFocusRarities) {
       const hasBuyableForRarity = deals.some(
-        (d: any) => d.rarity === r && !ownedSet.has(d.characterId) && isWithinRenCap(r, d)
+        (d) => d.rarity === r && !ownedSet.has(d.characterId) && isWithinRenCap(r, d)
       );
       if (hasBuyableForRarity) continue;
       const capPrice = getRenMaxPrice(r, null);
       for (let page = 3; page <= 5; page += 1) {
-        const res = await kyaraApi(
+        const res = await kyaraApi<{ items?: unknown } | null>(
           `/market/listings?type=fixed&sort=price_asc&rarity=${encodeURIComponent(r)}&pageSize=50&page=${page}`,
           { auth: true }
         ).catch(() => ({ items: [] }));
-        const items = Array.isArray(res?.items) ? res.items : [];
+        const items = Array.isArray(res?.items) ? (res.items as RawListing[]) : [];
         if (items.length === 0) break;
         let foundInPage = 0;
         let lowestInPage = Infinity;
@@ -255,7 +255,7 @@ export async function executeAutoBuy(
           if (!item?.id || existingIds.has(String(item.id))) continue;
           const cid = Number(item.character?.id ?? item.characterId);
           if (!Number.isFinite(cid) || cid <= 0 || ownedSet.has(cid)) continue;
-          const d: any = evaluateDeal(item, runtimeCache.collectionPrices.get(cid) || {}, ownedSet, evalSettings);
+          const d = evaluateDeal(item, runtimeCache.collectionPrices.get(cid) || {}, ownedSet, evalSettings);
           if (d && d.isRenaissanceNeed && isWithinRenCap(r, d)) {
             existingIds.add(String(item.id));
             deals.push(d);

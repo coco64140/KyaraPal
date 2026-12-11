@@ -5,7 +5,63 @@ import { notifyDesktop } from './utils';
 import { evaluateDeal } from '../lib/analytics/deals';
 import { evaluateWishlistMatch } from '../lib/analytics/wishlist';
 import { mapLimit } from '../lib/concurrency';
-import type { Rarity } from '../types/kyara';
+import type { MarketDeal, Rarity, WishlistItem } from '../types/kyara';
+
+type RawFields = Record<string, unknown>;
+
+/** Annonce du marché telle que l'API la renvoie (champs variables selon la route). */
+export interface RawListing extends RawFields {
+  id?: string | number;
+  characterId?: number;
+  character?: { id?: number; name?: string; rarity?: string; series?: string } & RawFields;
+  type?: string;
+  price?: number;
+  buyoutPrice?: number;
+  prices?: unknown;
+}
+
+/** Offre d'échange telle que l'API la renvoie. */
+interface RawTradeOffer extends RawFields {
+  id?: string | number;
+  isMine?: boolean;
+  status?: string;
+  characterId?: number;
+  character?: { id?: number; name?: string; rarity?: string };
+  offered?: { id?: number; name?: string; rarity?: string };
+  wantIds?: unknown[];
+  wantedCharacterId?: number;
+  wantedCharacter?: { id?: number };
+  targetCharacterId?: number;
+  wantedId?: number;
+  wanted?: { id?: number };
+  user?: { pseudo?: string };
+  seller?: { pseudo?: string };
+  from?: { pseudo?: string };
+  createdAt?: string;
+}
+
+/** Envie telle que gardée dans `kmWishlist`. */
+export type WishlistEntry = Partial<WishlistItem> & { id?: number };
+
+/** Doublon que l'on peut proposer en échange. */
+export interface TradeSpare {
+  characterId: number;
+  name: string;
+  rarity: string;
+  spare: number;
+  pinned?: boolean;
+}
+
+export interface TradeSuggestion {
+  listingId: string;
+  seller: string;
+  isWish: boolean;
+  offered: { characterId: number; name: string; rarity: string; median7d: number; isMissing: boolean; isWish: boolean };
+  wanted: { characterId: number; name: string; rarity: string; median7d: number };
+  profit: number;
+  roiPct: number;
+  createdAt: string | null;
+}
 
 const MARKET_PRICE_NEG_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -25,7 +81,7 @@ function pickNum(allowZero: boolean, ...vals: unknown[]): number | null {
  * Hydrates `runtimeCache.collectionPrices` from inline listing price payloads (`item.prices`,
  * `item`, `item.character`) and returns the set of character IDs that still require bulk lookup.
  */
-export function hydrateInlineListingPrices(combined: any[], now = Date.now()): Set<number> {
+export function hydrateInlineListingPrices(combined: RawListing[], now = Date.now()): Set<number> {
   const missingPriceIds = new Set<number>();
   for (const item of combined) {
     const charId = Number(item?.character?.id ?? item?.characterId);
@@ -34,7 +90,7 @@ export function hydrateInlineListingPrices(combined: any[], now = Date.now()): S
     const cached = runtimeCache.collectionPrices.get(charId);
     const pricesObj =
       item?.prices && typeof item.prices === 'object' && !Array.isArray(item.prices)
-        ? item.prices
+        ? (item.prices as RawFields)
         : null;
     const inlineM24 = pickNum(false, pricesObj?.median24h, pricesObj?.median1d, item?.median24h);
     const inlineM7 = pickNum(false, pricesObj?.median7d, item?.median7d, item?.character?.median7d);
@@ -93,10 +149,10 @@ export function getLastScannedListingsCount(): number {
 
 export async function scanMarketDealsInternal(
   ownedSet: Set<number>,
-  wishlistMap: Map<number, any> = new Map(),
+  wishlistMap: Map<number, WishlistEntry> = new Map(),
   userChakra = 0,
   options: { rarity?: string; focusRarities?: Rarity[] } = {}
-): Promise<any[]> {
+): Promise<MarketDeal[]> {
   const queries = [
     '/market/listings?sort=newest&pageSize=50&page=1',
     '/market/listings?type=fixed&sort=price_asc&pageSize=50&page=1',
@@ -134,7 +190,7 @@ export async function scanMarketDealsInternal(
   const pageResults = await mapLimit(queries, scanConc, async (q) => {
     if ((state.apiCooldownUntil || 0) > Date.now()) return { items: [] };
     try {
-      return (await kyaraApi(q, { auth: true })) || { items: [] };
+      return (await kyaraApi<{ items?: unknown } | null>(q, { auth: true })) || { items: [] };
     } catch {
       return { items: [] };
     }
@@ -142,10 +198,10 @@ export async function scanMarketDealsInternal(
   const pages = pageResults.map((r) => (r.status === 'fulfilled' ? r.value : { items: [] }));
 
   const seen = new Set<string>();
-  const combined: any[] = [];
+  const combined: RawListing[] = [];
   const pushUniqueListings = (items: unknown) => {
     if (!Array.isArray(items)) return;
-    for (const item of items) {
+    for (const item of items as RawListing[]) {
       if (!item?.id) continue;
       const idKey = String(item.id);
       if (seen.has(idKey)) continue;
@@ -172,7 +228,7 @@ export async function scanMarketDealsInternal(
     if (wishIds.length > 0) {
       const wishResults = await mapLimit(wishIds, 4, async (cid) => {
         try {
-          const res = await kyaraApi(
+          const res = await kyaraApi<{ items?: unknown } | null>(
             `/market/listings?characterId=${cid}&type=fixed&sort=price_asc&pageSize=3`,
             { auth: true }
           );
@@ -212,7 +268,7 @@ export async function scanMarketDealsInternal(
     }
     return false;
   };
-  const newestItems = Array.isArray(pages[0]?.items) ? pages[0].items : [];
+  const newestItems = Array.isArray(pages[0]?.items) ? (pages[0].items as RawListing[]) : [];
   const cheapestItems = [...combined].sort((a, b) => (Number(a?.price) || Infinity) - (Number(b?.price) || Infinity));
   const stillMissingSet = new Set<number>();
   const maxLen = Math.max(newestItems.length, cheapestItems.length);
@@ -228,9 +284,9 @@ export async function scanMarketDealsInternal(
   if (stillMissingSet.size > 0 && (state.apiCooldownUntil || 0) <= Date.now()) {
     await mapLimit(Array.from(stillMissingSet), state.currentSettings.multiAccountSafeMode ? 2 : 4, async (cid) => {
       if ((state.apiCooldownUntil || 0) > Date.now()) return;
-      let res: any = null;
+      let res: RawFields | null = null;
       try {
-        res = await kyaraApi(`/market/prices/${cid}`, { auth: false });
+        res = await kyaraApi<RawFields | null>(`/market/prices/${cid}`, { auth: false });
       } catch {
         res = null;
       }
@@ -269,7 +325,7 @@ export async function scanMarketDealsInternal(
     });
   }
 
-  const deals: any[] = [];
+  const deals: MarketDeal[] = [];
   const minReserve = Math.max(0, Number(state.currentSettings.autoBuyMinChakraReserve ?? 500));
   const evalSettings = options.focusRarities?.length
     ? { ...state.currentSettings, renaissanceTargetRarities: options.focusRarities }
@@ -293,7 +349,7 @@ export async function scanMarketDealsInternal(
     const p = item.type === 'fixed' ? Number(item.price) : Number(item.buyoutPrice);
     const topPrices = pricesByChar.get(charId) || [];
     const competingLowestFixed = topPrices.find((v) => v > p) ?? (topPrices[0] === p && topPrices.length > 1 ? topPrices[1] : undefined);
-    const deal: any = evaluateDeal(item, competingLowestFixed ? { ...cachedStats, competingLowestFixed } : cachedStats, ownedSet, evalSettings);
+    const deal = evaluateDeal(item, competingLowestFixed ? { ...cachedStats, competingLowestFixed } : cachedStats, ownedSet, evalSettings);
     if (!deal) continue;
 
     // Croisement Wishlist (Mes envies)
@@ -349,20 +405,23 @@ export async function scanMarketDealsInternal(
 
 export async function scanProfitableTrades(
   ownedSet: Set<number>,
-  duplicateEntries: any[],
-  wishlistMap: Map<number, any> = new Map()
-): Promise<any[]> {
+  duplicateEntries: TradeSpare[],
+  wishlistMap: Map<number, WishlistEntry> = new Map()
+): Promise<TradeSuggestion[]> {
   try {
     const [baseRes, mythicRes, legRes] = await Promise.all([
-      kyaraApi('/trades/offers', { auth: true }).catch(() => null),
-      kyaraApi('/trades/offers?rarity=M&pageSize=50&page=1', { auth: true }).catch(() => null),
-      kyaraApi('/trades/offers?rarity=L&pageSize=50&page=1', { auth: true }).catch(() => null)
+      kyaraApi<unknown>('/trades/offers', { auth: true }).catch(() => null),
+      kyaraApi<unknown>('/trades/offers?rarity=M&pageSize=50&page=1', { auth: true }).catch(() => null),
+      kyaraApi<unknown>('/trades/offers?rarity=L&pageSize=50&page=1', { auth: true }).catch(() => null)
     ]);
-    const fallbackRes = !baseRes ? await kyaraApi('/me/trades', { auth: true }).catch(() => null) : null;
-    const extractItems = (r: any): any[] =>
-      Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : Array.isArray(r?.incoming) ? r.incoming : [];
+    const fallbackRes = !baseRes ? await kyaraApi<unknown>('/me/trades', { auth: true }).catch(() => null) : null;
+    const extractItems = (r: unknown): RawTradeOffer[] => {
+      if (Array.isArray(r)) return r as RawTradeOffer[];
+      const o = (r && typeof r === 'object' ? r : {}) as RawFields;
+      return (Array.isArray(o.items) ? o.items : Array.isArray(o.incoming) ? o.incoming : []) as RawTradeOffer[];
+    };
     const seenOfferIds = new Set<string>();
-    const rawItems: any[] = [];
+    const rawItems: RawTradeOffer[] = [];
     for (const item of [
       ...extractItems(baseRes),
       ...extractItems(mythicRes),
@@ -377,7 +436,7 @@ export async function scanProfitableTrades(
     if (!rawItems.length) return [];
 
     const catalog = runtimeCache.catalogById || (await ensureCatalog(false).catch(() => new Map()));
-    const spareMap = new Map<number, any>();
+    const spareMap = new Map<number, TradeSpare>();
     for (const d of duplicateEntries || []) {
       if (d.spare > 0 && !d.pinned) {
         spareMap.set(Number(d.characterId), d);
@@ -408,7 +467,7 @@ export async function scanProfitableTrades(
       await ensureFairPlayPrices(Array.from(priceIdsToLoad), false);
     }
 
-    const profitable: any[] = [];
+    const profitable: TradeSuggestion[] = [];
     for (const item of rawItems) {
       if (!item || item.isMine || (item.status && item.status !== 'active' && item.status !== 'pending')) continue;
 
@@ -437,8 +496,8 @@ export async function scanProfitableTrades(
           (runtimeCache.collectionPrices.get(b)?.median7d || 0)
       );
       const wantedId = matchingWants[0];
-      const myCard = spareMap.get(wantedId);
-      const catOffered = catalog.get(offeredId) || {};
+      const myCard = spareMap.get(wantedId)!;
+      const catOffered = catalog.get(offeredId);
       const offeredPrice = runtimeCache.collectionPrices.get(offeredId)?.median7d || 0;
       const myPrice = runtimeCache.collectionPrices.get(wantedId)?.median7d || 0;
       const isMissing = ownedSet ? !ownedSet.has(offeredId) : false;
@@ -452,8 +511,8 @@ export async function scanProfitableTrades(
           isWish: Boolean(isWish),
           offered: {
             characterId: offeredId,
-            name: offeredChar.name || catOffered.name || `Carte #${offeredId}`,
-            rarity: offeredChar.rarity || catOffered.rarity || 'C',
+            name: offeredChar.name || catOffered?.name || `Carte #${offeredId}`,
+            rarity: offeredChar.rarity || catOffered?.rarity || 'C',
             median7d: offeredPrice,
             isMissing,
             isWish: Boolean(isWish)

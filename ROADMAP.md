@@ -23,10 +23,6 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 4. Publier l'extension sous un nouvel identifiant Chrome Web Store, ou la distribuer en ZIP.
 5. Déployer son propre relais Discord (`discord-relay/`) si le partage `#drop` est utilisé.
 
-## Performances
-
-- Lire les données dans les réponses JSON interceptées par `page-hook` plutôt que dans le DOM.
-
 ## Fonctionnalités
 
 - Tableau de bord multi-comptes : inventaire fusionné, doublons, transferts suggérés dans la limite `KYARA_GIFT_LIMIT_48H`.

@@ -45,6 +45,14 @@ export const kyaraDesktopApi = {
     ipcRenderer.invoke('km:desktop:set-mini-mode', { enabled }),
   importExtensionConfig: (accountId: string, rawJson: string): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('km:desktop:import-extension-config', { accountId, rawJson }),
+  getPriceHistory: (characterId: number, days?: number) =>
+    ipcRenderer.invoke('km:desktop:price-history', { characterId, days }),
+  setPriceAlert: (alert: { characterId: number; name: string; below?: number | null; above?: number | null }) =>
+    ipcRenderer.invoke('km:desktop:set-price-alert', alert),
+  exportBackup: (password: string): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('km:desktop:backup-export', { password }),
+  importBackup: (password: string): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('km:desktop:backup-import', { password }),
   buildMobileTransferQr: (opts?: { includeDiscord?: boolean }): Promise<MobileTransferQrPayload> =>
     ipcRenderer.invoke('km:desktop:build-mobile-transfer-qr', opts),
   onStateChanged: (cb: (payload: DesktopStatePayload) => void) => {

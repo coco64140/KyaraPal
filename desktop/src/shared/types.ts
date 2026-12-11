@@ -101,6 +101,8 @@ export interface DesktopConfig {
   launchAtLogin?: boolean;
   /** Hidden accounts run on a light host instead of the full site (default on). */
   lightBackgroundViews?: boolean;
+  /** Price thresholds that trigger a notification (desktop/src/main/price-history.ts). */
+  priceAlerts?: Array<{ characterId: number; name: string; below?: number | null; above?: number | null }>;
   selectedAccountId: string | null;
   discord?: DiscordConfig;
   autoTrade?: AutoTradeConfig;

@@ -93,6 +93,8 @@ export interface KyaraSettings {
   refreshIntervalMinutes: number;
   loopIntervalSec?: number;
   notificationsEnabled: boolean;
+  /** Lowest pulled rarity that triggers a notification. */
+  notifyMinRarity: Rarity;
   soundEnabled: boolean;
   dryRun: boolean;
   language: Language;
@@ -164,6 +166,7 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   refreshIntervalMinutes: 5,
   loopIntervalSec: 45,
   notificationsEnabled: true,
+  notifyMinRarity: 'L',
   soundEnabled: false,
   dryRun: false,
   language: 'fr',
@@ -176,6 +179,7 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
 // Public UI keys are canonical; legacy keys remain synchronized for compatibility.
 export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettings {
   const settings = { ...DEFAULT_SETTINGS, ...raw };
+  if (!VALID_RARITIES.includes(settings.notifyMinRarity)) settings.notifyMinRarity = DEFAULT_SETTINGS.notifyMinRarity;
   settings.autoBoosterEnabled = raw.autoBoosterEnabled ?? raw.autoOpenEnabled ?? DEFAULT_SETTINGS.autoBoosterEnabled;
   settings.autoOpenEnabled = settings.autoBoosterEnabled;
   settings.autoClaimMissionsEnabled = raw.autoClaimMissionsEnabled ?? raw.autoClaimMissions ?? DEFAULT_SETTINGS.autoClaimMissionsEnabled;

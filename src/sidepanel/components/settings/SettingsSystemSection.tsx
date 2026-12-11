@@ -36,8 +36,26 @@ export const SettingsSystemSection: React.FC<SettingsSystemSectionProps> = ({
             checked={form.notificationsEnabled !== false}
             onChange={(e) => onChange('notificationsEnabled', e.target.checked)}
           />
-          <span>Notifications bureau (snipes marché, ventes confirmées, tirages L/M)</span>
+          <span>Notifications bureau (snipes marché, ventes confirmées, tirages)</span>
         </label>
+
+        <div className="field-row">
+          <label htmlFor="km-set-notify-rarity" className="form-label">Notifier les tirages à partir de</label>
+          <select
+            id="km-set-notify-rarity"
+            className="input"
+            value={form.notifyMinRarity || 'L'}
+            disabled={form.notificationsEnabled === false}
+            onChange={(e) => onChange('notifyMinRarity', e.target.value as KyaraSettings['notifyMinRarity'])}
+          >
+            <option value="C">Commune</option>
+            <option value="U">Peu commune</option>
+            <option value="R">Rare</option>
+            <option value="E">Épique</option>
+            <option value="L">Légendaire</option>
+            <option value="M">Mythique</option>
+          </select>
+        </div>
 
         <label className="check-row">
           <input

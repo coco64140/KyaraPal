@@ -29,7 +29,8 @@ async function recordOpenedPulls(
   pullId?: string
 ): Promise<number> {
   const newCards = pulledCards.filter((c: any) => c.isNew);
-  const highRarity = pulledCards.filter((c: any) => c.rarity === 'L' || c.rarity === 'M');
+  const minRank = RARITIES.indexOf(state.currentSettings.notifyMinRarity || 'L');
+  const highRarity = pulledCards.filter((c: any) => RARITIES.indexOf(c.rarity) >= Math.max(0, minRank));
   const raritySummary = RARITIES.map((r) => {
     const n = pulledCards.filter((c: any) => c.rarity === r).length;
     return n > 0 ? `${r}×${n}` : null;
@@ -49,7 +50,7 @@ async function recordOpenedPulls(
 
   if (highRarity.length > 0) {
     const names = highRarity.map((c: any) => `${c.name} [${c.rarity}]`).join(', ');
-    notifyDesktop('Tirage Légendaire / Mythique !', `Obtenu dans ${packName} : ${names}`, 'km-pull');
+    notifyDesktop('Tirage à signaler !', `Obtenu dans ${packName} : ${names}`, 'km-pull');
   }
   await recordBestPulls(pulledCards, packName, pullId ? { pullId } : undefined);
   return newCards.length;

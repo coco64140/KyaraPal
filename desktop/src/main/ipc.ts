@@ -1,4 +1,5 @@
-import { ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import fs from 'node:fs';
+import { BrowserWindow, dialog, ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import type { AccountStore } from './accounts';
 import type { AccountViewsManager, ViewContextInfo } from './account-views';
 import type { ChromeBridge } from './chrome-bridge';
@@ -7,6 +8,8 @@ import type { DiscordDropNotifier } from './discord-webhook';
 import type { AutoTraderService } from './auto-trader';
 import type { DesktopUpdater } from './updater';
 import { parseExtensionMigrationJson } from './migration';
+import type { PriceHistory } from './price-history';
+import { applyBackup, buildBackup, decryptBackup, encryptBackup } from './backup';
 import { buildMobileTransferQr } from './mobile-transfer';
 import {
   asOptionalString,
@@ -58,6 +61,7 @@ export interface IpcDeps {
   setCockpitDrawer: (drawer: CockpitDrawerBounds | null) => void;
   onAccountDeleted: (accountId: string) => void;
   onConfigUpdated: (cfg: DesktopConfig) => void;
+  getPriceHistory: () => PriceHistory | null;
 }
 
 function frameInfo(e: IpcMainEvent | IpcMainInvokeEvent): SenderFrameInfo | null {
@@ -188,6 +192,75 @@ export function registerIpc(d: IpcDeps): void {
   shellHandle('km:desktop:select-account', (raw) => {
     store.updateConfig({ selectedAccountId: existingAccountId(asRecord(raw).id) });
     d.pushStateNow();
+  });
+  const shellWindow = () => {
+    const wc = d.getShellWebContents();
+    return wc ? BrowserWindow.fromWebContents(wc) : null;
+  };
+  const backupFilters = [{ name: 'Sauvegarde KyaraPal', extensions: ['kyarapal'] }];
+  shellHandle('km:desktop:backup-export', async (raw) => {
+    const password = asString(asRecord(raw).password, 256);
+    const content = encryptBackup(buildBackup(store), password);
+    const win = shellWindow();
+    const opts = { defaultPath: `KyaraPal-${new Date().toISOString().slice(0, 10)}.kyarapal`, filters: backupFilters };
+    const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return { ok: false, message: 'Export annulé.' };
+    await fs.promises.writeFile(res.filePath, content, 'utf8');
+    return { ok: true, message: `Sauvegarde chiffrée enregistrée (${store.getAccounts().length} compte(s)).` };
+  });
+  shellHandle('km:desktop:backup-import', async (raw) => {
+    const password = asString(asRecord(raw).password, 256);
+    const win = shellWindow();
+    const opts = { properties: ['openFile' as const], filters: backupFilters };
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const file = res.filePaths[0];
+    if (res.canceled || !file) return { ok: false, message: 'Import annulé.' };
+    const stat = await fs.promises.stat(file);
+    if (stat.size > 20 * 1024 * 1024) return { ok: false, message: 'Fichier trop volumineux.' };
+    try {
+      const { updated, created } = applyBackup(store, decryptBackup(await fs.promises.readFile(file, 'utf8'), password));
+      for (const acc of store.getAccounts()) views.ensureAccountView(acc.id);
+      d.onConfigUpdated(store.getConfig());
+      d.pushStateNow();
+      return { ok: true, message: `Sauvegarde restaurée : ${updated} compte(s) mis à jour, ${created} créé(s). Le pilote reste en pause.` };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : 'Import impossible.' };
+    }
+  });
+  const asPositiveCharacterId = (value: unknown): number => {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0 || id > 1e9) throw new TypeError('invalid character id');
+    return id;
+  };
+  const asThreshold = (value: unknown): number | null => {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Math.round(Number(value));
+    if (!Number.isFinite(n) || n <= 0 || n > 10_000_000) throw new TypeError('invalid price threshold');
+    return n;
+  };
+  shellHandle('km:desktop:price-history', (raw) => {
+    const p = asRecord(raw);
+    const characterId = asPositiveCharacterId(p.characterId);
+    const days = Math.min(180, Math.max(1, Math.round(Number(p.days) || 30)));
+    const history = d.getPriceHistory();
+    return {
+      available: Boolean(history),
+      points: history ? history.series(characterId, Date.now() - days * 86_400_000) : [],
+      alert: (store.getConfig().priceAlerts || []).find((a) => a.characterId === characterId) || null
+    };
+  });
+  shellHandle('km:desktop:set-price-alert', (raw) => {
+    const p = asRecord(raw);
+    const characterId = asPositiveCharacterId(p.characterId);
+    const below = asThreshold(p.below);
+    const above = asThreshold(p.above);
+    const others = (store.getConfig().priceAlerts || []).filter((a) => a.characterId !== characterId);
+    const next = below === null && above === null
+      ? others
+      : [...others, { characterId, name: asString(p.name ?? '', 120) || `#${characterId}`, below, above }].slice(-200);
+    store.updateConfig({ priceAlerts: next });
+    d.pushStateNow();
+    return next.find((a) => a.characterId === characterId) || null;
   });
   shellHandle('km:desktop:update-config', (raw) => {
     const cfg = store.updateConfig(asRecord(asRecord(raw).patch) as Partial<DesktopConfig>);

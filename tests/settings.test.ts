@@ -42,4 +42,10 @@ describe('settings migrations', () => {
     const { loadSettings } = await import('../src/content/state');
     expect(await loadSettings()).toMatchObject({ masterEnabled: false, dryRun: true });
   });
+
+  it('keeps a valid notification rarity threshold and falls back to L otherwise', () => {
+    expect(normalizeSettings({}).notifyMinRarity).toBe('L');
+    expect(normalizeSettings({ notifyMinRarity: 'R' }).notifyMinRarity).toBe('R');
+    expect(normalizeSettings({ notifyMinRarity: 'X' as any }).notifyMinRarity).toBe('L');
+  });
 });

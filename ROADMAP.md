@@ -14,6 +14,10 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Mode léger (desktop) : les comptes cachés tournent sur une page vide à l'origine kyara.games, sans charger le site. Mesuré sur 3 comptes : 1043 Mo vers 663 Mo. Le vrai site revient quand le compte est affiché, et repasse en léger 2 min après. Réglage dans les Préférences.
 - Planificateur unique (desktop) : une seule file dans le processus principal, triée sur la prochaine échéance, pilote les cycles, la veille du marché et les jeux de tous les comptes, avec au plus un départ par seconde. Les pages n'ont plus leurs propres minuteries (avant : cycle en double et veille du marché toutes les 6 s par vue).
 - Écritures `chrome.storage` regroupées (desktop) : les événements de changement d'un compte sont fusionnés sur 50 ms avant d'être diffusés aux vues, et ne recopient plus les valeurs. Mesuré sur un cycle : 35 écritures, 16 diffusions.
+- Tableau multi-comptes (collections fusionnées, doublons, échanges suggérés sous `KYARA_GIFT_LIMIT_48H`) et règles de vente modifiables avec mode simulation : déjà présents.
+- Notifications de tirage à partir d'une rareté choisie (`notifyMinRarity`), et l'interrupteur des notifications est respecté partout.
+- Sauvegarde chiffrée de toute l'app (comptes, réglages, envies, cartes protégées, préférences) par mot de passe, scrypt + AES-256-GCM. Un mot de passe plutôt que `safeStorage`, pour pouvoir restaurer sur un autre PC. Les connexions ne sont jamais incluses et le pilote reste en pause après restauration.
+- Historique des prix en SQLite local (`node:sqlite`, un point par carte et par heure, 180 jours), courbe sur 30 jours au clic sur une carte de collection, alertes de seuil bas ou haut notifiées une fois par franchissement.
 
 ## Avant la première release
 
@@ -22,14 +26,6 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 3. Créer la clé de signature Android et les secrets de la CI (`desktop-release.yml`, `mobile-release.yml`).
 4. Publier l'extension sous un nouvel identifiant Chrome Web Store, ou la distribuer en ZIP.
 5. Déployer son propre relais Discord (`discord-relay/`) si le partage `#drop` est utilisé.
-
-## Fonctionnalités
-
-- Tableau de bord multi-comptes : inventaire fusionné, doublons, transferts suggérés dans la limite `KYARA_GIFT_LIMIT_48H`.
-- Règles de vente et d'échange modifiables, avec un mode simulation qui n'exécute rien.
-- Historique des prix en SQLite local, graphiques et alertes de seuil.
-- Notifications Windows natives filtrées par rareté.
-- Sauvegarde chiffrée de la configuration via `safeStorage`.
 
 ## Qualité
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Feather, MessageSquareHeart, Moon, Power, QrCode, RefreshCw, X } from 'lucide-react';
+import { Download, Feather, Lock, MessageSquareHeart, Moon, Power, QrCode, RefreshCw, X } from 'lucide-react';
 import type { AccountSnapshot, DesktopConfig, UpdaterStatus } from '../shared/types';
 import { useDialogA11y } from './useUiPolish';
 
@@ -11,6 +11,8 @@ interface PreferencesModalProps {
   onTogglePreventSleep: (next: boolean) => void;
   onToggleLaunchAtLogin: (next: boolean) => void;
   onToggleLightBackground: (next: boolean) => void;
+  onExportBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
+  onImportBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
   onImportExtensionConfig: (accountId: string, rawJson: string) => Promise<{ ok: boolean; message: string }>;
   onOpenDiscord: () => void;
   onOpenMobileTransfer: () => void;
@@ -27,6 +29,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   onTogglePreventSleep,
   onToggleLaunchAtLogin,
   onToggleLightBackground,
+  onExportBackup,
+  onImportBackup,
   onImportExtensionConfig,
   onOpenDiscord,
   onOpenMobileTransfer,
@@ -40,6 +44,22 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   const [rawJson, setRawJson] = useState('');
   const [importFeedback, setImportFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [backupPassword, setBackupPassword] = useState('');
+  const [backupFeedback, setBackupFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  const runBackup = async (action: (password: string) => Promise<{ ok: boolean; message: string }>) => {
+    setBackupBusy(true);
+    try {
+      const res = await action(backupPassword);
+      setBackupFeedback(res);
+      if (res.ok) setBackupPassword('');
+    } catch (err) {
+      setBackupFeedback({ ok: false, message: err instanceof Error ? err.message.replace(/^.*Error: /, '') : 'Opération impossible.' });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const handleImport = async () => {
     if (!targetAccountId) return;
@@ -178,6 +198,34 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
               {importing ? 'Import…' : 'Importer'}
             </button>
           </div>
+        </div>
+
+        <div className="prefs-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+          <div className="prefs-row__copy">
+            <b><Lock size={13} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 5 }} />Sauvegarde chiffrée</b>
+            <span>Comptes, réglages, envies, cartes protégées et préférences dans un fichier protégé par mot de passe. Les connexions ne sont jamais incluses.</span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="password"
+              className="input"
+              autoComplete="new-password"
+              placeholder="Mot de passe (8 caractères min.)"
+              aria-label="Mot de passe de la sauvegarde"
+              value={backupPassword}
+              onChange={(e) => setBackupPassword(e.target.value)}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+            <button type="button" className="btn btn--sm" disabled={backupBusy || backupPassword.length < 8} onClick={() => void runBackup(onExportBackup)}>
+              Exporter…
+            </button>
+            <button type="button" className="btn btn--sm" disabled={backupBusy || backupPassword.length < 8} onClick={() => void runBackup(onImportBackup)}>
+              Restaurer…
+            </button>
+          </div>
+          <span role="status" style={{ fontSize: 11, color: backupFeedback ? (backupFeedback.ok ? 'var(--ok)' : 'var(--danger)') : 'var(--mut)' }}>
+            {backupFeedback ? backupFeedback.message : 'Sans le mot de passe, la sauvegarde ne peut pas être relue.'}
+          </span>
         </div>
 
         <div className="prefs-row">

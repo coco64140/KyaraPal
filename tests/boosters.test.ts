@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome } from './chrome';
 import { evaluateBoosterPack } from '../src/lib/analytics/boosters';
-const mocks = vi.hoisted(() => ({ api: vi.fn(), metric: vi.fn(), pulls: vi.fn() }));
+const mocks = vi.hoisted(() => ({ api: vi.fn(), metric: vi.fn(), pulls: vi.fn(), notify: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/journal', () => ({ appendJournal: vi.fn(), recordCumulativeMetric: mocks.metric, recordBestPulls: mocks.pulls }));
 vi.mock('../src/content/hud', () => ({ setHudStatusText: vi.fn() }));
 vi.mock('../src/content/snapshot', () => ({ refreshDashboardSnapshot: vi.fn() }));
-vi.mock('../src/content/utils', () => ({ sleep: vi.fn(), newRequestId: () => 'test', notifyDesktop: vi.fn() }));
+vi.mock('../src/content/utils', () => ({ sleep: vi.fn(), newRequestId: () => 'test', notifyDesktop: mocks.notify }));
 
 describe('free booster safeguards', () => {
   beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); mockChrome(); });
@@ -24,6 +24,18 @@ describe('free booster safeguards', () => {
     const result = await executeAutoOpenBoosters({ me: { freePacks: 3 }, boosters: { all: [], recommendedNew: { packId: 'a', canOpenNow: true, openableFreeCount: 3, usesFreePacks: true } } });
     expect(result.openedCount).toBe(0);
     expect(mocks.api).not.toHaveBeenCalled();
+  });
+  it('notifies pulls from the configured minimum rarity only', async () => {
+    const { state } = await import('../src/content/state');
+    const { fallbackApiOpenBooster } = await import('../src/content/automation/live-opening');
+    mocks.api.mockResolvedValue({ results: [{ cards: [{ id: 1, name: 'Alpha', rarity: 'E' }, { id: 2, name: 'Beta', rarity: 'R' }] }] });
+    await fallbackApiOpenBooster('a', 'A', 2);
+    expect(mocks.notify).not.toHaveBeenCalled();
+    state.currentSettings.notifyMinRarity = 'E';
+    await fallbackApiOpenBooster('a', 'A', 2);
+    expect(mocks.notify).toHaveBeenCalledTimes(1);
+    expect(mocks.notify.mock.calls[0][1]).toContain('Alpha [E]');
+    expect(mocks.notify.mock.calls[0][1]).not.toContain('Beta');
   });
   it('records each batch result once and always sets maxChakra to zero', async () => {
     mocks.api.mockResolvedValue({ results: [{ cards: [{ id: 1, rarity: 'L', isNew: true }] }, { cards: [{ id: 2, rarity: 'C' }] }] });

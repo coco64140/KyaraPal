@@ -24,6 +24,7 @@ import { OnboardingHero } from './OnboardingHero';
 import { MiniCompanionView } from './MiniCompanionView';
 import { CardFoilModal, type InspectableCard } from './CardFoilModal';
 import { DropToastHost } from './DropToastHost';
+import type { PriceAlertInput, PriceHistoryResult } from './PriceHistoryPanel';
 import { buildCommandItems, CommandPalette } from './CommandPalette';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
 
@@ -54,6 +55,10 @@ declare global {
       testDiscordWebhook: (config?: Partial<DiscordConfig>) => Promise<{ ok: boolean; message: string }>;
       setMiniMode: (enabled: boolean) => Promise<boolean>;
       importExtensionConfig: (accountId: string, rawJson: string) => Promise<{ ok: boolean; message: string }>;
+      exportBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
+      getPriceHistory: (characterId: number, days?: number) => Promise<PriceHistoryResult>;
+      setPriceAlert: (alert: PriceAlertInput) => Promise<PriceAlertInput | null>;
+      importBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
       buildMobileTransferQr: (opts?: { includeDiscord?: boolean }) => Promise<MobileTransferQrPayload>;
       onStateChanged: (cb: (payload: DesktopStatePayload) => void) => () => void;
       onUpdaterChanged: (cb: (status: UpdaterStatus) => void) => () => void;
@@ -418,6 +423,8 @@ export const App: React.FC = () => {
           onTogglePreventSleep={(preventSleep) => void window.kyaraDesktop.updateConfig({ preventSleep })}
           onToggleLaunchAtLogin={(launchAtLogin) => void window.kyaraDesktop.updateConfig({ launchAtLogin })}
           onToggleLightBackground={(lightBackgroundViews) => void window.kyaraDesktop.updateConfig({ lightBackgroundViews })}
+          onExportBackup={(password) => window.kyaraDesktop.exportBackup(password)}
+          onImportBackup={(password) => window.kyaraDesktop.importBackup(password)}
           onImportExtensionConfig={(accountId, rawJson) => window.kyaraDesktop.importExtensionConfig(accountId, rawJson)}
           onOpenDiscord={() => {
             setShowPrefsModal(false);

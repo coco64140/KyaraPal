@@ -11,6 +11,7 @@ import { DiscordDropNotifier } from './discord-webhook';
 import { AutoTraderService } from './auto-trader';
 import { DesktopUpdater } from './updater';
 import { registerIpc } from './ipc';
+import { PriceHistory } from './price-history';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
@@ -90,9 +91,30 @@ async function boot(): Promise<void> {
   const discordNotifier = new DiscordDropNotifier(store);
   const powerTray = new PowerAndTrayManager();
 
+  let priceHistory: PriceHistory | null = null;
+  try {
+    priceHistory = new PriceHistory(path.join(app.getPath('userData'), 'price-history.sqlite'));
+  } catch (err) {
+    console.warn('[KyaraPal] Historique des prix indisponible :', err);
+  }
+
   store.onStorageChanged((accountId, area, changes) => {
     if (area === 'local' && Array.isArray(changes.kmBestPulls?.newValue)) {
       void discordNotifier.handleBestPullsChange(accountId, changes.kmBestPulls.newValue);
+    }
+    const priceEntries = area === 'local' ? changes.kmPriceCache?.newValue?.entries : null;
+    if (priceHistory && priceEntries && typeof priceEntries === 'object') {
+      try {
+        priceHistory.record(priceEntries);
+        for (const hit of priceHistory.checkAlerts(store.getConfig().priceAlerts || [], priceEntries)) {
+          powerTray.showNotification(
+            `Alerte prix : ${hit.alert.name}`,
+            hit.kind === 'below'
+              ? `${hit.price} ◆, sous ton seuil de ${hit.alert.below} ◆.`
+              : `${hit.price} ◆, au-dessus de ton seuil de ${hit.alert.above} ◆.`
+          );
+        }
+      } catch {}
     }
   });
 
@@ -302,6 +324,7 @@ async function boot(): Promise<void> {
     applyMiniMode: (enabled) => applyMiniMode(enabled),
     setViewportBounds: (bounds) => { currentBounds = bounds; },
     setCockpitDrawer: (drawer) => { currentCockpitDrawer = drawer; },
+    getPriceHistory: () => priceHistory,
     onAccountDeleted: (accountId) => {
       if (currentCockpitDrawer?.accountId === accountId) currentCockpitDrawer = null;
     },
@@ -421,6 +444,7 @@ async function boot(): Promise<void> {
     bridge.dispose();
     powerTray.dispose();
     views.disposeAll();
+    priceHistory?.close();
   });
 }
 

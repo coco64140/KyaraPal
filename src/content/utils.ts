@@ -1,4 +1,5 @@
 import { SiteAuth } from './types';
+import { state } from './state';
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -42,6 +43,8 @@ export function readSiteAuth(): SiteAuth {
 }
 
 export function notifyDesktop(title: string, message: string, idPrefix = 'km'): void {
+  // Checked here so every host (extension, desktop, mobile) honors the setting.
+  if (state.currentSettings?.notificationsEnabled === false) return;
   chrome.runtime
     .sendMessage({
       type: 'km:notify',

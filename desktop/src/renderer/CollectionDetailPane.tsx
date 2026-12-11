@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { PriceHistoryPanel } from './PriceHistoryPanel';
 import type { AggregatedCollection, AggregatedCollectionCard } from './collections-aggregator';
 import type { InspectableCard } from './CardFoilModal';
 import { useFoilTilt } from './useGameFeel';
@@ -21,7 +22,8 @@ const CollectionCardTile: React.FC<{
   primaryAccountId: string | null;
   isMultiAccount: boolean;
   onInspectCard?: (card: InspectableCard) => void;
-}> = ({ card, idx, series, primaryAccountId, isMultiAccount, onInspectCard }) => {
+  onSelect: (card: AggregatedCollectionCard) => void;
+}> = ({ card, idx, series, primaryAccountId, isMultiAccount, onInspectCard, onSelect }) => {
   const isRareOwned = card.isOwnedCombined && (card.rarity === 'M' || card.rarity === 'L');
   const tilt = useFoilTilt<HTMLDivElement>({ maxDeg: 5, enabled: isRareOwned });
   const tileMod =
@@ -38,6 +40,7 @@ const CollectionCardTile: React.FC<{
       : undefined;
 
   const inspect = () => {
+    onSelect(card);
     if (isRareOwned && onInspectCard) {
       onInspectCard({
         name: card.name,
@@ -54,13 +57,14 @@ const CollectionCardTile: React.FC<{
       ref={tilt.ref}
       className={`collection-card-tile ${card.isOwnedCombined ? 'is-owned' : 'is-missing'} ${tileMod}`}
       style={tileStyle}
-      role={isRareOwned && onInspectCard ? 'button' : undefined}
-      tabIndex={isRareOwned && onInspectCard ? 0 : undefined}
+      role="button"
+      tabIndex={0}
+      title={`${card.name} : historique des prix`}
       onPointerMove={tilt.onPointerMove}
       onPointerLeave={tilt.onPointerLeave}
       onClick={inspect}
       onKeyDown={(e) => {
-        if (isRareOwned && onInspectCard && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           inspect();
         }
@@ -116,6 +120,7 @@ export const CollectionDetailPane: React.FC<CollectionDetailPaneProps> = ({
   onChangeCardFilter,
   onInspectCard
 }) => {
+  const [priceCard, setPriceCard] = useState<{ id: number; name: string } | null>(null);
   if (!collection) {
     return (
       <div className="collection-detail">
@@ -174,6 +179,10 @@ export const CollectionDetailPane: React.FC<CollectionDetailPaneProps> = ({
           </div>
         </div>
 
+        {priceCard && (
+          <PriceHistoryPanel key={priceCard.id} characterId={priceCard.id} name={priceCard.name} onClose={() => setPriceCard(null)} />
+        )}
+
         <div className="collection-cards-grid">
           {visibleCards.map((card, idx) => (
             <CollectionCardTile
@@ -184,6 +193,7 @@ export const CollectionDetailPane: React.FC<CollectionDetailPaneProps> = ({
               primaryAccountId={primaryAccountId}
               isMultiAccount={isMultiAccount}
               onInspectCard={onInspectCard}
+              onSelect={(c) => setPriceCard({ id: c.id, name: c.name })}
             />
           ))}
         </div>

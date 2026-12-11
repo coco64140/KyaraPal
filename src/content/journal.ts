@@ -89,7 +89,8 @@ export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = 
   });
 }
 
-export async function appendJournal(kind: string, text: string, details: any = null): Promise<void> {
+export async function appendJournal(kind: string, text: string, details: unknown = null): Promise<void> {
+  const d = details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
   await navigator.locks.request('kyara-manager-journal', async () => {
     try {
       const { kmJournal, kmBuyHistory } = (await chrome.storage.local.get(['kmJournal', 'kmBuyHistory'])) as {
@@ -110,21 +111,21 @@ export async function appendJournal(kind: string, text: string, details: any = n
       };
       const updated = [entry, ...(Array.isArray(kmJournal) ? kmJournal : [])].slice(0, JOURNAL_MAX);
       const patch: Record<string, unknown> = { kmJournal: updated };
-      if (kind === 'buy' && !details?.dryRun) {
+      if (kind === 'buy' && !d?.dryRun) {
         const buyEntry = {
           id,
           ts: now,
           message: text,
-          ...(details && typeof details === 'object'
+          ...(d
             ? {
-                characterId: details.characterId,
-                name: details.name,
-                rarity: details.rarity,
-                price: details.price,
-                mode: details.mode,
-                targetResalePrice: details.targetResalePrice ?? null,
-                flipProfit: details.flipProfit ?? null,
-                refMedian: details.refMedian ?? null
+                characterId: d.characterId,
+                name: d.name,
+                rarity: d.rarity,
+                price: d.price,
+                mode: d.mode,
+                targetResalePrice: d.targetResalePrice ?? null,
+                flipProfit: d.flipProfit ?? null,
+                refMedian: d.refMedian ?? null
               }
             : {})
         };

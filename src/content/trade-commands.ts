@@ -12,8 +12,9 @@ interface TradeSidePayload {
   chakra: number;
 }
 
-function normalizeTradeSide(raw: any): TradeSidePayload {
-  const cardsRaw = Array.isArray(raw?.cards) ? raw.cards : [];
+function normalizeTradeSide(input: unknown): TradeSidePayload {
+  const raw = input as { cards?: unknown; chakra?: unknown } | null | undefined;
+  const cardsRaw = (Array.isArray(raw?.cards) ? raw.cards : []) as Array<{ characterId?: unknown; qty?: unknown } | null>;
   const cards: TradeCardItem[] = [];
   for (const item of cardsRaw) {
     const cid = Number(item?.characterId);
@@ -32,8 +33,8 @@ function normalizeTradeSide(raw: any): TradeSidePayload {
  * with strict spare/pin safety checks and mandatory >= 1 Chakra counter-offer on gifts.
  */
 export async function handleTradeCommand(
-  message: any,
-  sendResponse: (response?: any) => void
+  message: { type?: unknown; [key: string]: unknown } | null | undefined,
+  sendResponse: (response?: unknown) => void
 ): Promise<boolean> {
   if (message?.type === 'km:cmd:trade-create') {
     const toUserId = typeof message.toUserId === 'string' ? message.toUserId.trim() : '';
@@ -57,7 +58,7 @@ export async function handleTradeCommand(
       }
     }
 
-    const res = await kyaraApi('/trades', {
+    const res = await kyaraApi<{ trade?: { id?: string | number }; id?: string | number } | null>('/trades', {
       method: 'POST',
       priority: 'high',
       body: { toUserId, give, want }
@@ -75,7 +76,7 @@ export async function handleTradeCommand(
     const tradeId = typeof message.tradeId === 'string' ? message.tradeId.trim() : '';
     if (!tradeId) throw new Error('Identifiant d’échange manquant.');
 
-    const res = await kyaraApi(`/trades/${encodeURIComponent(tradeId)}/accept`, {
+    const res = await kyaraApi<{ trade?: unknown } | null>(`/trades/${encodeURIComponent(tradeId)}/accept`, {
       method: 'POST',
       priority: 'high'
     });

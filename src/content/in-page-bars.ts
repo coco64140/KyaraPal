@@ -39,7 +39,7 @@ async function probeWikiPrice(charId: number): Promise<number | null> {
   if (Number.isFinite(cachedMed) && cachedMed > 0) return cachedMed;
 
   if (!pendingPriceProbes.has(charId)) {
-    const req = kyaraApi(`/market/prices/${charId}`, { auth: false })
+    const req = kyaraApi<{ median7d?: unknown; median30d?: unknown; sales7d?: unknown; sales30d?: unknown } | null>(`/market/prices/${charId}`, { auth: false })
       .then((res) => {
         const m7 = Number(res?.median7d);
         const m30 = Number(res?.median30d);
@@ -48,7 +48,7 @@ async function probeWikiPrice(charId: number): Promise<number | null> {
             median7d: Number.isFinite(m7) && m7 > 0 ? m7 : null,
             median30d: Number.isFinite(m30) && m30 > 0 ? m30 : null,
             sales7d: Number(res?.sales7d) || 0,
-            sales30d: Number.isFinite(Number(res?.sales30d)) ? Number(res.sales30d) : null,
+            sales30d: Number.isFinite(Number(res?.sales30d)) ? Number(res?.sales30d) : null,
             at: Date.now()
           });
         }

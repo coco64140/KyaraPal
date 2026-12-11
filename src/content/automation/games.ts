@@ -1,3 +1,5 @@
+import type { ArcadeLot } from '../../lib/analytics/games-solver';
+import type { CatalogItem } from '../types';
 import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { ensureCatalog } from '../cache';
@@ -31,16 +33,35 @@ const MIN_RUN_MS: Record<string, number> = {
 const THREE_ARCS_AI_RE = /Against the computer|Contre l'ordinateur|VS AI|Contre l'IA|Bot/i;
 let allGamesCursor = 0;
 
+interface ArcadeBoss {
+  name?: string;
+  defeated?: boolean;
+  secret?: { golden?: boolean; defeated?: boolean; claimed?: boolean };
+}
+
+/** `/play/arcade` response. */
+interface ArcadeRaw {
+  enabled?: boolean;
+  blocked?: string | null;
+  balance?: number;
+  today?: number;
+  dayCap?: number;
+  week?: number;
+  weekCap?: number;
+  lots?: Array<ArcadeLot | null>;
+  boss?: ArcadeBoss | null;
+}
+
 export async function fetchArcadeSummary(): Promise<ArcadeSummary | null> {
   try {
     const [arcade, boss] = await Promise.all([
-      kyaraApi('/play/arcade', { auth: true }).catch(() => null),
-      kyaraApi('/play/arcade/boss', { auth: true }).catch(() => null)
+      kyaraApi<ArcadeRaw | null>('/play/arcade', { auth: true }).catch(() => null),
+      kyaraApi<ArcadeBoss | null>('/play/arcade/boss', { auth: true }).catch(() => null)
     ]);
     if (!arcade || typeof arcade !== 'object' || Array.isArray(arcade)) return null;
     const balance = Number(arcade.balance) || 0;
     const bestLot = recommendArcadeLot(balance, Array.isArray(arcade.lots) ? arcade.lots : []);
-    const activeBoss = boss || arcade.boss || {};
+    const activeBoss: ArcadeBoss = boss || arcade.boss || {};
     const secret = activeBoss?.secret;
     return {
       enabled: arcade.enabled !== false,
@@ -64,11 +85,11 @@ export async function fetchArcadeSummary(): Promise<ArcadeSummary | null> {
 
 async function isDailyHandAlreadyPlayed(meId: string | number | undefined): Promise<boolean> {
   try {
-    const board = await kyaraApi(`/play/daily/board${meId ? `?me=${encodeURIComponent(String(meId))}` : ''}`, { auth: true });
+    const board = await kyaraApi<{ played?: boolean; mine?: { score?: unknown }; top?: unknown } | null>(`/play/daily/board${meId ? `?me=${encodeURIComponent(String(meId))}` : ''}`, { auth: true });
     if (!board || typeof board !== 'object') return false;
     if (board.played === true || (board.mine?.score !== undefined && board.mine?.score !== null)) return true;
     const top = Array.isArray(board.top) ? board.top : [];
-    return Boolean(meId && top.some((row: any) => String(row?.id) === String(meId)));
+    return Boolean(meId && (top as Array<{ id?: unknown } | null>).some((row) => String(row?.id) === String(meId)));
   } catch {
     return false;
   }
@@ -119,12 +140,12 @@ async function clickSoloStartIfNeeded(gameSlug?: string): Promise<'started' | 'b
   return 'already';
 }
 
-export async function solveDailyHandStep(catalogById?: Map<number, any>): Promise<boolean> {
+export async function solveDailyHandStep(catalogById?: Map<number, CatalogItem>): Promise<boolean> {
   return solvePokerHandStep(catalogById || new Map(), { allowStart: false });
 }
 
 export async function solveActiveMiniGameRound(
-  catalogById: Map<number, any>,
+  catalogById: Map<number, CatalogItem>,
   memoryState?: Map<number, string>,
   meId?: string | number,
   options: { allowTutorial?: boolean } = {}
@@ -154,7 +175,7 @@ function isGamesAborted(manual = false): boolean {
 async function playGameRuns(
   slug: string,
   runs: number,
-  catalogById: Map<number, any>,
+  catalogById: Map<number, CatalogItem>,
   meId?: string | number,
   manual = false,
   shouldStopBeforeNextRun?: () => Promise<boolean>
@@ -264,7 +285,7 @@ export async function executeAutoGames(
       return { playedGames: 0, ticketsEarned: 0, arcade: arcadeBefore };
     }
 
-    const catalogById = await ensureCatalog(false).catch(() => new Map<number, any>());
+    const catalogById = await ensureCatalog(false).catch(() => new Map<number, CatalogItem>());
     const meId = dashboard?.me?.id;
 
     if (options.solveOnce) {

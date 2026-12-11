@@ -1,3 +1,4 @@
+import type { CatalogItem } from '../types';
 import {
   EXPEDITION_RARITY_COST,
   chooseBestRaidTeamIndices,
@@ -93,7 +94,7 @@ function pickBestPerkButton(scope: ParentNode): HTMLButtonElement | null {
   return perks.find((p) => /attaque|atk|d[eé]g[aâ]t|damage|soin|heal|crit|puissance/i.test(cleanBtnText(p))) || perks[0];
 }
 
-export async function solveMainKyaraStep(catalogById?: Map<number, any>): Promise<boolean> {
+export async function solveMainKyaraStep(catalogById?: Map<number, CatalogItem>): Promise<boolean> {
   return solvePokerHandStep(catalogById || new Map(), { allowStart: true });
 }
 
@@ -326,7 +327,7 @@ export async function solveThreeArcsStep(options: { allowTutorial?: boolean } = 
   return clickAdvanceOrNextButton();
 }
 
-export function extractBlindTestDom(catalogById: Map<number, any>) {
+export function extractBlindTestDom(catalogById: Map<number, CatalogItem>) {
   const arena = document.querySelector('.arena');
   if (!arena) return { choiceBtns: [] as HTMLButtonElement[], hintText: '' };
   const choiceBtns = Array.from(arena.querySelectorAll<HTMLButtonElement>('div.choices > button.choice')).filter((b) => isButtonUsable(b, ADVANCE_IGNORE_SEL));
@@ -337,14 +338,14 @@ export function extractBlindTestDom(catalogById: Map<number, any>) {
   arena.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     if (img.alt) hintParts.push(img.alt.trim());
     const id = extractCardIdFromUrl(img.src);
-    if (id !== null && catalogById.get(id)?.series) hintParts.push(String(catalogById.get(id).series));
+    if (id !== null && catalogById.get(id)?.series) hintParts.push(String(catalogById.get(id)?.series));
   });
   return { choiceBtns, hintText: hintParts.join(' ').trim() };
 }
 
 export async function solveExtraMiniGameRound(
   path: string,
-  catalogById: Map<number, any>,
+  catalogById: Map<number, CatalogItem>,
   meId?: string | number,
   options: { allowTutorial?: boolean } = {}
 ): Promise<boolean> {

@@ -306,6 +306,22 @@ export interface MarketWatchTelemetry {
   lastNote?: string;
 }
 
+/** Minimal `/me/bootstrap` read for the wallet: the player sits under `me`, or at the top level on older payloads. */
+export interface ChakraBootstrap {
+  me?: { chakra?: number | string | null };
+  chakra?: number | string | null;
+}
+
+/** Purchase and buy-order responses send back the updated wallet. */
+export interface WalletResponse {
+  user?: { chakra?: number };
+}
+
+/** `/me/collection/:id/recycle` response. */
+export interface RecycleResponse {
+  gained?: number;
+}
+
 export interface ArcadeSummary {
   enabled: boolean;
   blocked?: string | null;

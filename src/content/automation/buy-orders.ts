@@ -5,7 +5,7 @@ import { appendJournal } from '../journal';
 import { isInterrupted, positiveInteger } from '../safety';
 import { state } from '../state';
 import { fulfilled, mapLimit } from '../../lib/concurrency';
-import type { BuyOrderOpportunity, Rarity } from '../../types/kyara';
+import type { ApiListing, BuyOrderOpportunity, ChakraBootstrap, CollectionEntry, Rarity, WalletResponse } from '../../types/kyara';
 
 interface BuyOrderCandidate {
   characterId: number;
@@ -64,8 +64,8 @@ export async function scanBuyOrderOpportunities(
   options: { limit?: number; discountPct?: number } = {}
 ): Promise<BuyOrderOpportunity[]> {
   const [rawColl, myMarket] = await Promise.all([
-    kyaraApi('/me/collection?lean=1').catch(() => null),
-    kyaraApi('/me/market').catch(() => null)
+    kyaraApi<CollectionEntry[] | null>('/me/collection?lean=1').catch(() => null),
+    kyaraApi<{ buyOrders?: unknown; orders?: unknown } | null>('/me/market').catch(() => null)
   ]);
   const ownedSet = new Set<number>();
   if (Array.isArray(rawColl)) {
@@ -75,11 +75,11 @@ export async function scanBuyOrderOpportunities(
     }
   }
   const activeOrderCharIds = new Set<number>();
-  const myOrders = Array.isArray(myMarket?.buyOrders)
+  const myOrders = (Array.isArray(myMarket?.buyOrders)
     ? myMarket.buyOrders
     : Array.isArray(myMarket?.orders)
       ? myMarket.orders
-      : [];
+      : []) as Array<{ status?: string; character?: { id?: unknown }; characterId?: unknown } | null>;
   for (const ord of myOrders) {
     if (ord?.status && ord.status !== 'active' && ord.status !== 'pending') continue;
     const cid = Number(ord?.character?.id ?? ord?.characterId);
@@ -95,21 +95,22 @@ export async function scanBuyOrderOpportunities(
   const results = await mapLimit(candidates, 5, async (cand): Promise<BuyOrderOpportunity> => {
     const id = cand.characterId;
     const [orders, prices, listings] = await Promise.all([
-      kyaraApi(`/market/buy-orders?characterId=${id}`, { auth: true }).catch(() => null),
-      kyaraApi(`/market/prices/${id}`, { auth: false }).catch(() => null),
-      kyaraApi(`/market/listings?characterId=${id}&type=fixed&sort=price_asc&pageSize=3`, { auth: true }).catch(() => null)
+      kyaraApi<unknown>(`/market/buy-orders?characterId=${id}`, { auth: true }).catch(() => null),
+      kyaraApi<{ median7d?: unknown } | null>(`/market/prices/${id}`, { auth: false }).catch(() => null),
+      kyaraApi<{ items?: ApiListing[] } | null>(`/market/listings?characterId=${id}&type=fixed&sort=price_asc&pageSize=3`, { auth: true }).catch(() => null)
     ]);
 
-    const orderList = Array.isArray(orders) ? orders : Array.isArray(orders?.items) ? orders.items : [];
+    const orderItems = (orders as { items?: unknown } | null)?.items;
+    const orderList = (Array.isArray(orders) ? orders : Array.isArray(orderItems) ? orderItems : []) as Array<{ isMine?: boolean; price?: number } | null>;
     const bids = orderList
-      .filter((o: any) => !o?.isMine)
-      .map((o: any) => Number(o?.price))
+      .filter((o) => !o?.isMine)
+      .map((o) => Number(o?.price))
       .filter((p: number) => Number.isFinite(p) && p > 0);
     const bestExistingBid = bids.length > 0 ? Math.max(...bids) : null;
-    const median7d = Number.isFinite(Number(prices?.median7d)) && Number(prices.median7d) > 0 ? Number(prices.median7d) : null;
+    const median7d = Number.isFinite(Number(prices?.median7d)) && Number(prices?.median7d) > 0 ? Number(prices?.median7d) : null;
     const fixedPrices = (Array.isArray(listings?.items) ? listings.items : [])
-      .filter((l: any) => (!l?.status || l.status === 'active') && !l?.isMine)
-      .map((l: any) => Number(l?.price))
+      .filter((l) => (!l?.status || l.status === 'active') && !l?.isMine)
+      .map((l) => Number(l?.price))
       .filter((p: number) => Number.isFinite(p) && p > 0);
     const lowestFixed = fixedPrices.length > 0 ? Math.min(...fixedPrices) : null;
 
@@ -137,7 +138,7 @@ export async function placeBuyOrder(characterId: number, price: number, name = '
   try {
     const charId = positiveInteger(characterId, 'Carte');
     const bidPrice = positiveInteger(price, 'Prix');
-    const bootstrap = await kyaraApi('/me/bootstrap');
+    const bootstrap = await kyaraApi<ChakraBootstrap | null>('/me/bootstrap');
     const chakra = Number((bootstrap?.me || bootstrap)?.chakra ?? 0);
     const minReserve = Math.max(0, Number(state.currentSettings.autoBuyMinChakraReserve ?? 200));
     if (chakra - bidPrice < minReserve) return { ok: false, error: `Réserve Chakra (${minReserve} ◆) atteinte` };
@@ -175,7 +176,7 @@ export async function placeBatchBuyOrders(
     return { placedCount, totalLocked, failedCount, placedIds, stoppedByReserve, interrupted };
   }
 
-  const bootstrap = await kyaraApi('/me/bootstrap');
+  const bootstrap = await kyaraApi<ChakraBootstrap | null>('/me/bootstrap');
   let currentChakra = Number((bootstrap?.me || bootstrap)?.chakra ?? 0);
   const minReserve = Math.max(0, Number(state.currentSettings.autoBuyMinChakraReserve ?? 200));
 
@@ -200,7 +201,7 @@ export async function placeBatchBuyOrders(
       continue;
     }
     try {
-      const res = await kyaraApi('/market/buy-orders', { method: 'POST', withPass: true, priority: 'high', body: { characterId: charId, price: bidPrice, qty: 1 } });
+      const res = await kyaraApi<WalletResponse | null>('/market/buy-orders', { method: 'POST', withPass: true, priority: 'high', body: { characterId: charId, price: bidPrice, qty: 1 } });
       placedCount += 1; totalLocked += bidPrice;
       placedIds.push(charId);
       currentChakra = Number(res?.user?.chakra ?? currentChakra - bidPrice);

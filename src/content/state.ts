@@ -14,7 +14,7 @@ export const state = {
   spaPilotOwner: null as string | null,
   /** Set by scheduled cycles only: lets long loops stop as soon as the user turns the autopilot off. */
   abortWhenMasterOff: false,
-  loopTimer: null as any,
+  loopTimer: undefined as ReturnType<typeof setInterval> | undefined,
   previousActiveListings: new Map<string, ActiveListingInfo>(),
   lastPullEvents: [] as PullEventDetail[],
   lastManualPullAt: 0,

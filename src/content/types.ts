@@ -9,7 +9,7 @@ export interface SiteAuth {
 
 export interface KyaraApiOptions {
   method?: string;
-  body?: any;
+  body?: unknown;
   withPass?: boolean;
   extraHeaders?: Record<string, string>;
   auth?: boolean;

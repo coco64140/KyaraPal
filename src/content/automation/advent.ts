@@ -12,7 +12,38 @@ interface AdventCache {
   lastErrorAt?: number;
 }
 
-export function formatAdventGift(gift: any): string {
+/** Cadeau d'une case du calendrier, tel que l'API le renvoie. */
+interface AdventGift {
+  chakra?: number;
+  bonusPacks?: number;
+  grant?: { count?: number; pack?: string; name?: string };
+  tickets?: number;
+  regen?: { pct?: number; hours?: number };
+  stock?: { plus?: number; hours?: number };
+  replays?: number;
+  noDup?: number;
+  title?: unknown;
+  badge?: { label?: string; kanji?: string };
+  frame?: { label?: string };
+  cardBack?: unknown;
+}
+
+interface AdventDoor {
+  day?: number;
+  state?: string;
+  choice?: unknown[];
+  gift?: AdventGift;
+}
+
+interface AdventInfo {
+  id?: string;
+  endsAt?: unknown;
+  nextAt?: unknown;
+  blocked?: boolean;
+  doors?: unknown;
+}
+
+export function formatAdventGift(gift: AdventGift | null | undefined): string {
   if (!gift || typeof gift !== 'object') return 'Bonus du Calendrier de l’Avent';
   const parts: string[] = [];
   if (Number(gift.chakra) > 0) parts.push(`+${Number(gift.chakra)} ◆`);
@@ -65,9 +96,9 @@ export async function executeAutoClaimAdvent(): Promise<{ claimedCount: number; 
     return { claimedCount: 0, choicePendingDays: [] };
   }
 
-  let data: any;
+  let data: { advent?: AdventInfo } | null;
   try {
-    data = await kyaraApi('/me/advent');
+    data = await kyaraApi<{ advent?: AdventInfo } | null>('/me/advent');
   } catch (err) {
     if (errorStatus(err) === 404 || errorStatus(err) === 410) {
       await chrome.storage.local.set({ kmAdventCache: { ...cache, endsAt: now + 24 * 3600 * 1000 } });
@@ -93,8 +124,8 @@ export async function executeAutoClaimAdvent(): Promise<{ claimedCount: number; 
     return { claimedCount: 0, choicePendingDays: [] };
   }
 
-  const doors = Array.isArray(advent.doors) ? advent.doors : [];
-  const openDoors = doors.filter((d: any) => d && d.state === 'open' && Number(d.day) > 0);
+  const doors = (Array.isArray(advent.doors) ? advent.doors : []) as Array<AdventDoor | null>;
+  const openDoors = doors.filter((d): d is AdventDoor => Boolean(d && d.state === 'open' && Number(d.day) > 0));
   let claimedCount = 0;
   const choicePendingDays: number[] = [];
   let notifiedChoiceKey = cache.notifiedChoiceKey;
@@ -120,7 +151,7 @@ export async function executeAutoClaimAdvent(): Promise<{ claimedCount: number; 
     }
 
     try {
-      const res = await kyaraApi('/me/advent/claim', {
+      const res = await kyaraApi<{ gift?: AdventGift; steps?: unknown[]; advent?: AdventInfo } | null>('/me/advent/claim', {
         method: 'POST',
         priority: 'high',
         body: { day }

@@ -216,7 +216,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
       }
       if (!book.reserve(cand.characterId, 1, 'list')) continue;
       try {
-        const created = await kyaraApi('/market/listings', {
+        const created = await kyaraApi<{ id?: string | number; endsAt?: string; createdAt?: string } | null>('/market/listings', {
           method: 'POST',
           withPass: true,
           priority: 'high',

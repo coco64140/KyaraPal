@@ -253,13 +253,24 @@ export function shouldHitKyara21(handSum: number, softMythicCount = 0): boolean 
 
 const LOT_PRIORITY = ['sceau-mythique', 'legendaire', 'dores-3', 'boosters-5'];
 
-export function recommendArcadeLot(balance: number, lots: any[]): any {
+/** Arcade shop lot as `/play/arcade` lists it. */
+export interface ArcadeLot {
+  id?: string;
+  name?: string;
+  label?: string;
+  kind?: string;
+  price?: number;
+  soldOut?: boolean;
+  left?: number | null;
+}
+
+export function recommendArcadeLot(balance: number, lots: ReadonlyArray<ArcadeLot | null>): ArcadeLot | null {
   if (!Array.isArray(lots) || !lots.length) return null;
-  const available = lots.filter((l) => l && typeof l.price === 'number' && !l.soldOut && (l.left === undefined || l.left === null || l.left > 0));
+  const available = lots.filter((l): l is ArcadeLot => Boolean(l) && typeof l.price === 'number' && !l.soldOut && (l.left === undefined || l.left === null || l.left > 0));
   const candidates = available.filter((l) => LOT_PRIORITY.includes(String(l.id)) || l.kind === 'pack' || l.kind === 'golden' || l.kind === 'boosters');
   const pool = candidates.length ? candidates : available;
   const affordable = pool.filter((l) => balance >= Number(l.price));
-  const sortList = (arr: any[]) => [...arr].sort((a, b) => {
+  const sortList = (arr: ArcadeLot[]) => [...arr].sort((a, b) => {
     const ia = LOT_PRIORITY.indexOf(String(a.id));
     const ib = LOT_PRIORITY.indexOf(String(b.id));
     return ia !== -1 && ib !== -1 ? ia - ib : ia !== -1 ? -1 : ib !== -1 ? 1 : (b.price || 0) - (a.price || 0);

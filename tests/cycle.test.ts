@@ -72,7 +72,7 @@ describe('automation dispatch', () => {
     const { runAutomationCycle } = await import('../src/content/automation/cycle');
     const res = await runAutomationCycle({ manual: true });
     expect(res.ok).toBe(true);
-    expect(res.summary.listed).toBe(3);
+    expect(res.summary?.listed).toBe(3);
     expect(actions.buy).toHaveBeenCalledTimes(1);
   });
   it('throttles duplicate automatic ticks', async () => {

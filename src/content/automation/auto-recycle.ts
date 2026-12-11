@@ -1,4 +1,4 @@
-import type { DashboardInput, DuplicateCard } from '../../types/kyara';
+import type { DashboardInput, DuplicateCard, RecycleResponse } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { state } from '../state';
@@ -19,7 +19,7 @@ export async function recycleCopies(
     return { qty, gained: qty * card.recycleValue };
   }
   try {
-    const res = await kyaraApi(`/me/collection/${card.characterId}/recycle`, { method: 'POST', body: { qty } });
+    const res = await kyaraApi<RecycleResponse | null>(`/me/collection/${card.characterId}/recycle`, { method: 'POST', body: { qty } });
     const gained = Number(res?.gained ?? qty * card.recycleValue);
     await recordCumulativeMetric({ chakraFromRecycle: gained, cardsRecycled: qty });
     await appendJournal('recycle', `${label} : ${card.name} [${card.rarity}] ×${qty} (+${gained} ◆)`);

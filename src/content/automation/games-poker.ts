@@ -1,3 +1,4 @@
+import type { CatalogItem } from '../types';
 import {
   DEFAULT_POW_BY_RARITY,
   chooseBestDailyHandIndices,
@@ -40,13 +41,16 @@ function normalizeName(value: unknown): string {
     .replace(/\s+/g, ' ');
 }
 
+/** Catalog entries may carry extra card stats used by the poker solver. */
+type PokerCatalogEntry = CatalogItem & { pow?: unknown; power?: unknown; family?: unknown };
+
 function lookupCatalogEntry(
   cardId: number | null,
   name: string,
-  catalogById?: Map<number, any>
-): any {
+  catalogById?: Map<number, CatalogItem>
+): PokerCatalogEntry | null {
   if (!catalogById || !catalogById.size) return null;
-  if (cardId !== null && catalogById.has(cardId)) return catalogById.get(cardId);
+  if (cardId !== null && catalogById.has(cardId)) return catalogById.get(cardId) ?? null;
   const norm = normalizeName(name);
   if (!norm) return null;
   for (const entry of catalogById.values()) {
@@ -55,7 +59,7 @@ function lookupCatalogEntry(
   return null;
 }
 
-export function parseHandSlotsDom(catalogById?: Map<number, any>): {
+export function parseHandSlotsDom(catalogById?: Map<number, CatalogItem>): {
   cards: DailyHandCard[];
   slots: HTMLButtonElement[];
 } {
@@ -214,7 +218,7 @@ async function waitAfterPokerAction(hudBefore: string): Promise<void> {
 }
 
 export async function solvePokerHandStep(
-  catalogById: Map<number, any>,
+  catalogById: Map<number, CatalogItem>,
   options: { allowStart?: boolean } = {}
 ): Promise<boolean> {
   if (typeof document === 'undefined') return false;

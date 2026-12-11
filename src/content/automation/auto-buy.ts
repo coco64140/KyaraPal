@@ -10,7 +10,7 @@ import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, 
 import { evaluateDeal } from '../../lib/analytics/deals';
 import { RARITY_PRICE_FLOORS } from '../../lib/analytics/constants';
 import { OFFICIAL_REBIRTH_1_TARGETS } from '../../lib/analytics/renaissance';
-import type { MarketDeal, MarketWatchTelemetry, Rarity } from '../../types/kyara';
+import type { ApiListing, ChakraBootstrap, CollectionEntry, MarketDeal, MarketWatchTelemetry, Rarity, WalletResponse } from '../../types/kyara';
 
 const ALL_RARITIES: Rarity[] = ['C', 'U', 'R', 'E', 'L', 'M'];
 const DEFAULT_REN_MAX_PRICE: Record<Rarity, number> = { C: 5, U: 6, R: 10, E: 35, L: 140, M: 600 };
@@ -155,12 +155,12 @@ export async function executeAutoBuy(
 
   const ownedSet = new Set<number>();
   const [rawColl, initialBoot] = await Promise.all([
-    kyaraApi('/me/collection?lean=1'),
-    kyaraApi('/me/bootstrap').catch(() => null)
+    kyaraApi<CollectionEntry[] | null>('/me/collection?lean=1'),
+    kyaraApi<ChakraBootstrap | null>('/me/bootstrap').catch(() => null)
   ]);
   if (!Array.isArray(rawColl)) throw new Error('Collection indisponible. Achats suspendus.');
   for (const e of rawColl) {
-    if (e.qty > 0) ownedSet.add(Number(e.characterId));
+    if (Number(e.qty) > 0) ownedSet.add(Number(e.characterId));
   }
 
   const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: WishlistEntry[] };
@@ -298,11 +298,11 @@ export async function executeAutoBuy(
 
     try {
       const [freshListing, bootstrap] = await Promise.all([
-        kyaraApi(`/market/listings/${encodeURIComponent(deal.listingId)}`, { auth: true }),
-        kyaraApi('/me/bootstrap').catch(() => null)
+        kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(deal.listingId)}`, { auth: true }),
+        kyaraApi<ChakraBootstrap | null>('/me/bootstrap').catch(() => null)
       ]);
       if (!freshListing || freshListing.status !== 'active' || freshListing.isMine) continue;
-      const freshPrice = freshListing.type === 'fixed' ? freshListing.price : freshListing.buyoutPrice;
+      const freshPrice = Number(freshListing.type === 'fixed' ? freshListing.price : freshListing.buyoutPrice);
       if (!Number.isFinite(freshPrice) || freshPrice <= 0 || freshPrice > deal.buyPrice) continue;
       const rawBalance = (bootstrap?.me || bootstrap)?.chakra;
       const balance = rawBalance != null && rawBalance !== '' ? Number(rawBalance) : NaN;
@@ -329,7 +329,7 @@ export async function executeAutoBuy(
         continue;
       }
 
-      const buyRes = await kyaraApi(`/market/listings/${encodeURIComponent(deal.listingId)}/buy`, {
+      const buyRes = await kyaraApi<WalletResponse | null>(`/market/listings/${encodeURIComponent(deal.listingId)}/buy`, {
         method: 'POST',
         withPass: true,
         priority: 'high'

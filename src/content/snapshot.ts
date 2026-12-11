@@ -20,7 +20,41 @@ import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/an
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
 import type { CatalogItem, PriceInfo } from './types';
-import type { ApiListing, DashboardState, MarketDeal, ProfitableTrade } from '../types/kyara';
+import type { ApiListing, CollectionEntry, DashboardState, DuplicateCard, MarketDeal, MarketListing, ProfitableTrade, WishlistItem } from '../types/kyara';
+import type { PackState, PackUser, RawPack } from '../lib/analytics/boosters';
+import type { StoredPull } from './types';
+import type { WishlistEntry } from './scanner';
+
+/** Joueur tel que `/me/bootstrap` le renvoie. */
+interface BootstrapMe extends PackUser {
+  [key: string]: unknown;
+  id?: string | number;
+  pseudo?: string;
+  avatar?: string | null;
+  discord?: { id?: string; username?: string; avatar?: string | null } | null;
+  renaissance?: number;
+  chakra?: number;
+  chakraHeld?: number;
+  freePacksMax?: number;
+  nextFreeAt?: string | null;
+  boostersOpened?: number;
+}
+
+interface Bootstrap {
+  [key: string]: unknown;
+  me?: BootstrapMe;
+  packs?: PackState;
+  progress?: { claimable?: number };
+  rebirth?: unknown;
+  renaissance?: unknown;
+}
+
+interface SiteConfig {
+  recycle?: Record<string, number>;
+  catalogSize?: number;
+  rebirth?: unknown;
+  golden?: { every?: number };
+}
 
 const RARITY_ORDER: Record<string, number> = { M: 5, L: 4, E: 3, R: 2, U: 1, C: 0 };
 
@@ -67,10 +101,10 @@ function collectPriorityMissingIds(
 }
 
 function buildFallbackDetailIds(
-  bestPulls: any[],
-  activeListings: any[],
+  bestPulls: StoredPull[],
+  activeListings: ApiListing[],
   ownedSet: Set<number>,
-  wishlist: any[],
+  wishlist: WishlistEntry[],
   catalogById: Map<number, CatalogItem>,
   prices: Map<number, PriceInfo>
 ): number[] {
@@ -163,12 +197,12 @@ async function buildDashboardSnapshot({
     return unauth;
   };
 
-  let bootstrap: any = null;
-  let rebirthData: any = null;
+  let bootstrap: Bootstrap | null = null;
+  let rebirthData: unknown = null;
   try {
     [bootstrap, rebirthData] = await Promise.all([
-      kyaraApi('/me/bootstrap'),
-      kyaraApi('/me/renaissance').catch(() => kyaraApi('/me/rebirth').catch(() => null))
+      kyaraApi<Bootstrap | null>('/me/bootstrap'),
+      kyaraApi<unknown>('/me/renaissance').catch(() => kyaraApi<unknown>('/me/rebirth').catch(() => null))
     ]);
   } catch (err) {
     return commitUnauth(
@@ -178,7 +212,8 @@ async function buildDashboardSnapshot({
     );
   }
 
-  const me = bootstrap?.me || bootstrap;
+  // Older payloads put the player at the top level instead of under `me`.
+  const me = (bootstrap?.me || bootstrap) as BootstrapMe | null;
   if (!me || !me.id) {
     return commitUnauth('Connecte-toi à ton compte sur kyara.games pour activer KyaraPal.');
   }
@@ -191,10 +226,10 @@ async function buildDashboardSnapshot({
 
   const { ensureCatalog, ensurePackPools, ensureCollectionPrices, runtimeCache } = cacheModule;
   const [config, collection, myMarket, packs, catalogById, arcade] = await Promise.all([
-    kyaraApi('/config', { auth: false }).catch(() => ({ recycle: DEFAULT_RECYCLE_VALUES })),
-    kyaraApi('/me/collection?lean=1'),
-    kyaraApi('/me/market'),
-    kyaraApi('/packs', { auth: false }).catch(() => []),
+    kyaraApi<SiteConfig | null>('/config', { auth: false }).catch((): SiteConfig => ({ recycle: DEFAULT_RECYCLE_VALUES })),
+    kyaraApi<CollectionEntry[] | null>('/me/collection?lean=1'),
+    kyaraApi<{ listings?: unknown } | null>('/me/market'),
+    kyaraApi<RawPack[]>('/packs', { auth: false }).catch((): RawPack[] => []),
     ensureCatalog(false),
     fetchArcadeSummary()
   ]);
@@ -214,12 +249,12 @@ async function buildDashboardSnapshot({
   const now = Date.now();
   const activeListings = extractActiveListings(myMarket, now);
 
-  const currentIds = new Set(activeListings.map((l: any) => String(l.id)));
+  const currentIds = new Set(activeListings.map((l) => String(l.id)));
   // Listings that vanished are checked together: each one is either sold, cancelled or expired.
   const vanished = [...state.previousActiveListings.entries()].filter(([oldId]) => !currentIds.has(oldId));
   const verdicts = await mapLimit(vanished, 4, async ([oldId, oldInfo]) => {
     const expired = oldInfo.endsAt && Date.parse(oldInfo.endsAt) <= now;
-    const listing = !expired ? await kyaraApi(`/market/listings/${encodeURIComponent(oldId)}`).catch(() => null) : null;
+    const listing = !expired ? await kyaraApi<{ status?: string } | null>(`/market/listings/${encodeURIComponent(oldId)}`).catch(() => null) : null;
     return { oldId, oldInfo, sold: listing?.status === 'sold' };
   });
   for (const verdict of verdicts) {
@@ -232,7 +267,7 @@ async function buildDashboardSnapshot({
     }
   }
   state.previousActiveListings = new Map(
-    activeListings.map((l: any) => [
+    activeListings.map((l) => [
       String(l.id),
       {
         characterId: Number(l.character?.id ?? l.characterId),
@@ -255,7 +290,7 @@ async function buildDashboardSnapshot({
 
   const ownedSet = new Set<number>();
   const ownedCounts: Record<number, number> = {};
-  const duplicateEntries: any[] = [];
+  const duplicateEntries: CollectionEntry[] = [];
   for (const entry of Array.isArray(collection) ? collection : []) {
     const cid = Number(entry.characterId ?? entry.id);
     const qty = Number(entry.qty ?? entry.count ?? entry.quantity ?? 1);
@@ -269,8 +304,8 @@ async function buildDashboardSnapshot({
   runtimeCache.ownedIds = ownedSet;
 
   const storedMeta = (await chrome.storage.local.get(['kmBestPulls', 'kmWishlist', 'kmPinnedCards', 'kmDashboard'])) as {
-    kmBestPulls?: any[];
-    kmWishlist?: any[];
+    kmBestPulls?: StoredPull[];
+    kmWishlist?: WishlistEntry[];
     kmPinnedCards?: number[];
     kmDashboard?: DashboardState;
   };
@@ -330,7 +365,7 @@ async function buildDashboardSnapshot({
   }
 
   let deadline = performance.now() + 50;
-  const evaluatedDuplicates: any[] = [];
+  const evaluatedDuplicates: DuplicateCard[] = [];
   for (const entry of duplicateEntries) {
     const cid = Number(entry.characterId ?? entry.id);
     const card = catalogById.get(cid) || { id: cid, name: `Carte #${cid}`, rarity: 'C', series: '' };
@@ -349,8 +384,9 @@ async function buildDashboardSnapshot({
     const aAction = a.canAutoSell || a.canAutoRecycle || a.pinned ? 1 : 0;
     const bAction = b.canAutoSell || b.canAutoRecycle || b.pinned ? 1 : 0;
     if (bAction !== aAction) return bAction - aAction;
-    if (b.score !== a.score) return b.score - a.score;
-    return b.fees.netProceeds - a.fees.netProceeds;
+    // evaluateDuplicate always sets score and fees.
+    if (b.score !== a.score) return (b.score ?? 0) - (a.score ?? 0);
+    return (b.fees?.netProceeds ?? 0) - (a.fees?.netProceeds ?? 0);
   });
 
   const boosterRankings = rankBoostersForCollection(
@@ -365,7 +401,7 @@ async function buildDashboardSnapshot({
     state.currentSettings
   );
 
-  const wishlistMap = new Map(wishlistList.map((w: any) => [Number(w.characterId), w]));
+  const wishlistMap = new Map(wishlistList.map((w) => [Number(w.characterId), w]));
   const dailyWishlistSuggestions = generateDailyWishlist(
     catalogById,
     ownedSet,
@@ -447,21 +483,21 @@ async function buildDashboardSnapshot({
       catalogSize: catalogById.size || config?.catalogSize || 6736,
       completionPct: catalogById.size ? Math.round((ownedSet.size / catalogById.size) * 1000) / 10 : 0,
       sellableDuplicatesCount: sellCandidates.reduce((s, d) => s + d.spare, 0),
-      sellableNetTotal: sellCandidates.reduce((s, d) => s + d.spare * d.fees.netProceeds, 0),
+      sellableNetTotal: sellCandidates.reduce((s, d) => s + d.spare * (d.fees?.netProceeds ?? 0), 0),
       recyclableDuplicatesCount: recycleCandidates.reduce((s, d) => s + (d.recyclableSpare ?? d.spare), 0),
       recyclableChakraTotal: recycleCandidates.reduce((s, d) => s + (d.recyclableSpare ?? d.spare) * d.recycleValue, 0),
       rarityBreakdown
     },
     renaissance,
     seriesProgress,
-    activeListings: activeListings.map((l: any) => ({
-      id: l.id,
+    activeListings: activeListings.map((l): MarketListing => ({
+      id: l.id as string,
       characterId: Number(l.character?.id ?? l.characterId),
       name: l.character?.name || `Carte #${l.characterId}`,
-      rarity: l.character?.rarity || 'C',
+      rarity: (l.character?.rarity || 'C') as Rarity,
       series: l.character?.series || '',
-      type: l.type || 'fixed',
-      price: l.price,
+      type: (l.type || 'fixed') as MarketListing['type'],
+      price: l.price as number,
       createdAt: l.createdAt,
       endsAt: l.endsAt
     })),
@@ -469,7 +505,8 @@ async function buildDashboardSnapshot({
     boosters: boosterRankings,
     deals: deals.slice(0, 100),
     trades: trades.slice(0, 30),
-    wishlist: wishlistList,
+    // Stored entries are written by km:cmd:wishlist-add, which sets every field the panel reads.
+    wishlist: wishlistList as WishlistItem[],
     wishlistSuggestions: dailyWishlistSuggestions,
     bestPulls: updatedBestPulls,
     claimableMissions: progress?.claimable ?? 0,

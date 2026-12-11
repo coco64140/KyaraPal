@@ -134,8 +134,8 @@ const SHARED_CACHE_GET_RE =
   /^\/(characters|packs\/[^/]+\/characters|market\/prices\/|market\/listings\?|market\/buy-orders\?characterId=)/;
 
 interface DesktopHubBridge {
-  getSharedCache?: (apiPath: string) => Promise<{ hit: boolean; data?: any }>;
-  putSharedCache?: (apiPath: string, data: any) => Promise<{ data?: any } | void>;
+  getSharedCache?: (apiPath: string) => Promise<{ hit: boolean; data?: unknown }>;
+  putSharedCache?: (apiPath: string, data: unknown) => Promise<{ data?: unknown } | void>;
 }
 
 function getDesktopHub(): DesktopHubBridge | null {
@@ -143,7 +143,7 @@ function getDesktopHub(): DesktopHubBridge | null {
   return hub && typeof hub === 'object' ? (hub as DesktopHubBridge) : null;
 }
 
-export async function kyaraApi<T = any>(
+export async function kyaraApi<T = unknown>(
   path: string,
   { method = 'GET', body, withPass = false, extraHeaders = {}, auth = true, priority = 'normal' }: KyaraApiOptions = {}
 ): Promise<T> {

@@ -10,8 +10,22 @@ export interface UnauthenticatedSnapshot {
  * Returns true when Kyara's `/me/bootstrap` payload represents an anonymous guest
  * session rather than a real Discord/email/Google-linked player account.
  */
-export function isGuestKyaraAccount(me: any): boolean {
-  if (!me || typeof me !== 'object') return true;
+interface GuestCheckFields {
+  isGuest?: unknown;
+  guest?: unknown;
+  anonymous?: unknown;
+  discord?: { id?: unknown; username?: unknown } | null;
+  email?: unknown;
+  google?: unknown;
+  googleId?: unknown;
+  authProvider?: unknown;
+  pseudo?: unknown;
+  trust?: { market?: unknown; ranking?: unknown } | null;
+}
+
+export function isGuestKyaraAccount(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return true;
+  const me = raw as GuestCheckFields;
   if (me.isGuest === true || me.guest === true || me.anonymous === true) return true;
 
   const hasDiscord = Boolean(me.discord && (me.discord.id || me.discord.username));

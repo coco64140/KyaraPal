@@ -1,3 +1,4 @@
+import type { CatalogItem } from '../types';
 import {
   evaluateKyara21,
   extractCardIdFromUrl,
@@ -213,7 +214,7 @@ export async function solveKyara21Step(): Promise<boolean> {
   return clickAdvanceOrNextButton(main, 700, 1200);
 }
 
-function extractBlindTestHintText(arena: ParentNode, catalogById: Map<number, any>): string {
+function extractBlindTestHintText(arena: ParentNode, catalogById: Map<number, CatalogItem>): string {
   const parts: string[] = [];
   arena.querySelectorAll('.hint, .clue, .question, .prompt, .pf-name, .pf-ser, p, h2, h3').forEach((el) => {
     if (!el.closest('button, .hud')) {
@@ -225,7 +226,7 @@ function extractBlindTestHintText(arena: ParentNode, catalogById: Map<number, an
     if (img.alt) parts.push(img.alt.trim());
     const id = extractCardIdFromUrl(img.src);
     if (id !== null && catalogById.get(id)?.series) {
-      parts.push(String(catalogById.get(id).series));
+      parts.push(String(catalogById.get(id)?.series));
     }
   });
   return parts.join(' ').trim();
@@ -238,7 +239,7 @@ function readPlusAimeStreak(): number {
   return match ? Number(match[1]) || 0 : 0;
 }
 
-export async function solveSoloQuizStep(path: string, catalogById: Map<number, any>): Promise<boolean> {
+export async function solveSoloQuizStep(path: string, catalogById: Map<number, CatalogItem>): Promise<boolean> {
   if (typeof document === 'undefined') return false;
   const main = document.querySelector('main') || document;
 

@@ -1,4 +1,4 @@
-import type { ApiListing, DashboardState } from '../types/kyara';
+import type { ApiListing, DashboardState, RecycleResponse } from '../types/kyara';
 import type { WishlistEntry } from './scanner';
 import { kyaraApi } from './api';
 import { errorText } from './errors';
@@ -239,7 +239,7 @@ export function setupMessageListener(): () => void {
           const available = await getCardAvailability(Number(characterId));
           const recyclable = available.recyclable ?? available.spare ?? 0;
           if (Number(qty) > recyclable) throw new Error('Quantité indisponible ou carte protégée. Actualise les doublons.');
-          const res = await kyaraApi(`/me/collection/${Number(characterId)}/recycle`, { method: 'POST', body: { qty: Number(qty) } });
+          const res = await kyaraApi<RecycleResponse | null>(`/me/collection/${Number(characterId)}/recycle`, { method: 'POST', body: { qty: Number(qty) } });
           await appendJournal('recycle', `Recyclage direct : ${name} ×${qty} (+${res?.gained ?? '?'} ◆)`);
           await recordCumulativeMetric({ cardsRecycled: Number(qty), chakraFromRecycle: Number(res?.gained) || 0 });
           const dashboard = await refreshAfterAction({ forcePrices: false });
@@ -250,7 +250,7 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:cmd:buy-listing') {
           const { listingId, name = 'Carte', price = 0 } = message;
           positiveInteger(price, 'Prix');
-          const listing = await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}`);
+          const listing = await kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(listingId)}`);
           const actualPrice = Number(listing?.type === 'fixed' ? listing.price : listing?.buyoutPrice);
           if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(actualPrice) || actualPrice <= 0 || actualPrice > Number(price)) {
             throw new Error('Annonce indisponible ou prix modifié. Actualise le marché.');

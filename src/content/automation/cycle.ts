@@ -1,4 +1,4 @@
-import type { DashboardInput } from '../../types/kyara';
+import type { DashboardInput, DashboardState } from '../../types/kyara';
 import { state, loadSettings } from '../state';
 import { appendJournal } from '../journal';
 import { refreshDashboardSnapshot } from '../snapshot';
@@ -14,7 +14,17 @@ import { isMiniGameRoute, runDomainTask, runSpaPilotTask } from '../operations';
 import { getApiCooldownRemainingMs } from '../api';
 import { errorText } from '../errors';
 
-export async function runAutomationCycle({ manual = false } = {}): Promise<any> {
+/** Résultat d'un cycle du pilote. */
+export interface CycleResult {
+  ok: boolean;
+  error?: string | null;
+  skipped?: boolean;
+  reason?: string;
+  summary?: CycleSummary;
+  dashboard?: DashboardState;
+}
+
+export async function runAutomationCycle({ manual = false } = {}): Promise<CycleResult> {
   try {
     if (state.updatePending) return { ok: false, error: 'Mise à jour en cours. Les nouvelles actions sont suspendues.' };
     return await navigator.locks.request('kyara-manager-cycle', { ifAvailable: true }, async (lock) => {
@@ -39,7 +49,7 @@ export async function runAutomationCycle({ manual = false } = {}): Promise<any> 
   }
 }
 
-interface CycleSummary {
+export interface CycleSummary {
   opened: number;
   recycledCopies: number;
   listed: number;
@@ -77,7 +87,7 @@ async function runMarketStage(dashboard: DashboardInput, summary: CycleSummary):
   return summary.recycledCopies > 0 || summary.listed > 0 || summary.repriced > 0;
 }
 
-async function executeCycle(manual: boolean): Promise<any> {
+async function executeCycle(manual: boolean): Promise<CycleResult> {
   if (state.isCycleRunning) {
     return { ok: false, error: "Un cycle d'automatisation est déjà en cours." };
   }

@@ -34,7 +34,7 @@ export async function executeAutoClaimMissions(dashboard: DashboardInput): Promi
     return { claimed: false };
   }
   try {
-    const res = await kyaraApi('/me/progress/claim', {
+    const res = await kyaraApi<{ gained?: { chakra?: number; bonusPacks?: number } } | null>('/me/progress/claim', {
       method: 'POST',
       body: { kind: 'all' }
     });

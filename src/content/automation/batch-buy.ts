@@ -7,7 +7,7 @@ import { hydrateInlineListingPrices } from '../scanner';
 import { state } from '../state';
 import { fulfilled, mapLimit } from '../../lib/concurrency';
 import { OFFICIAL_REBIRTH_1_TARGETS } from '../../lib/analytics/renaissance';
-import type { BatchMissingPreview, BatchMissingPreviewItem, Rarity } from '../../types/kyara';
+import type { ApiListing, BatchMissingPreview, BatchMissingPreviewItem, ChakraBootstrap, CollectionEntry, Rarity, WalletResponse } from '../../types/kyara';
 
 export interface BatchBuyRequest {
   rarity: Rarity | 'RENAISSANCE';
@@ -50,8 +50,9 @@ function buildOwnedSet(rawColl: unknown): Set<number> {
   if (!Array.isArray(rawColl)) throw new Error('Collection indisponible.');
   const owned = new Set<number>();
   for (const e of rawColl) {
-    const cid = Number((e as any)?.characterId ?? (e as any)?.id);
-    if (Number.isFinite(cid) && Number((e as any)?.qty) > 0) owned.add(cid);
+    const entry = e as CollectionEntry | null;
+    const cid = Number(entry?.characterId ?? entry?.id);
+    if (Number.isFinite(cid) && Number(entry?.qty) > 0) owned.add(cid);
   }
   return owned;
 }
@@ -60,7 +61,7 @@ export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
   const { qty, maxUnitPrice, maxTotalBudget } = clampParams(req);
   const ownedSet = buildOwnedSet(await kyaraApi('/me/collection?lean=1'));
   const now = Date.now();
-  const scannedListings: any[] = [];
+  const scannedListings: ApiListing[] = [];
   let uniqueMissing: BatchMissingPreviewItem[] = [];
 
   if (Array.isArray(req.characterIds) && req.characterIds.length > 0) {
@@ -68,10 +69,10 @@ export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
       new Set(req.characterIds.map(Number).filter((id) => Number.isFinite(id) && id > 0 && !ownedSet.has(id)))
     );
     const settled = await mapLimit(missingTargetIds, 5, async (id) => {
-      const res = await kyaraApi(`/market/listings?characterId=${id}&type=fixed&sort=price_asc&pageSize=3`, { auth: true }).catch(() => ({ items: [] }));
+      const res = await kyaraApi<{ items?: ApiListing[] } | null>(`/market/listings?characterId=${id}&type=fixed&sort=price_asc&pageSize=3`, { auth: true }).catch(() => ({ items: [] }));
       const items = Array.isArray(res?.items) ? res.items : [];
       let best: BatchMissingPreviewItem | null = null;
-      const matched: any[] = [];
+      const matched: ApiListing[] = [];
       for (const item of items) {
         const price = Number(item?.price);
         if (!item?.id || item.status !== 'active' || item.isMine) continue;
@@ -79,7 +80,7 @@ export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
         if (!Number.isFinite(price) || price <= 0 || price > maxUnitPrice) continue;
         matched.push(item);
         const char = item.character || {};
-        const rarity: Rarity = VALID_RARITIES.has(char.rarity) ? char.rarity : 'C';
+        const rarity: Rarity = VALID_RARITIES.has(char.rarity as Rarity) ? (char.rarity as Rarity) : 'C';
         if (!best || price < best.price) {
           best = {
             listingId: String(item.id),
@@ -155,7 +156,7 @@ export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     });
 
     const settledPages = await mapLimit(scanTargets, 5, async ({ rarityFilter, url }) => {
-      const res = await kyaraApi(url, { auth: true }).catch(() => ({ items: [] }));
+      const res = await kyaraApi<{ items?: ApiListing[] } | null>(url, { auth: true }).catch(() => ({ items: [] }));
       return { rarityFilter, items: Array.isArray(res?.items) ? res.items : [] };
     });
 
@@ -215,7 +216,7 @@ export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
 
 export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<BatchBuyResult> {
   const { qty, maxUnitPrice, maxTotalBudget } = clampParams(req);
-  const [bootstrap, rawColl] = await Promise.all([kyaraApi('/me/bootstrap'), kyaraApi('/me/collection?lean=1')]);
+  const [bootstrap, rawColl] = await Promise.all([kyaraApi<ChakraBootstrap | null>('/me/bootstrap'), kyaraApi('/me/collection?lean=1')]);
   let currentChakra = Number((bootstrap?.me || bootstrap)?.chakra ?? 0);
   const ownedSet = buildOwnedSet(rawColl);
   const minReserve = req.ignoreReserve
@@ -259,7 +260,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
 
     let freshPrice = item.price;
     try {
-      const fresh = await kyaraApi(`/market/listings/${encodeURIComponent(item.listingId)}`, { auth: true });
+      const fresh = await kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(item.listingId)}`, { auth: true });
       const rawFreshPrice = fresh?.type === 'auction' ? fresh?.buyoutPrice : (fresh?.price ?? fresh?.buyoutPrice);
       freshPrice = Number(rawFreshPrice);
       if (
@@ -290,7 +291,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     }
 
     try {
-      const res = await kyaraApi(`/market/listings/${encodeURIComponent(item.listingId)}/buy`, {
+      const res = await kyaraApi<WalletResponse | null>(`/market/listings/${encodeURIComponent(item.listingId)}/buy`, {
         method: 'POST', withPass: true, priority: 'high'
       });
       boughtCount += 1; totalSpent += freshPrice;

@@ -84,12 +84,15 @@ function initKyaraPal(): void {
 
   // Storage listener for settings synchronization
   const isAndroidMobile = Boolean((globalThis as any).__kmAndroidShimReady);
+  // The desktop app runs one scheduler for all accounts (desktop/src/main/scheduler.ts) and sends the ticks.
+  const isDesktopDriven = Boolean((globalThis as any).__kmDesktopHub);
+  const ownsLoopTimer = !isAndroidMobile && !isDesktopDriven;
   const onStorage = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
     if (areaName === 'local' && changes.settings?.newValue) {
       state.currentSettings = normalizeSettings(changes.settings.newValue);
       setLanguage(state.currentSettings.language);
       updateFloatingHud();
-      if (!isAndroidMobile) {
+      if (ownsLoopTimer) {
         restartLoopTimer(() => runAutomationCycle({ manual: false }));
       }
       const s = state.currentSettings;
@@ -112,8 +115,8 @@ function initKyaraPal(): void {
     cleanups.push(setupOverlayListeners());
     cleanups.push(setupInPageEnhancer());
     cleanups.push(setupAntiAfkObserver());
-    cleanups.push(startMarketWatcher());
-    if (!isAndroidMobile) {
+    if (!isDesktopDriven) cleanups.push(startMarketWatcher());
+    if (ownsLoopTimer) {
       restartLoopTimer(() => runAutomationCycle({ manual: false }));
     }
     const dashboard = await refreshDashboardSnapshot({

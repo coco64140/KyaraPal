@@ -110,4 +110,59 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
     expect(isArcadeDoneOrBlocked({ week: 300, weekCap: 300 })).toBe(true);
     expect(isArcadeDoneOrBlocked({ today: 20, dayCap: 60, week: 100, weekCap: 300 })).toBe(false);
   });
+
+  it('drives every account from one queue: cycles and market ticks spaced by the dispatch gap, games off when disabled', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    try {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'km-bridge-'));
+      tmpDirs.push(dir);
+      const store = new AccountStore(dir);
+      const acc1 = store.getAccounts()[0];
+      const acc2 = store.createAccount('Compte 2');
+      const acc3 = store.createAccount('Manuel');
+      const base = { masterEnabled: true, loopIntervalSec: 20, autoGamesEnabled: false };
+      store.storageSet(acc1.id, 'local', { settings: { ...base, autoMarketEnabled: true } });
+      store.storageSet(acc2.id, 'local', { settings: base });
+      store.updateAccount(acc3.id, { mode: 'manual' });
+      store.storageSet(acc3.id, 'local', { settings: base });
+
+      const bridge = new ChromeBridge(store);
+      const log: Array<{ at: number; acc: string; type: string; manual?: boolean }> = [];
+      const wcFor = (accId: string) =>
+        createFakeWc((payload) => {
+          log.push({ at: Date.now(), acc: accId, type: payload.message.type, manual: payload.message.manual });
+          bridge.resolveReply(payload.reqId, { ok: true });
+        }).wc;
+      const wcs = new Map([acc1.id, acc2.id, acc3.id].map((id) => [id, wcFor(id)]));
+      bridge.attachHooks({
+        getTargetWebContents: (id) => wcs.get(id),
+        ensureGamesWebContents: async (id) => wcs.get(id),
+        closeGamesView: vi.fn(),
+        getAllAccountWebContents: (id) => [wcs.get(id)],
+        openKyaraUrlForAccount: vi.fn(),
+        openExternalUrl: vi.fn(),
+        notify: vi.fn(),
+        onStateDirty: vi.fn()
+      });
+
+      bridge.startScheduler();
+      await vi.advanceTimersByTimeAsync(60_000);
+      bridge.dispose();
+
+      expect(log.some((e) => e.acc === acc3.id)).toBe(false);
+      expect(log.some((e) => e.type === 'km:cmd:run-games-farm')).toBe(false);
+      for (let k = 1; k < log.length; k += 1) expect(log[k].at - log[k - 1].at).toBeGreaterThanOrEqual(1_000);
+      const cycles = (id: string) => log.filter((e) => e.acc === id && e.type === 'km:alarm-tick').length;
+      // 20 s cycles over 60 s: 3 or 4 each; the second account starts later (stagger).
+      for (const id of [acc1.id, acc2.id]) expect(cycles(id)).toBeGreaterThanOrEqual(3);
+      for (const id of [acc1.id, acc2.id]) expect(cycles(id)).toBeLessThanOrEqual(4);
+      const firstCycle = (id: string) => log.find((e) => e.acc === id && e.type === 'km:alarm-tick')!.at;
+      expect(firstCycle(acc2.id) - firstCycle(acc1.id)).toBeGreaterThanOrEqual(5_000);
+      const market = log.filter((e) => e.type === 'km:cmd:run-market-watch');
+      expect(market.every((e) => e.acc === acc1.id && e.manual === false)).toBe(true);
+      expect(market.length).toBeGreaterThanOrEqual(9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -86,7 +86,8 @@ export function setupMessageListener(): () => void {
         }
 
         if (message.type === 'km:cmd:run-market-watch') {
-          const res = await runMarketWatchTick({ manual: true });
+          // The desktop scheduler sends manual: false; the cockpit button omits it.
+          const res = await runMarketWatchTick({ manual: message.manual !== false });
           const { kmDashboard: dashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: any };
           sendResponse({ ...res, dashboard });
           return;

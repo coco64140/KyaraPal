@@ -1,8 +1,23 @@
 import crypto from 'node:crypto';
 import type { WebContents } from 'electron';
 import type { AccountStore, StorageArea } from './accounts';
+import { planNextDispatch, type ScheduledTask } from './scheduler';
 
 const GAMES_COOLDOWN_MS = 3 * 60 * 1000;
+/** Same pace as the extension's own market watcher (src/content/automation/market-watcher.ts). */
+const MARKET_WATCH_INTERVAL_MS = 6_000;
+
+type TaskKind = 'cycle' | 'market' | 'games';
+
+function isAnyMarketBuyEnabled(settings: any): boolean {
+  return Boolean(
+    settings?.autoBuyFlipEnabled ||
+      settings?.autoMarketEnabled ||
+      settings?.autoBuyMissingEnabled ||
+      settings?.wishlistAutoBuyEnabled ||
+      settings?.renaissanceFocusEnabled
+  );
+}
 
 export function isArcadeDoneOrBlocked(arcade: any): boolean {
   if (!arcade) return false;
@@ -39,11 +54,13 @@ interface PendingRpc {
 
 export class ChromeBridge {
   private pending = new Map<string, PendingRpc>();
-  private lastCycleSentAt = new Map<string, number>();
-  private lastGamesSentAt = new Map<string, number>();
+  /** Next deadline per `${accountId}|${kind}` task; a task never seen before is due now (plus stagger). */
+  private nextDueAt = new Map<string, number>();
+  private lastDispatchAt = 0;
+  private schedulerStarted = false;
   private activeGamesRuns = new Map<string, Promise<any>>();
   private gamesActiveCounts = new Map<string, number>();
-  private schedulerTimer: NodeJS.Timeout | null = null;
+  private schedulerTimer: ReturnType<typeof setTimeout> | null = null;
   private hooks!: BridgeHooks;
 
   constructor(private readonly store: AccountStore) {}
@@ -63,6 +80,7 @@ export class ChromeBridge {
             this.hooks.closeGamesView(accountId);
           }
         }
+        this.wakeScheduler();
       }
       this.hooks.onStateDirty();
     });
@@ -122,7 +140,7 @@ export class ChromeBridge {
     const exec = async () => {
       const wc = await this.hooks.ensureGamesWebContents(accountId);
       const res = await this.sendToWebContents(accountId, wc, message, 240_000);
-      this.lastGamesSentAt.set(accountId, Date.now());
+      this.nextDueAt.set(`${accountId}|games`, Date.now() + GAMES_COOLDOWN_MS);
       if (isArcadeDoneOrBlocked(res?.arcade) || res?.blocked) {
         if ((this.gamesActiveCounts.get(accountId) || 0) <= 1) {
           this.hooks.closeGamesView(accountId);
@@ -198,47 +216,89 @@ export class ChromeBridge {
   }
 
   startScheduler(): void {
-    if (this.schedulerTimer) return;
-    this.schedulerTimer = setInterval(() => void this.tickScheduler(), 15_000);
+    if (this.schedulerStarted) return;
+    this.schedulerStarted = true;
+    this.armScheduler(0);
   }
 
-  private async tickScheduler(): Promise<void> {
-    const accounts = this.store.getAccounts();
-    const active = accounts.filter((a) => {
+  /** Re-plans right away, e.g. after a settings change, instead of waiting for the current sleep. */
+  wakeScheduler(): void {
+    if (this.schedulerStarted) this.armScheduler(0);
+  }
+
+  private armScheduler(delayMs: number): void {
+    if (this.schedulerTimer) clearTimeout(this.schedulerTimer);
+    this.schedulerTimer = setTimeout(() => this.tickScheduler(), delayMs);
+  }
+
+  /** The periodic work of every active account, with its deadline and repeat interval. */
+  private collectTasks(now: number): (ScheduledTask & { accountId: string; kind: TaskKind; intervalMs: number })[] {
+    const active = this.store.getAccounts().filter((a) => {
       if (a.mode === 'manual') return false;
       const { settings } = this.store.storageGet(a.id, 'local', 'settings');
       return Boolean(settings?.masterEnabled);
     });
-    const now = Date.now();
-    for (let i = 0; i < active.length; i += 1) {
-      const acc = active[i];
-      const { settings, kmDashboard } = this.store.storageGet(acc.id, 'local', ['settings', 'kmDashboard']);
+    const tasks: (ScheduledTask & { accountId: string; kind: TaskKind; intervalMs: number })[] = [];
+    active.forEach((acc, i) => {
+      const { settings } = this.store.storageGet(acc.id, 'local', 'settings');
+      const add = (kind: TaskKind, intervalMs: number, firstStaggerMs: number) => {
+        const key = `${acc.id}|${kind}`;
+        let dueAt = this.nextDueAt.get(key);
+        if (dueAt === undefined) {
+          dueAt = now + firstStaggerMs;
+          this.nextDueAt.set(key, dueAt);
+        }
+        tasks.push({ key, dueAt, accountId: acc.id, kind, intervalMs });
+      };
       const cycleInterval = Math.max(20, Number(settings?.loopIntervalSec || 45)) * 1000;
-      const stagger = computeStaggerOffsetMs(i, active.length, Math.min(cycleInterval, 15_000));
-      const lastCycle = this.lastCycleSentAt.get(acc.id) || 0;
-      if (now - lastCycle >= cycleInterval + stagger) {
-        this.lastCycleSentAt.set(acc.id, now);
-        void this.sendToAccountRole(acc.id, 'kyara', { type: 'km:alarm-tick' }).catch(() => {});
+      add('cycle', cycleInterval, computeStaggerOffsetMs(i, active.length, Math.min(cycleInterval, 15_000)));
+      if (isAnyMarketBuyEnabled(settings)) add('market', MARKET_WATCH_INTERVAL_MS, 0);
+      if (settings?.autoGamesEnabled !== false && settings?.autoGamesDedicatedTab !== false) {
+        add('games', GAMES_COOLDOWN_MS, computeStaggerOffsetMs(i, active.length, 30_000));
       }
+    });
+    return tasks;
+  }
 
-      const gamesEnabled = settings?.autoGamesEnabled !== false && settings?.autoGamesDedicatedTab !== false;
-      const arcade = kmDashboard?.arcade;
-      if (!gamesEnabled || isArcadeDoneOrBlocked(arcade)) {
-        if (!this.isGamesRunActive(acc.id)) this.hooks.closeGamesView(acc.id);
-        continue;
-      }
-      const lastGames = this.lastGamesSentAt.get(acc.id) || 0;
-      const gamesStagger = computeStaggerOffsetMs(i, active.length, 30_000);
-      if (!this.isGamesRunActive(acc.id) && now - lastGames >= GAMES_COOLDOWN_MS + gamesStagger) {
-        this.lastGamesSentAt.set(acc.id, now);
-        void this.runDedicatedGamesFarm(acc.id, { type: 'km:cmd:run-games-farm', manual: false }).catch(() => {});
-      }
+  private tickScheduler(): void {
+    this.schedulerTimer = null;
+    const now = Date.now();
+    const tasks = this.collectTasks(now);
+    const plan = planNextDispatch(tasks, now, this.lastDispatchAt);
+    const task = plan.run ? tasks.find((t) => t.key === plan.run) : undefined;
+    if (task) {
+      this.lastDispatchAt = now;
+      this.nextDueAt.set(task.key, now + task.intervalMs);
+      try {
+        this.dispatchTask(task.accountId, task.kind);
+      } catch {}
+    }
+    this.armScheduler(plan.wakeInMs);
+  }
+
+  private dispatchTask(accountId: string, kind: TaskKind): void {
+    if (kind === 'cycle') {
+      void this.sendToAccountRole(accountId, 'kyara', { type: 'km:alarm-tick' }).catch(() => {});
+      return;
+    }
+    if (kind === 'market') {
+      void this.sendToAccountRole(accountId, 'kyara', { type: 'km:cmd:run-market-watch', manual: false }).catch(() => {});
+      return;
+    }
+    const { kmDashboard } = this.store.storageGet(accountId, 'local', 'kmDashboard');
+    if (isArcadeDoneOrBlocked(kmDashboard?.arcade)) {
+      if (!this.isGamesRunActive(accountId)) this.hooks.closeGamesView(accountId);
+      return;
+    }
+    if (!this.isGamesRunActive(accountId)) {
+      void this.runDedicatedGamesFarm(accountId, { type: 'km:cmd:run-games-farm', manual: false }).catch(() => {});
     }
   }
 
   dispose(): void {
-    if (this.schedulerTimer) clearInterval(this.schedulerTimer);
+    if (this.schedulerTimer) clearTimeout(this.schedulerTimer);
     this.schedulerTimer = null;
+    this.schedulerStarted = false;
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
       p.reject(new Error('Application fermée.'));

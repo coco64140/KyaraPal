@@ -417,6 +417,7 @@ export const App: React.FC = () => {
           updater={updater}
           onTogglePreventSleep={(preventSleep) => void window.kyaraDesktop.updateConfig({ preventSleep })}
           onToggleLaunchAtLogin={(launchAtLogin) => void window.kyaraDesktop.updateConfig({ launchAtLogin })}
+          onToggleLightBackground={(lightBackgroundViews) => void window.kyaraDesktop.updateConfig({ lightBackgroundViews })}
           onImportExtensionConfig={(accountId, rawJson) => window.kyaraDesktop.importExtensionConfig(accountId, rawJson)}
           onOpenDiscord={() => {
             setShowPrefsModal(false);

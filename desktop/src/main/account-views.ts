@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WebContentsView, type BrowserWindow, type WebContents } from 'electron';
 import type { AccountMode, CockpitDrawerBounds, ViewportBounds } from '../shared/types';
-import { isExtensionBundleUrl } from './ipc-guard';
+import { isExtensionBundleUrl, isKyaraHttpsUrl } from './ipc-guard';
 
 export const BG_FREEZE_CSS = `
 *, *::before, *::after {
@@ -81,10 +81,28 @@ interface AccountViewBundle {
   lastError: string | null;
   mainVisible: boolean;
   bgFrozen: boolean | null;
+  /** The main view holds the light background host instead of the kyara.games app. */
+  light: boolean;
+  lightTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const KYARA_HOME = 'https://kyara.games/';
 const KYARA_GAMES = 'https://kyara.games/jouer';
+
+/**
+ * Light background host: an empty document with the kyara.games origin (data: URL + base URL),
+ * so the engine keeps its same-origin session (localStorage token, cookies, /api) without loading
+ * the site's app, images and animations. Games keep their own real view (ensureGamesWebContents).
+ */
+export const LIGHT_HOST_URL =
+  'data:text/html;charset=utf-8,' +
+  encodeURIComponent('<!doctype html><html><head><meta charset="utf-8"><title>KyaraPal</title></head><body></body></html>');
+/** A view the user just left stays on the real site for a while, so switching back is instant. */
+export const LIGHT_RETURN_DELAY_MS = 2 * 60_000;
+
+const isLightUrl = (url: string) => url.startsWith('data:');
+/** URL shown to the user and the shell: the light host stands for the kyara.games home page. */
+const displayUrl = (url: string) => (isLightUrl(url) ? KYARA_HOME : url);
 const COCKPIT_WIDTH = 390;
 
 export class AccountViewsManager {
@@ -102,7 +120,8 @@ export class AccountViewsManager {
     private readonly kyaraPreloadPath: string,
     private readonly cockpitPreloadPath: string,
     private readonly onOpenExternal: (url: string) => void,
-    private readonly onViewUpdated: () => void
+    private readonly onViewUpdated: () => void,
+    private readonly isLightBackground: () => boolean = () => false
   ) {}
 
   attachWindow(win: BrowserWindow): void {
@@ -166,7 +185,9 @@ export class AccountViewsManager {
       loading: true,
       lastError: null,
       mainVisible: false,
-      bgFrozen: null
+      bgFrozen: null,
+      light: false,
+      lightTimer: null
     };
     this.bundles.set(accountId, bundle);
     this.registerKyaraWebContents(accountId, 'kyara', view.webContents, (patch) => {
@@ -174,8 +195,48 @@ export class AccountViewsManager {
       this.onViewUpdated();
     });
     this.ensureAttachedHidden(view);
-    void view.webContents.loadURL(KYARA_HOME).catch(() => {});
+    this.loadMain(bundle, this.isLightBackground() ? null : KYARA_HOME);
     return bundle;
+  }
+
+  /** Loads a kyara.games URL, or the light background host when url is null, in the main view. */
+  private loadMain(bundle: AccountViewBundle, url: string | null): void {
+    if (bundle.lightTimer) clearTimeout(bundle.lightTimer);
+    bundle.lightTimer = null;
+    const wc = bundle.mainView.webContents;
+    if (wc.isDestroyed()) return;
+    bundle.light = url === null;
+    const load = url === null ? wc.loadURL(LIGHT_HOST_URL, { baseURLForDataURL: KYARA_HOME }) : wc.loadURL(url);
+    void load.catch(() => {});
+  }
+
+  /** Hidden views go back to the light host after a delay; visible ones always show the real site. */
+  private syncLightState(bundle: AccountViewBundle): void {
+    const wantLight = this.isLightBackground() && !(this.windowVisible && bundle.mainVisible);
+    if (!wantLight) {
+      if (bundle.lightTimer) clearTimeout(bundle.lightTimer);
+      bundle.lightTimer = null;
+      if (bundle.light) this.loadMain(bundle, KYARA_HOME);
+      return;
+    }
+    if (bundle.light || bundle.lightTimer) return;
+    bundle.lightTimer = setTimeout(() => {
+      bundle.lightTimer = null;
+      if (this.isLightBackground() && !(this.windowVisible && bundle.mainVisible)) this.loadMain(bundle, null);
+    }, LIGHT_RETURN_DELAY_MS);
+  }
+
+  /** Applies a change of the light background setting to every account view. */
+  refreshLightMode(): void {
+    for (const bundle of this.bundles.values()) {
+      if (!this.isLightBackground()) {
+        if (bundle.lightTimer) clearTimeout(bundle.lightTimer);
+        bundle.lightTimer = null;
+        if (bundle.light) this.loadMain(bundle, KYARA_HOME);
+      } else if (!(this.windowVisible && bundle.mainVisible) && !bundle.light) {
+        this.loadMain(bundle, null);
+      }
+    }
   }
 
   private registerKyaraWebContents(
@@ -201,16 +262,21 @@ export class AccountViewsManager {
     });
 
     wc.on('did-start-loading', () => onPatch({ loading: true, lastError: null }));
-    wc.on('did-stop-loading', () => onPatch({ loading: false, url: wc.getURL() || KYARA_HOME }));
-    wc.on('did-navigate', (_e, url) => onPatch({ url }));
-    wc.on('did-navigate-in-page', (_e, url) => onPatch({ url }));
+    wc.on('did-stop-loading', () => onPatch({ loading: false, url: displayUrl(wc.getURL() || KYARA_HOME) }));
+    wc.on('did-navigate', (_e, url) => {
+      // A page may leave the light host on its own (e.g. a location change): track what is really loaded.
+      if (role === 'kyara') onPatch({ url: displayUrl(url), light: isLightUrl(url) });
+      else onPatch({ url: displayUrl(url) });
+    });
+    wc.on('did-navigate-in-page', (_e, url) => onPatch({ url: displayUrl(url) }));
     wc.on('did-fail-load', (_e, errorCode, errorDesc, validatedUrl) => {
       if (errorCode === -3) return;
       onPatch({ loading: false, lastError: `${validatedUrl || 'Kyara'}: ${errorDesc || errorCode}` });
     });
     wc.on('dom-ready', () => {
       const url = wc.getURL() || '';
-      if (!url.startsWith('https://kyara.games/')) return;
+      const isKyaraDoc = isKyaraHttpsUrl(url) || (isLightUrl(url) && isKyaraHttpsUrl(`${wc.mainFrame.origin}/`));
+      if (!isKyaraDoc) return;
       const assets = this.readAssets();
       if (assets.contentCss) void wc.insertCSS(assets.contentCss).catch(() => {});
       if (assets.inPageCss) void wc.insertCSS(assets.inPageCss).catch(() => {});
@@ -317,6 +383,7 @@ export class AccountViewsManager {
     if (this.windowVisible === next) return;
     this.windowVisible = next;
     this.syncFreezeStates();
+    for (const bundle of this.bundles.values()) this.syncLightState(bundle);
   }
 
   private applyFreezeState(wc: WebContents, freeze: boolean, throttleRaf: boolean): void {
@@ -361,6 +428,7 @@ export class AccountViewsManager {
       bundle.mainView.setVisible(true);
     }
     this.syncFreezeStates();
+    for (const bundle of this.bundles.values()) this.syncLightState(bundle);
 
     if (showLive && mode === 'hybrid' && selectedAccountId && bounds!.width >= 820) {
       const cv = this.ensureCockpitView(selectedAccountId);
@@ -422,18 +490,22 @@ export class AccountViewsManager {
   navigateAccount(accountId: string, url: string): void {
     const bundle = this.ensureAccountView(accountId);
     const target = url.startsWith('https://kyara.games/') ? url : KYARA_HOME;
-    void bundle.mainView.webContents.loadURL(target).catch(() => {});
+    this.loadMain(bundle, target);
+    this.syncLightState(bundle);
   }
 
   reloadAccount(accountId: string): void {
     const bundle = this.ensureAccountView(accountId);
-    bundle.mainView.webContents.reload();
+    // A plain reload of the light host could drop its base URL (and so its kyara.games origin).
+    if (bundle.light) this.loadMain(bundle, null);
+    else bundle.mainView.webContents.reload();
   }
 
   removeAccountViews(accountId: string): void {
     this.closeGamesView(accountId);
     const bundle = this.bundles.get(accountId);
     if (!bundle) return;
+    if (bundle.lightTimer) clearTimeout(bundle.lightTimer);
     this.bundles.delete(accountId);
     if (this.win && !this.win.isDestroyed()) {
       try { this.win.contentView.removeChildView(bundle.mainView); } catch {}

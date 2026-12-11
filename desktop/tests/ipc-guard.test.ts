@@ -30,6 +30,16 @@ describe('ipc-guard', () => {
     expect(isTrustedViewFrame('kyara', null)).toBe(false);
   });
 
+  it('trusts the light background host only as a top-level data: document with the kyara origin', () => {
+    const light = 'data:text/html,<body></body>';
+    expect(isTrustedViewFrame('kyara', { url: light, isTopFrame: true, origin: 'https://kyara.games' })).toBe(true);
+    expect(isTrustedViewFrame('kyara', { url: light, isTopFrame: false, origin: 'https://kyara.games' })).toBe(false);
+    expect(isTrustedViewFrame('kyara', { url: light, isTopFrame: true, origin: 'null' })).toBe(false);
+    expect(isTrustedViewFrame('kyara', { url: light, isTopFrame: true, origin: 'https://evil.example' })).toBe(false);
+    expect(isTrustedViewFrame('kyara', { url: light, isTopFrame: true })).toBe(false);
+    expect(isTrustedViewFrame('cockpit', { url: light, isTopFrame: true, origin: 'https://kyara.games' })).toBe(false);
+  });
+
   it('trusts the shell renderer top frame only', () => {
     const renderer = 'file:///C:/app/dist/renderer/index.html';
     expect(isTrustedShellFrame({ url: `${renderer}#/x`, isTopFrame: true }, renderer)).toBe(true);

@@ -37,13 +37,14 @@ test("n'expose ni Node ni les API internes à la page kyara", async () => {
   expect(leaks).toEqual({ require: 'undefined', process: 'undefined', kyaraDesktop: 'undefined', chromeStorage: 'undefined' });
 });
 
-test('crée un second compte qui charge sa propre vue kyara', async () => {
+test('crée un second compte dont le moteur démarre dans sa propre vue', async () => {
   const shell = await run.pageWhere(isShell);
-  const before = run.fake.requests.filter((r) => r === 'GET /').length;
   await shell.evaluate(() => (window as any).kyaraDesktop.createAccount('Compte E2E'));
   await expect.poll(async () => (await desktopState(shell)).accounts.length).toBe(2);
-  await expect.poll(() => run.fake.requests.filter((r) => r === 'GET /').length, { timeout: 20_000 }).toBeGreaterThan(before);
   await expect.poll(() => run.app.windows().filter((p) => isKyara(p.url())).length, { timeout: 20_000 }).toBe(2);
+  await expect
+    .poll(async () => (await desktopState(shell)).accounts[1].dashboard?.error ?? '', { timeout: 20_000 })
+    .toContain('non connectée');
 });
 
 test('bloque popups et navigation hors https dans la vue kyara', async () => {

@@ -11,6 +11,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Identité propre (`com.kyarapal.desktop`, `com.kyarapal.mobile`) et canal de mise à jour sur `coco64140/KyaraPal`.
 - Import automatique des comptes, réglages et sessions de Kyara Manager Desktop au premier lancement.
 - Tests E2E Playwright (`desktop/e2e`, `npm run test:e2e`) contre un faux kyara.games local, lancés par la CI.
+- Mode léger (desktop) : les comptes cachés tournent sur une page vide à l'origine kyara.games, sans charger le site. Mesuré sur 3 comptes : 1043 Mo vers 663 Mo. Le vrai site revient quand le compte est affiché, et repasse en léger 2 min après. Réglage dans les Préférences.
 
 ## Avant la première release
 
@@ -22,7 +23,6 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 
 ## Performances
 
-- Mode sans affichage : faire tourner les cycles automatiques via `/api` depuis le processus principal, et n'afficher la page du jeu que pour le compte ouvert. Gros gain de mémoire attendu, à mesurer, avec un risque de détection anti-bot.
 - Lire les données dans les réponses JSON interceptées par `page-hook` plutôt que dans le DOM.
 - Un planificateur unique pour tous les comptes, trié sur le prochain délai qui expire.
 - Regrouper les écritures `chrome.storage` qui transitent par l'IPC.

@@ -103,7 +103,8 @@ async function boot(): Promise<void> {
     path.join(preloadDir, 'kyara-preload.cjs'),
     path.join(preloadDir, 'cockpit-preload.cjs'),
     (url) => void shell.openExternal(url),
-    () => schedulePushState()
+    () => schedulePushState(),
+    () => store.getConfig().lightBackgroundViews !== false
   );
 
   const buildSnapshot = (accountId: string): AccountSnapshot | null => {
@@ -307,6 +308,7 @@ async function boot(): Promise<void> {
     onConfigUpdated: (cfg) => {
       powerTray.setPreventSleep(cfg.preventSleep);
       powerTray.setLaunchAtLogin(Boolean(cfg.launchAtLogin));
+      views.refreshLightMode();
     }
   });
 

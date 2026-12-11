@@ -99,6 +99,8 @@ export interface DesktopConfig {
   minimizeToTray: boolean;
   autoInstallUpdates: boolean;
   launchAtLogin?: boolean;
+  /** Hidden accounts run on a light host instead of the full site (default on). */
+  lightBackgroundViews?: boolean;
   selectedAccountId: string | null;
   discord?: DiscordConfig;
   autoTrade?: AutoTradeConfig;

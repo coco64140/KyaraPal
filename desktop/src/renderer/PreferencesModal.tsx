@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, MessageSquareHeart, Moon, Power, QrCode, RefreshCw, X } from 'lucide-react';
+import { Download, Feather, MessageSquareHeart, Moon, Power, QrCode, RefreshCw, X } from 'lucide-react';
 import type { AccountSnapshot, DesktopConfig, UpdaterStatus } from '../shared/types';
 import { useDialogA11y } from './useUiPolish';
 
@@ -10,6 +10,7 @@ interface PreferencesModalProps {
   updater: UpdaterStatus;
   onTogglePreventSleep: (next: boolean) => void;
   onToggleLaunchAtLogin: (next: boolean) => void;
+  onToggleLightBackground: (next: boolean) => void;
   onImportExtensionConfig: (accountId: string, rawJson: string) => Promise<{ ok: boolean; message: string }>;
   onOpenDiscord: () => void;
   onOpenMobileTransfer: () => void;
@@ -25,6 +26,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   updater,
   onTogglePreventSleep,
   onToggleLaunchAtLogin,
+  onToggleLightBackground,
   onImportExtensionConfig,
   onOpenDiscord,
   onOpenMobileTransfer,
@@ -95,6 +97,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             onClick={() => onToggleLaunchAtLogin(!config.launchAtLogin)}
           >
             {config.launchAtLogin ? 'Actif' : 'Désactivé'}
+          </button>
+        </div>
+
+        <div className="prefs-row">
+          <div className="prefs-row__copy">
+            <b><Feather size={13} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 5 }} />Comptes cachés en mode léger</b>
+            <span>Les comptes que tu ne regardes pas tournent sans charger le site : beaucoup moins de mémoire et de CPU. Le site complet revient dès que tu affiches le compte.</span>
+          </div>
+          <button
+            type="button"
+            aria-pressed={config.lightBackgroundViews !== false}
+            className={`pill ${config.lightBackgroundViews !== false ? 'pill--ok' : ''}`}
+            onClick={() => onToggleLightBackground(config.lightBackgroundViews === false)}
+          >
+            {config.lightBackgroundViews !== false ? 'Actif' : 'Désactivé'}
           </button>
         </div>
 

@@ -15,7 +15,7 @@ import {
   asStorageArea,
   asStorageKeys,
   asString,
-  isKyaraHttpsUrl,
+  isKyaraTopDocument,
   isTrustedShellFrame,
   isTrustedViewFrame,
   type SenderFrameInfo
@@ -63,7 +63,7 @@ export interface IpcDeps {
 function frameInfo(e: IpcMainEvent | IpcMainInvokeEvent): SenderFrameInfo | null {
   const frame = e.senderFrame;
   if (!frame) return null;
-  return { url: frame.url, isTopFrame: frame.parent === null };
+  return { url: frame.url, isTopFrame: frame.parent === null, origin: frame.origin };
 }
 
 function asAccountMode(value: unknown): AccountMode | undefined {
@@ -115,7 +115,7 @@ export function registerIpc(d: IpcDeps): void {
       e.returnValue = null;
       return;
     }
-    const wantsContentScript = ctx.role !== 'cockpit' && frame!.isTopFrame && isKyaraHttpsUrl(frame!.url);
+    const wantsContentScript = ctx.role !== 'cockpit' && isKyaraTopDocument(frame!);
     e.returnValue = {
       ...ctx,
       version: d.appVersion,

@@ -8,6 +8,8 @@ export type ViewRole = 'kyara' | 'games' | 'cockpit';
 export interface SenderFrameInfo {
   url: string;
   isTopFrame: boolean;
+  /** Security origin computed by Chromium; differs from the URL for data: documents with a base URL. */
+  origin?: string;
 }
 
 export function isKyaraHttpsUrl(url: string): boolean {
@@ -29,6 +31,17 @@ export function isExtensionBundleUrl(url: string): boolean {
 }
 
 /**
+ * A top-level kyara.games document: either a real https page, or the lightweight background host
+ * (a data: document the main process loads with a kyara.games base URL, see account-views.ts).
+ * Pages cannot reach the latter themselves: top-level data: navigations are blocked.
+ */
+export function isKyaraTopDocument(frame: SenderFrameInfo): boolean {
+  if (!frame.isTopFrame) return false;
+  if (isKyaraHttpsUrl(frame.url)) return true;
+  return frame.url.startsWith('data:') && typeof frame.origin === 'string' && isKyaraHttpsUrl(`${frame.origin}/`);
+}
+
+/**
  * Mirrors the preload policy: the chrome shim is only handed to top-level kyara.games documents
  * and to km-ext://bundle frames, so only those frames may speak for an account.
  */
@@ -36,7 +49,7 @@ export function isTrustedViewFrame(role: ViewRole, frame: SenderFrameInfo | null
   if (!frame) return false;
   if (isExtensionBundleUrl(frame.url)) return true;
   if (role === 'cockpit') return false;
-  return frame.isTopFrame && isKyaraHttpsUrl(frame.url);
+  return isKyaraTopDocument(frame);
 }
 
 /** The desktop shell is our own file:// renderer, loaded in the main window top frame only. */

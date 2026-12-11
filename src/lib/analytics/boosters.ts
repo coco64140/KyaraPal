@@ -2,15 +2,67 @@ import { Rarity, BoosterPack, BoosterRecommendations } from '../../types/kyara';
 import { KyaraSettings, DEFAULT_SETTINGS } from '../../types/settings';
 import { RARITIES, RARITY_PRICE_FLOORS } from './constants';
 
+interface RateSlot {
+  pct?: Partial<Record<Rarity, number>>;
+}
+
+/** Booster tel que l'API `/packs` le renvoie (champs variables selon les packs). */
+export interface RawPack {
+  [key: string]: unknown;
+  id?: string;
+  packId?: string;
+  name?: string;
+  series?: string;
+  sub?: string;
+  bannerUrl?: string;
+  image?: string;
+  characters?: Array<{ id?: number; characterId?: number }>;
+  missingByRarity?: Partial<Record<Rarity, number>>;
+  totalByRarity?: Partial<Record<Rarity, number>>;
+  cardsByRarity?: Record<Rarity, number>;
+  rates?: { cardsByRarity?: Partial<Record<Rarity, number>>; slots?: RateSlot[]; golden?: { slots?: RateSlot[] } };
+  totalPool?: number;
+  rateUp?: { characterIds?: number[]; rarities?: string[]; share?: number };
+  goldenEligible?: boolean;
+  schedule?: { start: string; end: string };
+  usesFreePacks?: boolean;
+  price?: number;
+  chakraPrice?: number;
+  limit?: { perDay?: number };
+  grantOnly?: boolean;
+  openableFreeCount?: number;
+  freePacks?: number;
+}
+
+/** Champs du joueur (`/me/bootstrap`) qui comptent pour les boosters. */
+export interface PackUser {
+  freePacks?: number;
+  bonusPacks?: number;
+  grants?: Record<string, unknown>;
+  pity?: number;
+  goldenIn?: number | null;
+}
+
+export interface PackConfig {
+  golden?: { every?: number };
+}
+
+export interface PackState {
+  day?: string;
+  limits?: Record<string, { left?: number; used?: number; perDay?: number }>;
+}
+
+type CatalogLookup = Map<number, { rarity?: string }> | Record<number, { rarity?: string }>;
+
 export function evaluateBoosterPack(
-  pack: any,
-  packCharIdsOrOwned: any = null,
-  catalogById: Map<number, any> | Record<number, any> | null = null,
+  pack: RawPack,
+  packCharIdsOrOwned: Set<number> | readonly unknown[] | null = null,
+  catalogById: CatalogLookup | null = null,
   ownedSet: Set<number> | number[] | null = null,
   rarityAvgPrices: Record<string, number> = {},
-  config: any = {},
-  me: any = null,
-  packState: any = null,
+  config: PackConfig | null = {},
+  me: PackUser | null = null,
+  packState: PackState | null = null,
   settings: Partial<KyaraSettings> = DEFAULT_SETTINGS
 ): BoosterPack {
   const packId = String(pack?.id || pack?.packId || '');
@@ -23,7 +75,7 @@ export function evaluateBoosterPack(
   const effectiveOwned: Set<number> = isSimpleTest
     ? packCharIdsOrOwned instanceof Set
       ? packCharIdsOrOwned
-      : new Set(Array.isArray(packCharIdsOrOwned) ? packCharIdsOrOwned : [])
+      : new Set((Array.isArray(packCharIdsOrOwned) ? packCharIdsOrOwned : []) as number[])
     : ownedSet instanceof Set
       ? ownedSet
       : new Set(Array.isArray(ownedSet) ? ownedSet : []);
@@ -31,7 +83,7 @@ export function evaluateBoosterPack(
   const poolIds: number[] = !isSimpleTest && Array.isArray(packCharIdsOrOwned)
     ? packCharIdsOrOwned.map(Number).filter(Number.isFinite)
     : Array.isArray(pack?.characters)
-      ? pack.characters.map((c: any) => Number(c.id || c.characterId)).filter(Number.isFinite)
+      ? pack.characters.map((c) => Number(c.id || c.characterId)).filter(Number.isFinite)
       : [];
 
   const totalByRarity: Record<Rarity, number> = { C: 0, U: 0, R: 0, E: 0, L: 0, M: 0 };
@@ -87,7 +139,7 @@ export function evaluateBoosterPack(
       : ['C', 'U', 'R'];
   const focusSet = new Set<Rarity>(focusRarities);
 
-  const computeForSlots = (slots: any[]) => {
+  const computeForSlots = (slots: RateSlot[] | null | undefined) => {
     if (!Array.isArray(slots) || !slots.length) {
       return { expectedNew: 0, expectedRenaissance: 0, probAtLeastOneNew: 0, expectedValue: 0 };
     }
@@ -100,7 +152,7 @@ export function evaluateBoosterPack(
       let slotProbNew = 0;
       let slotProbRenaissance = 0;
       let slotEv = 0;
-      const pctMap = slot?.pct || {};
+      const pctMap: Partial<Record<Rarity, number>> = slot?.pct || {};
       for (const r of RARITIES) {
         const rProb = (Number(pctMap[r]) || 0) / 100;
         if (rProb <= 0) continue;
@@ -235,14 +287,15 @@ export function evaluateBoosterPack(
 }
 
 export function rankBoostersForCollection(
-  packs: any[],
-  packPoolsOrOwned: any = null,
-  catalogById: any = null,
-  ownedSet: any = null,
+  packs: RawPack[],
+  packPoolsOrOwned: Set<number> | number[] | Record<string, number[]> | null = null,
+  // A number here is the player's pity (short test signature).
+  catalogById: CatalogLookup | number | null = null,
+  ownedSet: Set<number> | number[] | null = null,
   rarityAvgPrices: Record<string, number> = {},
-  config: any = {},
-  me: any = null,
-  packState: any = null,
+  config: PackConfig | null = {},
+  me: PackUser | null = null,
+  packState: PackState | null = null,
   settings: Partial<KyaraSettings> = DEFAULT_SETTINGS
 ): BoosterRecommendations {
   const isSimpleTest = packPoolsOrOwned instanceof Set || (Array.isArray(packPoolsOrOwned) && catalogById === null);
@@ -251,19 +304,19 @@ export function rankBoostersForCollection(
   let userPity = 0;
 
   if (isSimpleTest) {
-    const effectiveOwned = packPoolsOrOwned instanceof Set ? packPoolsOrOwned : new Set(Array.isArray(packPoolsOrOwned) ? packPoolsOrOwned : []);
+    const effectiveOwned = packPoolsOrOwned instanceof Set ? packPoolsOrOwned : new Set<number>(Array.isArray(packPoolsOrOwned) ? packPoolsOrOwned : []);
     evaluated = (packs || []).map((p) =>
       evaluateBoosterPack(p, effectiveOwned, null, null, rarityAvgPrices, config, me, packState, settings)
     );
     userPity = typeof catalogById === 'number' ? catalogById : 0;
   } else {
-    const packPools = packPoolsOrOwned || {};
+    const packPools = (packPoolsOrOwned || {}) as Record<string, number[]>;
     userPity = Number(me?.pity ?? 0);
     evaluated = (packs || []).map((pack) =>
       evaluateBoosterPack(
         pack,
-        packPools[pack.id] || pack.characters || [],
-        catalogById,
+        packPools[String(pack.id)] || pack.characters || [],
+        catalogById as CatalogLookup | null,
         ownedSet,
         rarityAvgPrices,
         config,
@@ -323,7 +376,7 @@ export function rankBoostersForCollection(
 
   const rawGoldenIn = me?.goldenIn;
   const goldenIn =
-    rawGoldenIn !== undefined && rawGoldenIn !== null && rawGoldenIn !== '' ? Number(rawGoldenIn) : null;
+    rawGoldenIn !== undefined && rawGoldenIn !== null && (rawGoldenIn as unknown) !== '' ? Number(rawGoldenIn) : null;
   const isGoldenNext = goldenIn !== null && Number.isFinite(goldenIn) && goldenIn <= 1;
 
   const sortedGolden = evaluated

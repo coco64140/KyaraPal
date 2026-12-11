@@ -20,6 +20,7 @@ import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/an
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
 import type { CatalogItem, PriceInfo } from './types';
+import type { DashboardState, MarketDeal, ProfitableTrade } from '../types/kyara';
 
 const RARITY_ORDER: Record<string, number> = { M: 5, L: 4, E: 3, R: 2, U: 1, C: 0 };
 
@@ -122,11 +123,11 @@ export interface RefreshSnapshotOptions {
   focusRarities?: Rarity[];
 }
 
-let inFlight: Promise<any> | null = null;
+let inFlight: Promise<DashboardState> | null = null;
 let inFlightOptions: RefreshSnapshotOptions = { forcePrices: false, scanMarketDeals: false };
 let accountId: string | null = null;
 
-export function refreshDashboardSnapshot(options: RefreshSnapshotOptions = {}): Promise<any> {
+export function refreshDashboardSnapshot(options: RefreshSnapshotOptions = {}): Promise<DashboardState> {
   if (inFlight) {
     if (
       (options.forcePrices && !inFlightOptions.forcePrices) ||
@@ -152,7 +153,7 @@ async function buildDashboardSnapshot({
   scanMarketDeals = false,
   rarity,
   focusRarities
-}: RefreshSnapshotOptions = {}): Promise<any> {
+}: RefreshSnapshotOptions = {}): Promise<DashboardState> {
   await loadSettings();
 
   const commitUnauth = async (error: string, opts?: { isGuest?: boolean; guestPseudo?: string | null }) => {
@@ -271,7 +272,7 @@ async function buildDashboardSnapshot({
     kmBestPulls?: any[];
     kmWishlist?: any[];
     kmPinnedCards?: number[];
-    kmDashboard?: any;
+    kmDashboard?: DashboardState;
   };
   const bestPullsList = Array.isArray(storedMeta?.kmBestPulls) ? storedMeta.kmBestPulls : [];
   const wishlistList = Array.isArray(storedMeta?.kmWishlist) ? storedMeta.kmWishlist : [];
@@ -375,8 +376,8 @@ async function buildDashboardSnapshot({
 
   const sameAccount = String(storedMeta?.kmDashboard?.me?.id) === String(me.id);
   const marketWatch = sameAccount ? storedMeta?.kmDashboard?.marketWatch : undefined;
-  let deals: any[] = [];
-  let trades: any[] = [];
+  let deals: MarketDeal[] = [];
+  let trades: ProfitableTrade[] = [];
   if (scanMarketDeals) {
     const [dealsRes, tradesRes] = await Promise.all([
       scanMarketDealsInternal(ownedSet, wishlistMap, me?.chakra ?? 0, {
@@ -422,7 +423,7 @@ async function buildDashboardSnapshot({
   const sellCandidates = evaluatedDuplicates.filter((d) => d.verdict === 'VENDRE' && d.spare > 0);
   const recycleCandidates = evaluatedDuplicates.filter((d) => d.canAutoRecycle && (d.recyclableSpare ?? d.spare) > 0);
 
-  const dashboard = {
+  const dashboard: DashboardState = {
     updatedAt: Date.now(),
     authenticated: true,
     me: {

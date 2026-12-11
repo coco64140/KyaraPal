@@ -69,7 +69,7 @@ describe('free booster safeguards', () => {
       expect(isBackgroundBoosterContext()).toBe(true);
 
       const snapshotMod = await import('../src/content/snapshot');
-      vi.mocked(snapshotMod.refreshDashboardSnapshot).mockResolvedValue({
+      vi.mocked(snapshotMod.refreshDashboardSnapshot).mockResolvedValue(<never>{
         me: { freePacks: 5, freePacksMax: 10, pity: 20 },
         boosters: {
           all: [{ packId: 'alpha', name: 'Alpha', canOpenNow: true, usesFreePacks: true, openableFreeCount: 5 }],

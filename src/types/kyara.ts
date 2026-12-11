@@ -131,9 +131,13 @@ export interface ProfitableTrade {
     rarity: Rarity;
     median7d: number;
     isMissing: boolean;
+    isWish?: boolean;
   };
   profit: number;
   roiPct: number;
+  seller?: string;
+  isWish?: boolean;
+  createdAt?: string | null;
 }
 
 export interface BoosterPack {
@@ -172,7 +176,7 @@ export interface BoosterRecommendations {
 }
 
 export interface CollectionStats {
-  totalCards: number;
+  totalCards?: number;
   uniqueOwned: number;
   catalogSize: number;
   completionPct: number;
@@ -244,6 +248,11 @@ export interface UserProfile {
   bonusPacks?: number;
   pity: number;
   goldenIn?: number | null;
+  avatar?: string | null;
+  renaissanceCount?: number;
+  nextFreeAt?: string | null;
+  grants?: Record<string, unknown>;
+  boostersOpened?: number;
 }
 
 export interface MarketWatchTelemetry {
@@ -291,6 +300,9 @@ export interface DashboardState {
   marketWatch?: MarketWatchTelemetry;
   arcade?: ArcadeSummary | null;
   updatedAt?: number;
+  claimableMissions?: number;
+  isGuest?: boolean;
+  guestPseudo?: string | null;
 }
 
 export interface AutopilotPullRecord {
@@ -311,6 +323,8 @@ export interface WishlistItem {
   series: string;
   rarity: Rarity;
   budgetChakra: number;
+  /** Older wishlist entries stored the budget under this name. */
+  maxBudget?: number;
   autoBuy?: boolean;
   lowestMarketPrice: number | null;
   bestListingId: string | null;
@@ -357,3 +371,8 @@ export interface BuyOrderOpportunity {
   savingsPct: number;
   source: 'wishlist' | 'renaissance' | 'series';
 }
+
+type DeepPartial<T> = T extends (infer U)[] ? DeepPartial<U>[] : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+/** Tableau de bord tel que le reçoivent les étapes du pilote : lu depuis le stockage, il peut être incomplet. */
+export type DashboardInput = DeepPartial<DashboardState>;

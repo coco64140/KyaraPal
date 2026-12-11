@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { ensureCatalog } from '../cache';
 import { state, loadSettings } from '../state';
@@ -242,7 +243,7 @@ async function playGameRuns(
 }
 
 export async function executeAutoGames(
-  dashboard: any,
+  dashboard: DashboardInput,
   options: { manual?: boolean; gameId?: string; solveOnce?: boolean; dedicatedTab?: boolean; _fastForTest?: boolean } = {}
 ): Promise<{ playedGames: number; ticketsEarned: number; blocked?: string | null; arcade?: ArcadeSummary | null }> {
   setGamesFastModeForTest(Boolean(options._fastForTest));

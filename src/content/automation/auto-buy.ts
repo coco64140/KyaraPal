@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorCode, errorStatus, errorText } from '../errors';
 import { runtimeCache } from '../cache';
@@ -21,7 +22,7 @@ interface RemainingSnapshot {
 }
 
 function computeRemainingByRarity(
-  dashboard: any,
+  dashboard: DashboardInput | null,
   ownedSet: Set<number>,
   s: typeof state.currentSettings
 ): RemainingSnapshot {
@@ -78,16 +79,18 @@ function computeRemainingByRarity(
   return { remainingByRarity, liveOwnedCounts };
 }
 
+type RarityEntry = NonNullable<NonNullable<NonNullable<DashboardInput['renaissance']>['byRarity']>[Rarity]>;
+
 function syncDashboardRenaissance(
-  baseDashboard: any,
+  baseDashboard: DashboardInput,
   remainingByRarity: Partial<Record<Rarity, number>>,
   liveOwnedCounts: Partial<Record<Rarity, number>>,
   boughtByRarity: Partial<Record<Rarity, number>>
-): any {
+): DashboardInput['renaissance'] {
   const ren = baseDashboard?.renaissance;
   if (!ren?.byRarity || typeof ren.byRarity !== 'object') return ren;
 
-  const nextByRarity: Record<string, any> = { ...ren.byRarity };
+  const nextByRarity: Partial<Record<Rarity, RarityEntry>> = { ...ren.byRarity };
   let changed = false;
 
   for (const r of ALL_RARITIES) {
@@ -117,7 +120,7 @@ function syncDashboardRenaissance(
 
     if (nextRem === prevRem && nextOwned === prevOwned) continue;
     changed = true;
-    const updated: Record<string, any> = { ...prevEntry };
+    const updated: RarityEntry = { ...prevEntry };
     if (nextRem !== undefined) updated.remainingForTarget = nextRem;
     if (nextOwned !== undefined) {
       updated.owned = nextOwned;
@@ -135,7 +138,7 @@ function syncDashboardRenaissance(
 }
 
 export async function executeAutoBuy(
-  dashboard: any,
+  dashboard: DashboardInput | null,
   options: { manual?: boolean } = {}
 ): Promise<{ boughtCount: number; dealsFound: number }> {
   const s = state.currentSettings;
@@ -166,7 +169,7 @@ export async function executeAutoBuy(
   const rawBootChakra = (initialBoot?.me || initialBoot)?.chakra;
   const bootChakra = rawBootChakra != null && rawBootChakra !== '' ? Number(rawBootChakra) : NaN;
   const rawDashChakra = dashboard?.me?.chakra;
-  const dashChakra = rawDashChakra != null && rawDashChakra !== '' ? Number(rawDashChakra) : NaN;
+  const dashChakra = rawDashChakra != null && (rawDashChakra as unknown) !== '' ? Number(rawDashChakra) : NaN;
   let currentChakra = Number.isFinite(bootChakra)
     ? bootChakra
     : Number.isFinite(dashChakra)
@@ -395,7 +398,7 @@ export async function executeAutoBuy(
     lastNote
   };
 
-  const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: any };
+  const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardInput };
   const baseDashboard =
     kmDashboard && typeof kmDashboard === 'object'
       ? kmDashboard

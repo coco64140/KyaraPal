@@ -1,3 +1,4 @@
+import type { DashboardState } from '../../types/kyara';
 import { errorText } from '../errors';
 import { state } from '../state';
 import { executeAutoBuy } from './auto-buy';
@@ -67,7 +68,7 @@ export async function runMarketWatchTick({ manual = false } = {}): Promise<{
       }
       state.isMarketWatchRunning = true;
       try {
-        const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: any };
+        const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
         const res = await executeAutoBuy(kmDashboard || null, { manual });
         return { ok: true, boughtCount: res.boughtCount, dealsFound: res.dealsFound ?? 0 };
       } finally {

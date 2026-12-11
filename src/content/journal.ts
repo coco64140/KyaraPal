@@ -1,6 +1,7 @@
 import type { CumulativeStats, HourlyChakraBucket } from '../types/journal';
 import * as cacheModule from './cache';
 import type { PriceInfo, PulledCard, StoredPull } from './types';
+import type { Rarity } from '../types/kyara';
 import { RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
 import { computeNetProceeds } from '../lib/analytics/fees';
 
@@ -266,7 +267,7 @@ export async function recordBestPulls(cards: PulledCard[], packName: string, met
         newEntries.push({
           characterId: cid,
           name: c.name || catalogCard.name || `Carte #${cid}`,
-          rarity: r,
+          rarity: r as Rarity,
           series: c.series || catalogCard.series || 'Autre',
           packName: packName || 'Booster',
           pulledAt: now,

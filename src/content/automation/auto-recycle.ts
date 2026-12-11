@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { state } from '../state';
@@ -31,7 +32,7 @@ export async function recycleCopies(
 }
 
 export async function executeAutoRecycle(
-  dashboard: any,
+  dashboard: DashboardInput,
   ledger?: CardLedger
 ): Promise<{ recycledCards: number; recycledCopies: number; chakraGained: number }> {
   const total = { recycledCards: 0, recycledCopies: 0, chakraGained: 0 };

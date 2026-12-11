@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../types/kyara';
 import { state, loadSettings } from './state';
 import { appendJournal } from './journal';
 import { runAutomationCycle } from './automation/cycle';
@@ -356,7 +357,7 @@ export function setHudStatusText(text: string): void {
   if (meta) meta.textContent = text;
 }
 
-export function updateFloatingHud(dashboard: any = null): void {
+export function updateFloatingHud(dashboard: DashboardInput | null = null): void {
   if (typeof document === 'undefined') return; // headless engine: no HUD
   const dot = document.getElementById('km-hud-dot');
   const meta = document.getElementById('km-hud-meta');
@@ -382,7 +383,7 @@ export function updateFloatingHud(dashboard: any = null): void {
     if (dashboard.me.goldenIn !== undefined && dashboard.me.goldenIn !== null && dashboard.me.goldenIn <= 1) {
       telemetry = ' · 金 Doré';
     } else if (state.currentSettings.renaissanceFocusEnabled && dashboard.renaissance) {
-      telemetry = ` · 転 ${Math.round(dashboard.renaissance.overallPct)}%`;
+      telemetry = ` · 転 ${Math.round(Number(dashboard.renaissance.overallPct))}%`;
     }
     meta.textContent = `${dashboard.me.pseudo} · ${chakra} ◆ · ${freePacks}/10 札 · ${listingsCount}/${maxSlots} 市${telemetry}`;
   } else if (dashboard && !dashboard.authenticated) {

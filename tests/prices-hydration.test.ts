@@ -127,12 +127,12 @@ describe('real price hydration & retroactive bestPulls rehydration', () => {
     const dashboard = await refreshDashboardSnapshot();
 
     expect(dashboard.bestPulls).toHaveLength(1);
-    expect(dashboard.bestPulls[0]).toMatchObject({
+    expect(dashboard.bestPulls?.[0]).toMatchObject({
       characterId: 89,
       name: 'Shinji Ikari',
       medianPrice: 1225
     });
-    expect(dashboard.bestPulls[0]).not.toHaveProperty('isFloorFallback');
+    expect(dashboard.bestPulls?.[0]).not.toHaveProperty('isFloorFallback');
 
     expect(data.kmBestPulls[0]).toMatchObject({
       characterId: 89,

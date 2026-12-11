@@ -1,10 +1,11 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 
 let lastDailyWikiPingDay = '';
 
-export async function executeAutoClaimMissions(dashboard: any): Promise<{ claimed: boolean }> {
+export async function executeAutoClaimMissions(dashboard: DashboardInput): Promise<{ claimed: boolean }> {
   const isEnabled = state.currentSettings.autoClaimMissions ?? state.currentSettings.autoClaimMissionsEnabled;
   if (!isEnabled) {
     return { claimed: false };

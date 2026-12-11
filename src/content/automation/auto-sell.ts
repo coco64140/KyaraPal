@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorCode, errorText } from '../errors';
 import { state } from '../state';
@@ -79,7 +80,7 @@ function evaluateDuplicateFromCache(
   );
 }
 
-export async function executeAutoSell(dashboard: any, ledger?: CardLedger, options: SellOptions = {}): Promise<SellResult> {
+export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLedger, options: SellOptions = {}): Promise<SellResult> {
   const settings = options.mode ? { ...state.currentSettings, autoSellMode: options.mode } : state.currentSettings;
   const result: SellResult = { listedCount: 0, slotsAvailable: 0, repriced: 0, recycledCopies: 0 };
   const book = ledger ?? (await loadCardLedger());

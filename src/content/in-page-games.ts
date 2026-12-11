@@ -101,7 +101,7 @@ export function renderGamesBar(ctx: EnhancerContext): void {
 
   if (arcade) {
     left.append(
-      pill(`Jour : ${arcade.today}/${arcade.dayCap} 🎟`, arcade.today >= arcade.dayCap ? 'owned' : 'gold'),
+      pill(`Jour : ${arcade.today}/${arcade.dayCap} 🎟`, Number(arcade.today) >= Number(arcade.dayCap) ? 'owned' : 'gold'),
       pill(`Semaine : ${arcade.week}/${arcade.weekCap}`),
       pill(`Solde : ${arcade.balance} 🎟`, arcade.canBuyLot ? 'gold' : '')
     );

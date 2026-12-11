@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { state } from '../state';
@@ -365,7 +366,7 @@ async function runLiveBoosterOpeningFlow(
 }
 
 export async function executeAutoOpenBoosters(
-  dashboard: any,
+  dashboard: DashboardInput,
   options?: { backgroundOnly?: boolean }
 ): Promise<{ openedCount: number; newCardsCount: number; targetPack?: BoosterPack; deferredForGame?: boolean }> {
   let boosters = dashboard?.boosters as BoosterRecommendations | undefined;
@@ -444,7 +445,7 @@ export async function executeAutoOpenBoosters(
   const minBatch = Math.max(1, Math.min(10, Number(state.currentSettings.autoOpenMinBatch) || 1));
   const isGaugeFull = Number(dashboard?.me?.freePacks) >= Number(dashboard?.me?.freePacksMax ?? 10);
   const rawGoldenIn = dashboard?.me?.goldenIn;
-  const goldenIn = rawGoldenIn !== null && rawGoldenIn !== undefined && rawGoldenIn !== '' ? Number(rawGoldenIn) : null;
+  const goldenIn = rawGoldenIn !== null && rawGoldenIn !== undefined && (rawGoldenIn as unknown) !== '' ? Number(rawGoldenIn) : null;
   const pity = Number(dashboard?.me?.pity ?? 0);
   const isSniperExact = Boolean(
     (boosters.isGoldenNext && state.currentSettings.autoOpenGoldenSniper !== false) ||

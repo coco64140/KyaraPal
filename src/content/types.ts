@@ -93,7 +93,7 @@ export interface PackOpenResult {
 export interface StoredPull {
   characterId: number;
   name: string;
-  rarity: string;
+  rarity: Rarity;
   series: string;
   packName: string;
   pulledAt: number;

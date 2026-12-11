@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../types/kyara';
 import { kyaraApi } from './api';
 import { runtimeCache } from './cache';
 import { toggleCockpitOverlay } from './overlay';
@@ -8,7 +9,7 @@ export interface EnhancerContext {
   wishlistIds: Set<number>;
   pinnedIds: Set<number>;
   duplicateById: Map<number, any>;
-  dashboard: any;
+  dashboard: DashboardInput | null;
   settings: any;
 }
 
@@ -294,7 +295,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
 
   if (path === '/' && ctx.dashboard?.boosters?.recommendedNew) {
     const rec = ctx.dashboard.boosters.recommendedNew;
-    const me = ctx.dashboard.me || {};
+    const me: NonNullable<DashboardInput['me']> = ctx.dashboard.me || {};
     const { bar, left, actions } = createBar('km-inpage-boosters-bar', '札', 'Booster Sniper');
     left.append(
       pill(`#1 : ${rec.name} (EV ~${rec.expectedChakraValue} ◆ · Nouv. ${rec.probAtLeastOneNewPct}%)`, 'gold'),

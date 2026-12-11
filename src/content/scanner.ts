@@ -5,7 +5,7 @@ import { notifyDesktop } from './utils';
 import { evaluateDeal } from '../lib/analytics/deals';
 import { evaluateWishlistMatch } from '../lib/analytics/wishlist';
 import { mapLimit } from '../lib/concurrency';
-import type { MarketDeal, Rarity, WishlistItem } from '../types/kyara';
+import type { MarketDeal, ProfitableTrade, Rarity, WishlistItem } from '../types/kyara';
 
 type RawFields = Record<string, unknown>;
 
@@ -52,16 +52,6 @@ export interface TradeSpare {
   pinned?: boolean;
 }
 
-export interface TradeSuggestion {
-  listingId: string;
-  seller: string;
-  isWish: boolean;
-  offered: { characterId: number; name: string; rarity: string; median7d: number; isMissing: boolean; isWish: boolean };
-  wanted: { characterId: number; name: string; rarity: string; median7d: number };
-  profit: number;
-  roiPct: number;
-  createdAt: string | null;
-}
 
 const MARKET_PRICE_NEG_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -407,7 +397,7 @@ export async function scanProfitableTrades(
   ownedSet: Set<number>,
   duplicateEntries: TradeSpare[],
   wishlistMap: Map<number, WishlistEntry> = new Map()
-): Promise<TradeSuggestion[]> {
+): Promise<ProfitableTrade[]> {
   try {
     const [baseRes, mythicRes, legRes] = await Promise.all([
       kyaraApi<unknown>('/trades/offers', { auth: true }).catch(() => null),
@@ -467,7 +457,7 @@ export async function scanProfitableTrades(
       await ensureFairPlayPrices(Array.from(priceIdsToLoad), false);
     }
 
-    const profitable: TradeSuggestion[] = [];
+    const profitable: ProfitableTrade[] = [];
     for (const item of rawItems) {
       if (!item || item.isMine || (item.status && item.status !== 'active' && item.status !== 'pending')) continue;
 
@@ -512,7 +502,7 @@ export async function scanProfitableTrades(
           offered: {
             characterId: offeredId,
             name: offeredChar.name || catOffered?.name || `Carte #${offeredId}`,
-            rarity: offeredChar.rarity || catOffered?.rarity || 'C',
+            rarity: (offeredChar.rarity || catOffered?.rarity || 'C') as Rarity,
             median7d: offeredPrice,
             isMissing,
             isWish: Boolean(isWish)
@@ -520,7 +510,7 @@ export async function scanProfitableTrades(
           wanted: {
             characterId: wantedId,
             name: myCard.name,
-            rarity: myCard.rarity,
+            rarity: myCard.rarity as Rarity,
             median7d: myPrice
           },
           profit,

@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../types/kyara';
 import { runtimeCache } from './cache';
 import { renderInPageBars, type EnhancerContext } from './in-page-bars';
 import { annotateActiveMiniGame } from './in-page-games';
@@ -41,7 +42,7 @@ function createBadge(charId: number, ctx: EnhancerContext): { badge: HTMLElement
   return { badge, state };
 }
 
-function buildContext(dashboard: any, wishlist: any[], pinnedCards: number[], settings: any): EnhancerContext {
+function buildContext(dashboard: DashboardInput | null, wishlist: any[], pinnedCards: number[], settings: any): EnhancerContext {
   const ownedIds = new Set<number>();
   if (runtimeCache.ownedIds instanceof Set) {
     for (const cid of runtimeCache.ownedIds) {
@@ -144,7 +145,7 @@ export function setupInPageEnhancer(): () => void {
         'kmPinnedCards',
         'settings'
       ])) as {
-        kmDashboard?: any;
+        kmDashboard?: DashboardInput;
         kmWishlist?: any[];
         kmPinnedCards?: number[];
         settings?: any;

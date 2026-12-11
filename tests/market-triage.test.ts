@@ -247,7 +247,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
         dryRun: false
       };
 
-      const res = await executeAutoRecycle({ duplicates: rawDuplicates }, book);
+      const res = await executeAutoRecycle({ duplicates: rawDuplicates as never }, book);
 
       expect(res.recycledCards).toBe(2);
       expect(res.recycledCopies).toBe(3);

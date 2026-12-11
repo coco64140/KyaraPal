@@ -1,3 +1,4 @@
+import type { DashboardState } from '../types/kyara';
 import { state, loadSettings, restartLoopTimer } from './state';
 import { mountFloatingHud, updateFloatingHud } from './hud';
 import { setupAntiAfkObserver } from './automation/anti-afk';
@@ -16,7 +17,7 @@ async function resolvePackDisplayName(packId?: string, detail?: any): Promise<st
   if (typeof direct === 'string' && direct.trim()) return direct.trim();
   if (packId) {
     try {
-      const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: any };
+      const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
       const all = Array.isArray(kmDashboard?.boosters?.all) ? kmDashboard.boosters.all : [];
       const found = all.find((p: any) => p?.packId === packId || p?.id === packId);
       if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();

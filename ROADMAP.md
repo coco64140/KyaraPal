@@ -34,4 +34,4 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 ## Qualité
 
 - Moteur partagé sur Android : valider sur un vrai téléphone l'interrupteur « Moteur partagé en arrière-plan » (QuickJS), puis en faire le défaut et retirer `NativeKyaraEngine.kt`. Les jeux restent dans leur vue dédiée.
-- Continuer à réduire les `any` (321 restants), surtout le tableau de bord (`dashboard: any` dans `snapshot.ts`, `auto-buy.ts`, `live-opening.ts`) et `boosters.ts`. Déjà typés : `cache.ts`, `scanner.ts` (`RawListing`, `TradeSuggestion`), les tirages (`PulledCard`, `StoredPull`) et les globaux des hôtes (`src/types/globals.d.ts`).
+- Continuer à réduire les `any` (293 restants), surtout `boosters.ts`, `in-page-enhancer.ts`, `messages.ts` et les réponses brutes de `/me/bootstrap` dans `snapshot.ts`. Déjà typés : le tableau de bord (`DashboardState` produit par `snapshot.ts`, `DashboardInput` lu par les étapes du pilote), `cache.ts`, `scanner.ts`, les tirages et les globaux des hôtes (`src/types/globals.d.ts`).

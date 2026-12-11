@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { appendJournal } from '../journal';
@@ -16,7 +17,7 @@ interface BuyOrderCandidate {
   maxBudget?: number;
 }
 
-function collectCandidates(dashboard: any, cap: number): BuyOrderCandidate[] {
+function collectCandidates(dashboard: DashboardInput, cap: number): BuyOrderCandidate[] {
   const seen = new Set<number>();
   const list: BuyOrderCandidate[] = [];
   const push = (c: BuyOrderCandidate) => {
@@ -59,7 +60,7 @@ function collectCandidates(dashboard: any, cap: number): BuyOrderCandidate[] {
 }
 
 export async function scanBuyOrderOpportunities(
-  dashboard: any,
+  dashboard: DashboardInput,
   options: { limit?: number; discountPct?: number } = {}
 ): Promise<BuyOrderOpportunity[]> {
   const [rawColl, myMarket] = await Promise.all([

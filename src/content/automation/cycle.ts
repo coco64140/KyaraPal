@@ -1,3 +1,4 @@
+import type { DashboardInput } from '../../types/kyara';
 import { state, loadSettings } from '../state';
 import { appendJournal } from '../journal';
 import { refreshDashboardSnapshot } from '../snapshot';
@@ -56,7 +57,7 @@ async function settle<T>(run: () => Promise<T>): Promise<PromiseSettledResult<T>
 }
 
 /** Recycling and selling work on disjoint cards; one shared ledger keeps them from spending the same copy twice. */
-async function runMarketStage(dashboard: any, summary: CycleSummary): Promise<boolean> {
+async function runMarketStage(dashboard: DashboardInput, summary: CycleSummary): Promise<boolean> {
   const { autoRecycleEnabled, autoSellEnabled, multiAccountSafeMode } = state.currentSettings;
   const book = await loadCardLedger();
   const sequential = Boolean(multiAccountSafeMode || globalThis.__kmAndroidShimReady);

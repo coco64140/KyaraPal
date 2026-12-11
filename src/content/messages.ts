@@ -1,3 +1,4 @@
+import type { DashboardState } from '../types/kyara';
 import { kyaraApi } from './api';
 import { errorText } from './errors';
 import { state } from './state';
@@ -89,7 +90,7 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:cmd:run-market-watch') {
           // The desktop scheduler sends manual: false; the cockpit button omits it.
           const res = await runMarketWatchTick({ manual: message.manual !== false });
-          const { kmDashboard: dashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: any };
+          const { kmDashboard: dashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
           sendResponse({ ...res, dashboard });
           return;
         }

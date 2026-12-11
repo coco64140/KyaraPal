@@ -109,16 +109,16 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
   const handlePreview = async () => {
     setPreviewing(true);
     try {
-      const res = await (sendCommand({
+      const res = await sendCommand({
         type: 'km:cmd:preview-batch-buy',
         rarity,
         maxUnitPrice,
         qty,
         maxTotalBudget: parsedBudget,
         ...(seriesContext?.characterIds?.length ? { characterIds: seriesContext.characterIds } : {})
-      } as any) as Promise<any>);
+      });
       if (res?.ok && res.preview) {
-        setPreview(res.preview as BatchMissingPreview);
+        setPreview(res.preview);
         if (res.preview.totalFound === 0) onToast(`Aucune carte manquante trouvée ≤ ${maxUnitPrice} ◆ (augmente le prix max).`);
       } else onToast(res?.error || 'Erreur lors de la prévisualisation du lot');
     } finally { setPreviewing(false); }
@@ -128,7 +128,7 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
     setBuying(true);
     onToast('Exécution de l’achat par lot en cours…');
     try {
-      const res = await (sendCommand({
+      const res = await sendCommand({
         type: 'km:cmd:execute-batch-buy',
         rarity,
         maxUnitPrice,
@@ -137,7 +137,7 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
         listingIds: preview?.items.map((item) => item.listingId),
         ignoreReserve: true,
         ...(seriesContext?.characterIds?.length ? { characterIds: seriesContext.characterIds } : {})
-      } as any) as Promise<any>);
+      });
       if (res?.ok) {
         const boughtCount = res.result?.boughtCount ?? res.boughtCount ?? 0;
         const totalSpent = res.result?.totalSpent ?? res.totalSpent ?? 0;

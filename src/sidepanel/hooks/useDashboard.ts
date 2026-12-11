@@ -12,7 +12,8 @@ const READ_ONLY_COMMANDS = new Set([
 ]);
 
 function getCommandLockKey(cmd: ExtensionCommand): string {
-  const c = cmd as any;
+  // Only some commands carry these targets; the rest fall back to the bare type.
+  const c = cmd as { listingId?: string; characterId?: number; packId?: string; rarity?: string };
   const target = c.listingId ?? c.characterId ?? c.packId ?? c.rarity ?? '';
   return `${cmd.type}:${target}`;
 }
@@ -70,7 +71,8 @@ export function useDashboard() {
     let dashboardChanged = false;
     let pinsChanged = false;
     let active = true;
-    void chrome.storage.local.get(['kmDashboard', 'kmPinnedCards']).then((stored: any) => {
+    void chrome.storage.local.get(['kmDashboard', 'kmPinnedCards']).then((raw) => {
+      const stored = raw as { kmDashboard?: DashboardState; kmPinnedCards?: unknown };
       if (!active) return;
       if (!dashboardChanged && stored.kmDashboard) {
         setDashboard(stored.kmDashboard as DashboardState);

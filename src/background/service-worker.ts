@@ -24,7 +24,30 @@ const WORKER_GAMES_INFLIGHT_TTL_MS = 8 * 60 * 1000;
 const WORKER_GAMES_INFLIGHT_KEY = 'kmWorkerGamesInFlightAt';
 let workerGamesInFlight = false;
 let workerGamesActiveCount = 0;
-let activeWorkerGamesRun: Promise<any> | null = null;
+/** Reply relayed from a Kyara tab: `ok`/`error`, plus command-specific fields. */
+interface TabResponse {
+  [key: string]: unknown;
+  ok?: boolean;
+  error?: string;
+  arcade?: { blocked?: unknown; today?: number; dayCap?: number; week?: number; weekCap?: number } | null;
+  blocked?: unknown;
+}
+
+/** Message sent to the service worker by the side panel or a content script. */
+interface BgMessage {
+  [key: string]: unknown;
+  type: string;
+  includeRemote?: unknown;
+  bypassThrottle?: unknown;
+  settings?: Partial<KyaraSettings>;
+  title?: string;
+  message?: string;
+  idPrefix?: string;
+  manual?: unknown;
+  gameId?: string;
+}
+
+let activeWorkerGamesRun: Promise<TabResponse> | null = null;
 let pendingDedicatedTabClose = false;
 let lastWorkerGamesShouldClose = false;
 
@@ -128,7 +151,7 @@ async function isWorkerGamesInFlight(): Promise<boolean> {
   return Boolean(workerGamesInFlight || activeWorkerGamesRun || workerGamesActiveCount > 0);
 }
 
-function runDedicatedGamesFarm(payload: any, targetGame?: string): Promise<any> {
+function runDedicatedGamesFarm(payload: object, targetGame?: string): Promise<TabResponse> {
   workerGamesActiveCount += 1;
   workerGamesInFlight = true;
   const previousRun = activeWorkerGamesRun;
@@ -162,22 +185,22 @@ function runDedicatedGamesFarm(payload: any, targetGame?: string): Promise<any> 
   return run;
 }
 
-async function sendToGameWorkerTab(payload: any, targetGame?: string): Promise<any> {
+async function sendToGameWorkerTab(payload: object, targetGame?: string): Promise<TabResponse> {
   const workerTabId = await ensureGameWorkerTab(injectContentScriptIfNeeded, targetGame);
   if (workerTabId === null) {
     return { ok: false, error: "Impossible d'ouvrir l'onglet dédié Salle de Jeux." };
   }
   try {
-    return (await chrome.tabs.sendMessage(workerTabId, payload)) || { ok: false, error: 'Réponse vide de la Salle de Jeux.' };
+    return (await chrome.tabs.sendMessage<object, TabResponse | undefined>(workerTabId, payload)) || { ok: false, error: 'Réponse vide de la Salle de Jeux.' };
   } catch {
     return { ok: false, error: 'Connexion interrompue avec l’onglet dédié Salle de Jeux.' };
   }
 }
 
 async function sendToKyaraTab(
-  payload: any,
+  payload: object,
   { focusTab = false, preferNonGame = false }: { focusTab?: boolean; preferNonGame?: boolean } = {}
-): Promise<any> {
+): Promise<TabResponse> {
   const tabs = await findKyaraTabs({ preferNonGame });
   if (!tabs.length) {
     return {
@@ -194,7 +217,7 @@ async function sendToKyaraTab(
   }
   try {
     // Deliver once. A lost response may follow a successful purchase or recycle.
-    return await chrome.tabs.sendMessage(tab.id!, payload) || { ok: false, error: 'Réponse vide de Kyara.' };
+    return await chrome.tabs.sendMessage<object, TabResponse | undefined>(tab.id!, payload) || { ok: false, error: 'Réponse vide de Kyara.' };
   } catch {
     return { ok: false, error: 'Connexion interrompue. Vérifie le résultat dans Kyara avant de relancer cette action.' };
   }
@@ -285,7 +308,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     return;
   }
 
-  const tasks: Array<Promise<any>> = [
+  const tasks: Array<Promise<unknown>> = [
     sendToKyaraTab({ type: 'km:alarm-tick' }, { preferNonGame: true })
   ];
 
@@ -346,7 +369,8 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
 
 let settingsQueue = Promise.resolve();
 
-chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.MessageSender, sendResponse: (res: any) => void) => {
+chrome.runtime.onMessage.addListener((raw: unknown, sender: chrome.runtime.MessageSender, sendResponse: (res: unknown) => void) => {
+  const message = raw as BgMessage | null;
   void (async () => {
     try {
       if (!message || typeof message.type !== 'string') {
@@ -365,7 +389,7 @@ chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.Messa
       }
       if (message.type === 'km:update-apply') {
         await applyPendingUpdate();
-        const { kmUpdate } = (await chrome.storage.local.get('kmUpdate')) as { kmUpdate?: any };
+        const { kmUpdate } = (await chrome.storage.local.get('kmUpdate')) as { kmUpdate?: UpdateState };
         sendResponse({ ok: true, kmUpdate });
         return;
       }
@@ -387,13 +411,13 @@ chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.Messa
       if (message.type === 'km:open-sidepanel') {
         const windowId = sender?.tab?.windowId;
         if (windowId !== undefined) {
-          await (chrome.sidePanel as any).open({ windowId });
+          await chrome.sidePanel.open({ windowId });
           sendResponse({ ok: true });
           return;
         }
         const focused = await chrome.windows.getLastFocused();
         if (focused?.id !== undefined) {
-          await (chrome.sidePanel as any).open({ windowId: focused.id });
+          await chrome.sidePanel.open({ windowId: focused.id });
         }
         sendResponse({ ok: true });
         return;

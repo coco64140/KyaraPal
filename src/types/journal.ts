@@ -19,7 +19,7 @@ export interface JournalItem {
   ts: number;
   type: JournalType;
   message: string;
-  details?: Record<string, any> | null;
+  details?: Record<string, unknown> | BuyHistoryItem | null;
 }
 
 export interface BuyHistoryItem {

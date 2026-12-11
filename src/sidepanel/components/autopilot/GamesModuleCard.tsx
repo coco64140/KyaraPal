@@ -48,18 +48,18 @@ export const GamesModuleCard: React.FC<GamesModuleCardProps> = ({
   const dedicatedTab = settings.autoGamesDedicatedTab !== false;
 
   const handleCloseGamesTab = async () => {
-    const res = await (sendCommand({ type: 'km:cmd:close-games-tab' } as any) as Promise<any>);
+    const res = await sendCommand({ type: 'km:cmd:close-games-tab' });
     onToast(res?.closed ? 'Onglet dédié Salle de Jeux fermé.' : 'Aucun onglet dédié Salle de Jeux ouvert.');
   };
 
   const handleFocusGamesTab = async () => {
-    await sendCommand({ type: 'km:cmd:focus-games-tab' } as any);
+    await sendCommand({ type: 'km:cmd:focus-games-tab' });
   };
 
   const handleFarmNow = async () => {
     setFarming(true);
     onToast('Farm Salle de Jeux en cours…');
-    const res = await (sendCommand({ type: 'km:cmd:run-games-farm', gameId: settings.autoGamesTargetGame || 'all' } as any) as Promise<any>);
+    const res = await sendCommand({ type: 'km:cmd:run-games-farm', gameId: settings.autoGamesTargetGame || 'all' });
     setFarming(false);
     if (res?.ok) {
       const played = res.playedGames ?? 0;

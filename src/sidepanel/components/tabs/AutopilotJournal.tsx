@@ -33,9 +33,8 @@ function escapeCsvCell(val: unknown): string {
 function downloadCsvFile(filename: string, rows: Array<JournalItem | BuyHistoryItem>): void {
   const header = ['Date', 'Type', 'Message', 'Carte', 'Rarete', 'Prix'].map(escapeCsvCell).join(';');
   const lines = rows.map((item) => {
-    const anyItem = item as any;
     const type = 'type' in item ? item.type : 'buy';
-    const d = anyItem.details || anyItem;
+    const d = (('details' in item && item.details) || item) as { name?: unknown; rarity?: unknown; price?: unknown };
     return [
       new Date(item.ts).toISOString(),
       type,

@@ -80,9 +80,9 @@ export function evaluateWishlistMatch(
     name?: string;
     series?: string;
     rarity?: string;
-    maxBudget?: unknown;
-    budget?: unknown;
-    budgetChakra?: unknown;
+    maxBudget?: number | string | null;
+    budget?: number | string | null;
+    budgetChakra?: number | string | null;
     autoBuy?: boolean;
   } | null | undefined,
   listing: ApiListing | null | undefined,

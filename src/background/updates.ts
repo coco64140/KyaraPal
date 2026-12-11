@@ -42,7 +42,7 @@ function waitForStagedUpdate(timeoutMs = STAGED_UPDATE_WAIT_MS): Promise<boolean
 }
 
 export function isCwsManaged(): boolean {
-  return Boolean((chrome.runtime?.getManifest?.() as any)?.update_url);
+  return Boolean(chrome.runtime?.getManifest?.()?.update_url);
 }
 
 export function getCwsStoreUrl(): string | undefined {
@@ -97,7 +97,7 @@ async function checkGithubLatestRelease(): Promise<{ version: string; releaseUrl
         ...(controller ? { signal: controller.signal } : {})
       });
       if (!res.ok) return null;
-      const data: any = await res.json();
+      const data = (await res.json()) as { tag_name?: string; name?: string; body?: unknown; html_url?: unknown } | null;
       const rawTag = String(data?.tag_name || data?.name || '').trim();
       const cleanVersion = rawTag.replace(/^v/i, '');
       if (!/^\d+\.\d+\.\d+/.test(cleanVersion)) return null;

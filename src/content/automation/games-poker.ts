@@ -42,7 +42,7 @@ function normalizeName(value: unknown): string {
 }
 
 /** Catalog entries may carry extra card stats used by the poker solver. */
-type PokerCatalogEntry = CatalogItem & { pow?: unknown; power?: unknown; family?: unknown };
+type PokerCatalogEntry = CatalogItem & { pow?: unknown; power?: unknown; family?: string };
 
 function lookupCatalogEntry(
   cardId: number | null,

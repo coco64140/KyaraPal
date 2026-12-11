@@ -150,7 +150,7 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
   const handleCancelBlocking = async () => {
     setCancelingBlocking(true);
     try {
-      const res = await (sendCommand({ type: 'km:cmd:cancel-rebirth-blocking-listings' } as any) as Promise<any>);
+      const res = await sendCommand({ type: 'km:cmd:cancel-rebirth-blocking-listings' });
       if (res?.ok) {
         onToast?.(`${res.cancelledCount ?? res.canceledCount ?? blockingListingsCount} annonce(s) C/U/R/E retirée(s)`);
         onRefresh?.();

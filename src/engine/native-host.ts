@@ -25,7 +25,37 @@ export interface KmNative {
 
 const KYARA_ORIGIN = 'https://kyara.games';
 
-export function installNativeHost(g: any): void {
+/** The globals this host reads or replaces; everything else on the global object is left alone. */
+export interface HostGlobals {
+  __kmNative?: KmNative;
+  __kmHost?: unknown;
+  fetch?: unknown;
+  setTimeout?: unknown;
+  clearTimeout?: unknown;
+  setInterval?: unknown;
+  clearInterval?: unknown;
+  localStorage?: unknown;
+  chrome?: unknown;
+  crypto?: { randomUUID?: () => string };
+  performance?: { now(): number };
+  console?: unknown;
+}
+
+interface NativeFetchResult {
+  error?: string;
+  status?: unknown;
+  headers?: Record<string, string>;
+  body?: unknown;
+}
+
+interface NativeAuth {
+  token?: string;
+  deviceId?: string;
+  pass?: string;
+  passExpiresAt?: unknown;
+}
+
+export function installNativeHost(g: HostGlobals): void {
   const native: KmNative | undefined = g.__kmNative;
   if (!native) return;
 
@@ -38,14 +68,15 @@ export function installNativeHost(g: any): void {
       const p = pendingFetch.get(id);
       if (!p) return;
       pendingFetch.delete(id);
-      let result: any;
+      let result: NativeFetchResult;
       try { result = JSON.parse(resultJson); } catch { result = { error: 'Réponse native illisible' }; }
-      if (result?.error || typeof result?.status !== 'number') { p.reject(new Error(String(result?.error || 'Requête échouée'))); return; }
+      const status = result?.status;
+      if (result?.error || typeof status !== 'number') { p.reject(new Error(String(result?.error || 'Requête échouée'))); return; }
       const headers: Record<string, string> = result.headers || {};
       const body = typeof result.body === 'string' ? result.body : '';
       p.resolve({
-        status: result.status,
-        ok: result.status >= 200 && result.status < 300,
+        status,
+        ok: status >= 200 && status < 300,
         headers: { get: (name: string) => headers[name.toLowerCase()] ?? null },
         text: async () => body,
         json: async () => JSON.parse(body)
@@ -58,7 +89,7 @@ export function installNativeHost(g: any): void {
     }
   };
 
-  g.fetch = (url: string, init: any = {}) => new Promise((resolve, reject) => {
+  g.fetch = (url: string, init: { method?: string; headers?: unknown; body?: unknown } = {}) => new Promise((resolve, reject) => {
     const id = nextId++;
     pendingFetch.set(id, { resolve, reject });
     const absolute = /^https?:/i.test(url) ? url : KYARA_ORIGIN + (url.startsWith('/') ? url : '/' + url);
@@ -77,7 +108,7 @@ export function installNativeHost(g: any): void {
   g.setInterval ??= () => 0; // the engine never relies on intervals headless; the service drives the cycle
   g.clearInterval ??= () => {};
 
-  const auth = (): any => { try { return JSON.parse(native.auth()) || {}; } catch { return {}; } };
+  const auth = (): NativeAuth => { try { return (JSON.parse(native.auth()) as NativeAuth | null) || {}; } catch { return {}; } };
   g.localStorage = {
     getItem(key: string): string | null {
       const a = auth();
@@ -92,7 +123,7 @@ export function installNativeHost(g: any): void {
 
   const listeners = new Set<(changes: Record<string, unknown>, area: string) => void>();
   const makeArea = (area: string) => {
-    const read = (): Record<string, any> => { try { return JSON.parse(native.storageGet(area)) || {}; } catch { return {}; } };
+    const read = (): Record<string, unknown> => { try { return (JSON.parse(native.storageGet(area)) as Record<string, unknown> | null) || {}; } catch { return {}; } };
     return {
       async get(keys?: string | string[] | Record<string, unknown> | null) {
         const all = read();
@@ -121,7 +152,10 @@ export function installNativeHost(g: any): void {
     storage: {
       local: makeArea('local'),
       session: makeArea('session'),
-      onChanged: { addListener: (f: any) => listeners.add(f), removeListener: (f: any) => listeners.delete(f) }
+      onChanged: {
+        addListener: (f: (changes: Record<string, unknown>, area: string) => void) => listeners.add(f),
+        removeListener: (f: (changes: Record<string, unknown>, area: string) => void) => listeners.delete(f)
+      }
     },
     runtime: {
       id: 'kyarapal-headless',

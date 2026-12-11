@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { DashboardState, MarketDeal, ProfitableTrade, Rarity, SeriesProgress } from '../../../types/kyara';
+import type { CommandResponse } from '../../../types/messages';
 import { DEFAULT_SETTINGS, type KyaraSettings } from '../../../types/settings';
 import { RarityPill } from '../common/RarityPill';
 import { RenaissancePanel } from '../market/RenaissancePanel';
@@ -17,7 +18,7 @@ export interface MarketTabProps {
   onUpdateSettings?: (partial: Partial<KyaraSettings>) => void;
   onToast: (msg: string) => void;
   onRefresh: () => void;
-  onScanDeals?: () => Promise<any>;
+  onScanDeals?: () => Promise<CommandResponse | undefined>;
 }
 
 type MarketSubTab = 'deals' | 'batch' | 'series' | 'orders';

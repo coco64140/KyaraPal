@@ -54,9 +54,9 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
     setScanning(true);
     onToast(`Scan des ordres d'achat (-${discountPct}%)…`);
     try {
-      const res = await (sendCommand({ type: 'km:cmd:scan-buy-orders', discountPct } as any) as Promise<any>);
+      const res = await sendCommand({ type: 'km:cmd:scan-buy-orders', discountPct });
       if (res?.ok) {
-        const list = Array.isArray(res.opportunities) ? (res.opportunities as BuyOrderOpportunity[]) : [];
+        const list = Array.isArray(res.opportunities) ? res.opportunities : [];
         setOpportunities(list);
         onToast(list.length > 0 ? `${list.length} offre(s) passive(s) prête(s)` : 'Aucune offre passive trouvée sous cette remise.');
       } else onToast(res?.error || 'Impossible de scanner les ordres d’achat');
@@ -66,9 +66,9 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
   const handlePlaceSingle = async (op: BuyOrderOpportunity) => {
     setPlacingId(op.characterId);
     try {
-      const res = await (sendCommand({
+      const res = await sendCommand({
         type: 'km:cmd:place-buy-order', characterId: op.characterId, price: op.suggestedBid, name: op.name
-      } as any) as Promise<any>);
+      });
       if (res?.ok) {
         setOpportunities((prev) => prev.filter((item) => item.characterId !== op.characterId));
         onToast(`Ordre placé : ${op.name} à ${op.suggestedBid} ◆`);
@@ -81,10 +81,10 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
     if (opportunities.length === 0) return;
     setPlacingBatch(true);
     try {
-      const res = await (sendCommand({
+      const res = await sendCommand({
         type: 'km:cmd:place-batch-buy-orders',
         orders: opportunities.map((op) => ({ characterId: op.characterId, price: op.suggestedBid, name: op.name }))
-      } as any) as Promise<any>);
+      });
       if (res?.ok) {
         const r = res.result ?? res;
         const placedCount = r?.placedCount ?? 0;

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { WishlistItem, WishlistSuggestion, DuplicateCard, MarketDeal } from '../../../types/kyara';
+import type { CommandResponse } from '../../../types/messages';
 import { RarityPill } from '../common/RarityPill';
 import { t } from '../../../lib/i18n';
 import { sendCommand } from '../../hooks/useDashboard';
@@ -9,10 +10,29 @@ export interface WishlistTabProps {
   suggestions: WishlistSuggestion[];
   duplicates: DuplicateCard[];
   deals: MarketDeal[];
-  onAddWish: (item: { characterId: number; name: string; series?: string; rarity?: string; budgetChakra?: number; autoBuy?: boolean }) => Promise<any>;
-  onRemoveWish: (characterId: number) => Promise<any>;
+  onAddWish: (item: { characterId: number; name: string; series?: string; rarity?: string; budgetChakra?: number; autoBuy?: boolean }) => Promise<CommandResponse>;
+  onRemoveWish: (characterId: number) => Promise<CommandResponse>;
   onToast: (msg: string) => void;
   onRefresh: () => void;
+}
+
+/** Any card-shaped entry the autocomplete can draw from. */
+interface CardSource {
+  characterId?: number;
+  id?: number | string;
+  name?: string;
+  series?: string;
+  rarity?: string;
+  referenceMedian?: number | null;
+  refMedian?: number | null;
+}
+
+interface AutocompleteItem {
+  characterId: number;
+  name: string;
+  series: string;
+  rarity: string;
+  refMedian: number;
 }
 
 const FlameIcon: React.FC = () => (
@@ -27,20 +47,21 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
   const [search, setSearch] = useState('');
   const [budget, setBudget] = useState<string>('');
   const [autoBuy, setAutoBuy] = useState(false);
-  const [selectedChar, setSelectedChar] = useState<any>(null);
+  const [selectedChar, setSelectedChar] = useState<AutocompleteItem | null>(null);
   const [showAuto, setShowAuto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [buyingId, setBuyingId] = useState<string | null>(null);
-  const [catalogList, setCatalogList] = useState<any[]>([]);
+  const [catalogList, setCatalogList] = useState<CardSource[]>([]);
 
   React.useEffect(() => {
-    void chrome.storage?.local?.get('kmCatalogCache').then((stored: any) => {
+    void chrome.storage?.local?.get('kmCatalogCache').then((raw) => {
+      const stored = raw as { kmCatalogCache?: { list?: CardSource[] } } | undefined;
       if (Array.isArray(stored?.kmCatalogCache?.list)) setCatalogList(stored.kmCatalogCache.list);
     });
     const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area === 'local' && changes.kmCatalogCache) {
-        const cached = changes.kmCatalogCache.newValue as { list?: any[] };
+        const cached = changes.kmCatalogCache.newValue as { list?: CardSource[] } | undefined;
         setCatalogList(Array.isArray(cached?.list) ? cached.list : []);
       }
     };
@@ -51,8 +72,8 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
   const autocompleteList = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (q.length < 2) return [];
-    const map = new Map<number, any>();
-    const addList = (items: any[]) => {
+    const map = new Map<number, AutocompleteItem>();
+    const addList = (items: ReadonlyArray<CardSource>) => {
       for (const item of items) {
         const id = Number(item.characterId || item.id);
         const name = item.name;
@@ -76,7 +97,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
       .slice(0, 8);
   }, [search, suggestions, duplicates, deals, catalogList]);
 
-  const handleSelectAutocomplete = (item: any) => {
+  const handleSelectAutocomplete = (item: AutocompleteItem) => {
     setSelectedChar(item);
     setSearch(item.name);
     if (!budget) setBudget(String(item.refMedian || 50));

@@ -4,7 +4,7 @@ type LockCallback<T> = (lock: { name: string } | null) => Promise<T> | T;
  * Minimal Web Locks (navigator.locks.request) for hosts without it: exclusive locks per name,
  * queued in order, with `ifAvailable` handing `null` to the callback when the lock is held.
  */
-export function installLocksPolyfill(g: { navigator?: any }): void {
+export function installLocksPolyfill(g: { navigator?: { locks?: { request?: unknown } } }): void {
   if (g.navigator?.locks?.request) return;
   const tails = new Map<string, Promise<void>>();
   const held = new Set<string>();

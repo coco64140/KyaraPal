@@ -19,7 +19,8 @@ function isKyaraUrl(url?: string): boolean {
 async function readStoredWorkerTabId(): Promise<number | null> {
   if (cachedWorkerTabId !== null) return cachedWorkerTabId;
   try {
-    const session = (chrome.storage as any)?.session;
+    // Optional chaining: session storage is missing in some contexts (older Chrome, tests).
+    const session = chrome.storage?.session as chrome.storage.StorageArea | undefined;
     if (!session?.get) return null;
     const stored = await session.get(WORKER_TAB_STORAGE_KEY);
     const id = Number(stored?.[WORKER_TAB_STORAGE_KEY]);
@@ -36,7 +37,7 @@ async function readStoredWorkerTabId(): Promise<number | null> {
 async function persistWorkerTabId(tabId: number | null): Promise<void> {
   cachedWorkerTabId = tabId;
   try {
-    const session = (chrome.storage as any)?.session;
+    const session = chrome.storage?.session as chrome.storage.StorageArea | undefined;
     if (!session) return;
     if (tabId === null) {
       await session.remove?.(WORKER_TAB_STORAGE_KEY);

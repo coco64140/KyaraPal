@@ -54,9 +54,9 @@ export function parseSettingsBackup(raw: unknown): {
         (item): item is WishlistItem =>
           Boolean(item) &&
           typeof item === 'object' &&
-          typeof (item as any).characterId === 'number' &&
-          Number.isFinite((item as any).characterId) &&
-          typeof (item as any).name === 'string'
+          typeof (item as { characterId?: unknown }).characterId === 'number' &&
+          Number.isFinite((item as { characterId?: unknown }).characterId) &&
+          typeof (item as { name?: unknown }).name === 'string'
       )
     : undefined;
   const pinnedCards = Array.isArray(obj.pinnedCards)

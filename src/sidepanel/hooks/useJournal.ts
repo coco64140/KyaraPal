@@ -55,7 +55,8 @@ export function useCumulativeStats() {
   const [stats, setStats] = useState<CumulativeStats>(DEFAULT_CUMULATIVE_STATS);
 
   useEffect(() => {
-    void chrome.storage.local.get('kmCumulativeStats').then((stored: any) => {
+    void chrome.storage.local.get('kmCumulativeStats').then((raw) => {
+      const stored = raw as { kmCumulativeStats?: CumulativeStats };
       if (stored.kmCumulativeStats) {
         setStats({ ...DEFAULT_CUMULATIVE_STATS, ...(stored.kmCumulativeStats as CumulativeStats) });
       }

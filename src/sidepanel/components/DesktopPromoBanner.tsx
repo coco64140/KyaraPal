@@ -18,14 +18,14 @@ export function detectDesktopPlatformLabel(userAgent?: string): 'macOS' | 'Windo
 export interface ExtensionMigrationPayload {
   format: 'km-extension-migration-v1';
   exportedAt: number;
-  settings: Record<string, any>;
+  settings: Record<string, unknown>;
   pinnedCards: number[];
-  wishlist: any[];
+  wishlist: unknown[];
 }
 
 /** Builds a clean JSON migration bundle for importing Chrome extension settings into Desktop. */
-export function buildExtensionMigrationPayload(storageData: Record<string, any>): ExtensionMigrationPayload {
-  const settings = storageData?.settings && typeof storageData.settings === 'object' ? storageData.settings : {};
+export function buildExtensionMigrationPayload(storageData: Record<string, unknown>): ExtensionMigrationPayload {
+  const settings = (storageData?.settings && typeof storageData.settings === 'object' ? storageData.settings : {}) as Record<string, unknown>;
   const pinnedCards = Array.isArray(storageData?.kmPinnedCards)
     ? storageData.kmPinnedCards.map(Number).filter((n) => Number.isFinite(n) && n > 0)
     : [];
@@ -84,7 +84,7 @@ export const DesktopPromoBanner: React.FC = () => {
       return () => { active = false; };
     }
     void Promise.resolve(storage.get(DESKTOP_BANNER_STORAGE_KEY))
-      .then((res: any) => {
+      .then((res: Record<string, unknown> | undefined) => {
         if (!active) return;
         setDismissed(Boolean(res?.[DESKTOP_BANNER_STORAGE_KEY]));
         setReady(true);

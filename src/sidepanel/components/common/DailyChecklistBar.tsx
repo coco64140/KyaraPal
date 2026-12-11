@@ -24,7 +24,7 @@ export const DailyChecklistBar: React.FC<DailyChecklistBarProps> = ({
         dashboard?.me?.goldenIn !== undefined &&
         dashboard.me.goldenIn <= 1)
   );
-  const missionsCount = Number((dashboard as any)?.claimableMissions ?? 0);
+  const missionsCount = Number(dashboard?.claimableMissions ?? 0);
   const renEnabled = Boolean(dashboard?.renaissance?.enabled);
   const blockingCount = renEnabled
     ? Number(dashboard?.renaissance?.blockingListingsCount ?? 0)

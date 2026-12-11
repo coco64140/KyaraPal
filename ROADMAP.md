@@ -22,6 +22,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - `DashboardScreen.kt` découpé en 4 fichiers. `App.tsx` ne fait plus que 493 lignes.
 - Erreurs de l'API typées (`KyaraApiError`, `src/content/errors.ts`) à la place des `catch (err: any)` : 472 `any` ramenés à 439.
 - Moteur TypeScript sans page (`src/engine/`) : le même cycle que l'extension et le bureau tourne sans DOM sur une petite API native. Testé contre le faux kyara.games ; branché sur Android via QuickJS (`QuickJsKyaraEngine.kt`), derrière un interrupteur désactivé par défaut.
+- Plus aucun `any` dans l'extension et le moteur (`src/`) : 439 ramenés à 0, et `no-explicit-any` passe en erreur sur `src/` pour empêcher leur retour. `kyaraApi` renvoie `unknown` par défaut, chaque appel déclare la forme attendue (`ApiListing`, `CollectionEntry`, `ChakraBootstrap`, `WalletResponse`...).
 
 ## Avant la première release
 
@@ -34,4 +35,4 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 ## Qualité
 
 - Moteur partagé sur Android : valider sur un vrai téléphone l'interrupteur « Moteur partagé en arrière-plan » (QuickJS), puis en faire le défaut et retirer `NativeKyaraEngine.kt`. Les jeux restent dans leur vue dédiée.
-- Continuer à réduire les `any` (277 restants), surtout `in-page-enhancer.ts`, `messages.ts` et les réponses brutes de `/me/bootstrap` dans `snapshot.ts`. Déjà typés : `boosters.ts` (`RawPack`, `PackUser`), le tableau de bord (`DashboardState` produit par `snapshot.ts`, `DashboardInput` lu par les étapes du pilote), `cache.ts`, `scanner.ts`, les tirages et les globaux des hôtes (`src/types/globals.d.ts`).
+- Réduire les `any` de l'application desktop (`desktop/src`, 112 restants), comme pour l'extension.

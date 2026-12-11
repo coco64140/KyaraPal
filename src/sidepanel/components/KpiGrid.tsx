@@ -8,7 +8,7 @@ export interface KpiGridProps {
 }
 
 export const KpiGrid: React.FC<KpiGridProps> = ({ dashboard, maxListings }) => {
-  const me = dashboard?.me as any;
+  const me = dashboard?.me;
   const chakra = me?.chakra ?? 0;
   const chakraFmt = me?.chakra !== undefined ? new Intl.NumberFormat('fr-FR').format(me.chakra) : '0';
   const chakraHeld = typeof me?.chakraHeld === 'number' ? me.chakraHeld : 0;

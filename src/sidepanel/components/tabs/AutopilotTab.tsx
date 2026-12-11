@@ -124,7 +124,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
   const handleRunMarketWatch = async () => {
     setActingWatch(true);
     onToast('Observation & achat marché en cours…');
-    const res = await (sendCommand({ type: 'km:cmd:run-market-watch' } as any) as Promise<any>);
+    const res = await sendCommand({ type: 'km:cmd:run-market-watch' });
     setActingWatch(false);
     if (res?.ok) {
       const bought = res.boughtCount ?? 0;
@@ -133,7 +133,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
     } else if (res?.error) onToast(res.error);
   };
 
-  const mw = (dashboard as any)?.marketWatch;
+  const mw = dashboard?.marketWatch;
   const radarDeals = typeof mw?.dealsFound === 'number' ? mw.dealsFound : dealsCount;
   const sellSummary = `${activeRhythmLabel} · ${sellCount} doublons (+${sellNet} ◆)`;
   const recycleSummary = `${(settings.autoRecycleRarities || ['C', 'U', 'R']).join(', ')} · ${recCount} à recycler`;

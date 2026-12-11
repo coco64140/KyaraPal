@@ -2,7 +2,7 @@ import type {
   DashboardState, DuplicateCard, MarketDeal, ProfitableTrade, BoosterRecommendations,
   BoosterPack, WishlistItem, WishlistSuggestion, AutopilotPullRecord, Rarity, MarketListing,
   RenaissanceSummary, RarityProgress, BatchMissingPreview, BatchMissingPreviewItem,
-  SeriesProgress, BuyOrderOpportunity
+  SeriesProgress, BuyOrderOpportunity, MarketWatchTelemetry, ArcadeSummary
 } from '../types/kyara';
 import { DEFAULT_SETTINGS, type KyaraSettings } from '../types/settings';
 import type { CumulativeStats, HourlyChakraBucket, JournalItem } from '../types/journal';
@@ -179,7 +179,9 @@ const mockSettings: KyaraSettings & { sellPace?: string } = {
 const renOwnedState: Record<Rarity, number> = { C: 1120, U: 890, R: 410, E: 210, L: 62, M: 14 };
 const mockRenaissance = buildRenaissance(renOwnedState, {}, ['C', 'R'], true);
 
-const mockDashboard: DashboardState & { marketWatch?: any } = {
+type PreviewDashboard = DashboardState & { me: typeof mockMe; arcade: ArcadeSummary; marketWatch?: MarketWatchTelemetry };
+
+const mockDashboard: PreviewDashboard = {
   authenticated: true, me: mockMe, collectionStats: mockCollectionStats, duplicates: mockDuplicates, activeListings: mockActiveListings,
   deals: mockDeals, trades: mockTrades, boosters: mockBoosters, wishlist: mockWishlist, wishlistSuggestions: mockWishlistSuggestions,
   bestPulls: mockBestPulls, pinnedCards: [1001], renaissance: mockRenaissance, seriesProgress: mockSeriesProgress,
@@ -187,7 +189,20 @@ const mockDashboard: DashboardState & { marketWatch?: any } = {
   marketWatch: { active: true, lastScanAt: now - 8000, scannedListings: 142, dealsFound: 8, boughtLastTick: 0, totalBoughtSession: 3 }, updatedAt: now
 };
 
-const store: Record<string, any> = {
+/** Fake chrome.storage.local: the keys the preview mutates are typed, the rest stay opaque. */
+interface PreviewStore {
+  [key: string]: unknown;
+  kmDashboard: PreviewDashboard;
+  settings: typeof mockSettings;
+  kmCumulativeStats: CumulativeStats;
+  kmJournal: JournalItem[];
+  kmWishlist: WishlistItem[];
+  kmBestPulls: AutopilotPullRecord[];
+  kmPinnedCards?: number[];
+  kmUpdate?: { status?: string; [key: string]: unknown };
+}
+
+const store: PreviewStore = {
   kmDashboard: mockDashboard, 'km:dashboard': mockDashboard, settings: mockSettings, kmSettings: mockSettings, 'km:settings': mockSettings,
   kmCumulativeStats: mockCumulativeStats, 'km:cumulative_stats': mockCumulativeStats, kmJournal: mockJournal, 'km:activity_journal': mockJournal,
   kmWishlist: mockWishlist, 'km:wishlist': mockWishlist, kmBestPulls: mockBestPulls, 'km:best_pulls': mockBestPulls,
@@ -196,17 +211,18 @@ const store: Record<string, any> = {
 
 const storageListeners = new Set<(changes: Record<string, chrome.storage.StorageChange>, area: string) => void>();
 
-function notifyStorage(patch: Record<string, any>) {
+function notifyStorage(patch: Partial<PreviewStore>) {
   const changes: Record<string, chrome.storage.StorageChange> = {};
+  const raw = store as Record<string, unknown>; // writes mirror every key alias, typed or not
   for (const [k, v] of Object.entries(patch)) {
-    changes[k] = { oldValue: store[k], newValue: v };
-    store[k] = v;
-    if (k === 'kmDashboard' || k === 'km:dashboard') { store.kmDashboard = v; store['km:dashboard'] = v; }
-    if (k === 'settings' || k === 'kmSettings' || k === 'km:settings') { store.settings = v; store.kmSettings = v; store['km:settings'] = v; }
-    if (k === 'kmCumulativeStats' || k === 'km:cumulative_stats') { store.kmCumulativeStats = v; store['km:cumulative_stats'] = v; }
-    if (k === 'kmJournal' || k === 'km:activity_journal') { store.kmJournal = v; store['km:activity_journal'] = v; }
-    if (k === 'kmWishlist' || k === 'km:wishlist') { store.kmWishlist = v; store['km:wishlist'] = v; }
-    if (k === 'kmBestPulls' || k === 'km:best_pulls') { store.kmBestPulls = v; store['km:best_pulls'] = v; }
+    changes[k] = { oldValue: raw[k], newValue: v };
+    raw[k] = v;
+    if (k === 'kmDashboard' || k === 'km:dashboard') { raw.kmDashboard = v; raw['km:dashboard'] = v; }
+    if (k === 'settings' || k === 'kmSettings' || k === 'km:settings') { raw.settings = v; raw.kmSettings = v; raw['km:settings'] = v; }
+    if (k === 'kmCumulativeStats' || k === 'km:cumulative_stats') { raw.kmCumulativeStats = v; raw['km:cumulative_stats'] = v; }
+    if (k === 'kmJournal' || k === 'km:activity_journal') { raw.kmJournal = v; raw['km:activity_journal'] = v; }
+    if (k === 'kmWishlist' || k === 'km:wishlist') { raw.kmWishlist = v; raw['km:wishlist'] = v; }
+    if (k === 'kmBestPulls' || k === 'km:best_pulls') { raw.kmBestPulls = v; raw['km:best_pulls'] = v; }
   }
   storageListeners.forEach((fn) => { try { fn(changes, 'local'); } catch (e) { console.error(e); } });
 }
@@ -215,7 +231,29 @@ let lastBatchPreview: BatchMissingPreview | null = null;
 const BATCH_NAMES = ['Asta', 'Yuno', 'Nobara Kugisaki', 'Megumi', 'Power', 'Aki Hayakawa', 'Tomioka Giyu', 'Shinobu Kocho', 'Kaguya Shinomiya', 'Violet Evergarden', 'Spike Spiegel', 'Thorfinn', 'Frieren', 'Fern'];
 const BATCH_SERIES = ['Black Clover', 'Jujutsu Kaisen', 'Chainsaw Man', 'Demon Slayer', 'Frieren', 'Vinland Saga', 'One Piece', 'Bleach'];
 
-function generateBatchPreview(cmd: any): BatchMissingPreview {
+/** Union of every field the mocked commands read; see ExtensionCommand for the real shapes. */
+interface PreviewCommand {
+  type?: string;
+  characterId?: number;
+  characterIds?: number[];
+  listingId?: string;
+  listingIds?: string[];
+  name?: string;
+  series?: string;
+  rarity?: Rarity | 'RENAISSANCE';
+  price?: number;
+  qty?: number;
+  maxUnitPrice?: number;
+  maxTotalBudget?: number;
+  budgetChakra?: number;
+  discountPct?: number;
+  gameId?: string;
+  packName?: string;
+  orders?: Array<{ price?: number }>;
+  settings?: Partial<KyaraSettings>;
+}
+
+function generateBatchPreview(cmd: PreviewCommand | null | undefined): BatchMissingPreview {
   const rarity: Rarity | 'RENAISSANCE' = cmd?.rarity || 'RENAISSANCE';
   const maxUnitPrice = Math.max(1, Number(cmd?.maxUnitPrice) || 6);
   const requestedQty = Math.max(1, Math.min(150, Number(cmd?.qty) || 25));
@@ -247,7 +285,8 @@ function generateBatchPreview(cmd: any): BatchMissingPreview {
   return { rarity, maxUnitPrice, requestedQty, items, totalCost, avgPrice: items.length ? Number((totalCost / items.length).toFixed(1)) : 0, totalFound: items.length };
 }
 
-function handleMessage(cmd: any): any {
+function handleMessage(input: PreviewCommand | null | undefined) {
+  const cmd: PreviewCommand = input || {};
   const type = cmd?.type || '';
   if (['km:cmd:refresh', 'km:get-dashboard', 'km:refresh-snapshot', 'km:cmd:scan-deals', 'km:scan-deals'].includes(type)) return { ok: true, data: store.kmDashboard, dashboard: store.kmDashboard };
   if (type === 'km:cmd:run-cycle' || type === 'km:run-autopilot-now') {
@@ -274,7 +313,7 @@ function handleMessage(cmd: any): any {
   }
   if (type === 'km:cmd:buy-listing' || type === 'km:buy-listing') {
     const price = cmd.price || 20;
-    notifyStorage({ kmDashboard: { ...store.kmDashboard, me: { ...store.kmDashboard.me, chakra: Math.max(0, store.kmDashboard.me.chakra - price) }, deals: (store.kmDashboard.deals || []).filter((d: any) => d.listingId !== cmd.listingId) }, kmJournal: [{ type: 'market' as const, message: `Achat marché validé : ${cmd.name || 'Carte'} (${price} ◆)`, ts: Date.now() }, ...store.kmJournal] });
+    notifyStorage({ kmDashboard: { ...store.kmDashboard, me: { ...store.kmDashboard.me, chakra: Math.max(0, store.kmDashboard.me.chakra - price) }, deals: (store.kmDashboard.deals || []).filter((d) => d.listingId !== cmd.listingId) }, kmJournal: [{ type: 'market' as const, message: `Achat marché validé : ${cmd.name || 'Carte'} (${price} ◆)`, ts: Date.now() }, ...store.kmJournal] });
     return { ok: true, data: { bought: 1 } };
   }
   if (type === 'km:cmd:single-sell' || type === 'km:quick-list-card') {
@@ -287,23 +326,24 @@ function handleMessage(cmd: any): any {
     return { ok: true, recRes: { recycledCopies: qty, chakraGained: chakra } };
   }
   if (type === 'km:cmd:cancel-listing') {
-    notifyStorage({ kmDashboard: { ...store.kmDashboard, me: { ...store.kmDashboard.me, marketListingsUsed: Math.max(0, store.kmDashboard.me.marketListingsUsed - 1) }, activeListings: (store.kmDashboard.activeListings || []).filter((l: any) => l.id !== cmd.listingId) }, kmJournal: [{ type: 'market' as const, message: `Annonce retirée : ${cmd.name || cmd.listingId}`, ts: Date.now() }, ...store.kmJournal] });
+    notifyStorage({ kmDashboard: { ...store.kmDashboard, me: { ...store.kmDashboard.me, marketListingsUsed: Math.max(0, store.kmDashboard.me.marketListingsUsed - 1) }, activeListings: (store.kmDashboard.activeListings || []).filter((l) => l.id !== cmd.listingId) }, kmJournal: [{ type: 'market' as const, message: `Annonce retirée : ${cmd.name || cmd.listingId}`, ts: Date.now() }, ...store.kmJournal] });
     return { ok: true };
   }
   if (type === 'km:cmd:toggle-pin') {
     const set = new Set<number>(store.kmPinnedCards || []);
-    if (set.has(cmd.characterId)) set.delete(cmd.characterId); else set.add(cmd.characterId);
+    const id = Number(cmd.characterId);
+    if (set.has(id)) set.delete(id); else set.add(id);
     const pins = Array.from(set);
     notifyStorage({ kmPinnedCards: pins, kmDashboard: { ...store.kmDashboard, pinnedCards: pins } });
-    return { ok: true, isPinned: set.has(cmd.characterId), dashboard: store.kmDashboard };
+    return { ok: true, isPinned: set.has(id), dashboard: store.kmDashboard };
   }
   if (type === 'km:cmd:wishlist-add') {
-    const wishlist = [...(store.kmWishlist || []), { characterId: cmd.characterId, name: cmd.name, series: cmd.series || 'Kyara', rarity: cmd.rarity || 'E', budgetChakra: cmd.budgetChakra || 30, lowestMarketPrice: null, bestListingId: null, addedAt: Date.now() }];
+    const wishlist: WishlistItem[] = [...(store.kmWishlist || []), { characterId: Number(cmd.characterId), name: cmd.name || '', series: cmd.series || 'Kyara', rarity: (cmd.rarity || 'E') as Rarity, budgetChakra: cmd.budgetChakra || 30, lowestMarketPrice: null, bestListingId: null, addedAt: Date.now() }];
     notifyStorage({ kmWishlist: wishlist, kmDashboard: { ...store.kmDashboard, wishlist } });
     return { ok: true, wishlist };
   }
   if (type === 'km:cmd:wishlist-remove') {
-    const wishlist = (store.kmWishlist || []).filter((w: any) => w.characterId !== cmd.characterId);
+    const wishlist = (store.kmWishlist || []).filter((w) => w.characterId !== cmd.characterId);
     notifyStorage({ kmWishlist: wishlist, kmDashboard: { ...store.kmDashboard, wishlist } });
     return { ok: true, wishlist };
   }
@@ -337,7 +377,7 @@ function handleMessage(cmd: any): any {
   }
   if (type === 'km:cmd:place-batch-buy-orders') {
     const orders = Array.isArray(cmd?.orders) ? cmd.orders : [];
-    const totalLocked = orders.reduce((s: number, o: any) => s + (Number(o?.price) || 0), 0);
+    const totalLocked = orders.reduce((s: number, o) => s + (Number(o?.price) || 0), 0);
     notifyStorage({ kmDashboard: { ...store.kmDashboard, me: { ...store.kmDashboard.me, chakra: Math.max(0, store.kmDashboard.me.chakra - totalLocked) } }, kmJournal: [{ type: 'market' as const, message: `${orders.length} ordre(s) d'achat placé(s) (-${totalLocked} ◆)`, ts: Date.now() }, ...store.kmJournal] });
     return { ok: true, placedCount: orders.length, totalLocked };
   }
@@ -391,31 +431,34 @@ function installChromeMock() {
   if (typeof window !== 'undefined' && window.location.search.includes('kmUpdate=available')) {
     store.kmUpdate = { status: 'available', currentVersion: '2.8.13', availableVersion: '2.9.0', source: 'cws', cwsInstall: true, cwsUrl: 'https://chromewebstore.google.com/detail/kyara-manager' };
   }
-  (globalThis as any).chrome = {
+  (globalThis as { chrome?: unknown }).chrome = {
     runtime: {
       lastError: null, getManifest: () => ({ version: '2.8.13', name: 'KyaraPal', side_panel: { default_path: 'sidepanel/index.html' } }), getURL: (p: string) => p,
-      sendMessage: (cmd: any, cb?: (res: any) => void) => { const res = handleMessage(cmd); if (cb) setTimeout(() => cb(res), 15); return Promise.resolve(res); },
+      sendMessage: (cmd: PreviewCommand, cb?: (res: unknown) => void) => { const res = handleMessage(cmd); if (cb) setTimeout(() => cb(res), 15); return Promise.resolve(res); },
       onMessage: { addListener: () => {}, removeListener: () => {} }
     },
     tabs: { create: async (opts: { url: string }) => { window.open(opts.url, '_blank'); } },
     storage: {
       local: {
-        get: (keys?: any, cb?: (res: any) => void) => {
-          let res: Record<string, any> = {};
+        get: (keys?: string | string[] | null, cb?: (res: Record<string, unknown>) => void) => {
+          let res: Record<string, unknown> = {};
           if (typeof keys === 'string') res[keys] = store[keys];
           else if (Array.isArray(keys)) keys.forEach((k) => { res[k] = store[k]; });
           else res = { ...store };
           if (cb) cb(res);
           return Promise.resolve(res);
         },
-        set: (items: Record<string, any>, cb?: () => void) => { notifyStorage(items); if (cb) cb(); return Promise.resolve(); },
+        set: (items: Partial<PreviewStore>, cb?: () => void) => { notifyStorage(items); if (cb) cb(); return Promise.resolve(); },
         remove: (keys: string | string[], cb?: () => void) => {
           const changes: Record<string, chrome.storage.StorageChange> = {};
           (Array.isArray(keys) ? keys : [keys]).forEach((k) => { changes[k] = { oldValue: store[k], newValue: undefined }; delete store[k]; });
           storageListeners.forEach((fn) => fn(changes, 'local')); if (cb) cb(); return Promise.resolve();
         }
       },
-      onChanged: { addListener: (fn: any) => storageListeners.add(fn), removeListener: (fn: any) => storageListeners.delete(fn) }
+      onChanged: {
+        addListener: (fn: (changes: Record<string, chrome.storage.StorageChange>, area: string) => void) => storageListeners.add(fn),
+        removeListener: (fn: (changes: Record<string, chrome.storage.StorageChange>, area: string) => void) => storageListeners.delete(fn)
+      }
     }
   };
 }
@@ -454,7 +497,7 @@ function mountPreviewStudioBar() {
   window.addEventListener('message', (e) => {
     if (e.data?.type === 'km:close-overlay') applyMode('365px');
   });
-  let simTimer: any = null; let liveIndex = 0;
+  let simTimer: ReturnType<typeof setInterval> | null = null; let liveIndex = 0;
   const btnLive = document.createElement('button');
   const updateLiveBtn = (active: boolean) => {
     btnLive.style.cssText = `border:1px solid ${active ? 'rgba(34,197,94,0.4)' : 'rgba(255,255,255,0.1)'};cursor:pointer;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:500;background:${active ? 'rgba(34,197,94,0.12)' : 'transparent'};color:${active ? '#22c55e' : '#71717a'};`;
@@ -463,7 +506,7 @@ function mountPreviewStudioBar() {
   updateLiveBtn(false);
   const btnUpd = document.createElement('button'); btnUpd.style.cssText = btnStyle(false); btnUpd.innerText = 'Pop-up Maj';
   btnUpd.onclick = () => {
-    const isAvail = ['available', 'waiting', 'installing', 'updated'].includes(store.kmUpdate?.status);
+    const isAvail = ['available', 'waiting', 'installing', 'updated'].includes(store.kmUpdate?.status ?? '');
     notifyStorage({ kmUpdate: isAvail ? { status: 'idle', currentVersion: '2.8.13', cwsInstall: true } : { status: 'available', currentVersion: '2.8.13', availableVersion: '2.9.0', source: 'cws', cwsInstall: true, cwsUrl: 'https://chromewebstore.google.com/detail/kyara-manager' } });
     btnUpd.style.cssText = btnStyle(!isAvail);
   };

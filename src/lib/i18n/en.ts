@@ -1,4 +1,6 @@
-export const en: Record<string, any> = {
+import type { TranslationTree } from './tree';
+
+export const en: TranslationTree = {
       brandTitle: "KYARA MANAGER",
       accountStatusDefault: "Syncing with kyara.games…",
       accountStatusConnected: "{pseudo} · {owned}/{total} cards ({pct}%)",

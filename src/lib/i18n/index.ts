@@ -2,8 +2,9 @@ import type { Language } from '../../types/settings';
 import { fr } from './fr';
 import { en } from './en';
 import { es } from './es';
+import type { TranslationTree } from './tree';
 
-export const TRANSLATIONS: Record<'fr' | 'en' | 'es', Record<string, any>> = {
+export const TRANSLATIONS: Record<'fr' | 'en' | 'es', TranslationTree> = {
   fr,
   en,
   es
@@ -27,10 +28,10 @@ export function getLanguage(): 'fr' | 'en' | 'es' {
 export function t(key: string, params?: Record<string, string | number>, lang?: Language): string {
   const l = lang && lang !== 'auto' ? lang : currentLang;
   const dict = TRANSLATIONS[l] || TRANSLATIONS.fr;
-  let val: any = dict;
+  let val: TranslationTree | string | undefined = dict;
   if (key.includes('.')) {
     for (const part of key.split('.')) {
-      val = val?.[part];
+      val = typeof val === 'object' ? val[part] : undefined;
     }
   } else {
     val = dict[key] ?? TRANSLATIONS.fr[key];

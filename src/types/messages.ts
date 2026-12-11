@@ -1,4 +1,4 @@
-import type { DashboardState, WishlistItem } from './kyara';
+import type { BatchMissingPreview, BuyOrderOpportunity, DashboardState, Rarity, WishlistItem } from './kyara';
 import type { KyaraSettings, SellMode } from './settings';
 import type { UpdateState } from './updates';
 
@@ -29,9 +29,37 @@ export type ExtensionCommand =
   | { type: 'km:update-check'; includeRemote?: boolean; bypassThrottle?: boolean }
   | { type: 'km:update-apply' }
   | { type: 'km:update-dismiss' }
-  | { type: 'km:log'; level?: string; message: string };
+  | { type: 'km:log'; level?: string; message: string }
+  | { type: 'km:cmd:run-market-watch' }
+  | { type: 'km:cmd:cancel-rebirth-blocking-listings' }
+  | { type: 'km:cmd:scan-buy-orders'; discountPct?: number }
+  | { type: 'km:cmd:place-buy-order'; characterId: number; price: number; name?: string }
+  | { type: 'km:cmd:place-batch-buy-orders'; orders: Array<{ characterId: number; price: number; name?: string }> }
+  | {
+      type: 'km:cmd:preview-batch-buy' | 'km:cmd:execute-batch-buy';
+      rarity: Rarity | 'RENAISSANCE';
+      maxUnitPrice: number;
+      qty: number;
+      maxTotalBudget?: number;
+      listingIds?: string[];
+      ignoreReserve?: boolean;
+      characterIds?: number[];
+    };
 
-export interface CommandResponse {
+/** Counters returned by batch commands, at the top level or under `result`. */
+export interface BatchOutcome {
+  boughtCount?: number;
+  totalSpent?: number;
+  stoppedReason?: string | null;
+  placedCount?: number;
+  totalLocked?: number;
+  failedCount?: number;
+  placedIds?: number[];
+  stoppedByReserve?: boolean;
+  interrupted?: boolean;
+}
+
+export interface CommandResponse extends BatchOutcome {
   ok?: boolean;
   error?: string;
   dashboard?: DashboardState;
@@ -50,4 +78,13 @@ export interface CommandResponse {
   isPinned?: boolean;
   wishlist?: WishlistItem[];
   kmUpdate?: UpdateState;
+  closed?: boolean;
+  playedGames?: number;
+  ticketsEarned?: number;
+  dealsFound?: number;
+  cancelledCount?: number;
+  canceledCount?: number;
+  preview?: BatchMissingPreview;
+  opportunities?: BuyOrderOpportunity[];
+  result?: BatchOutcome;
 }

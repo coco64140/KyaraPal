@@ -468,8 +468,8 @@ chrome.runtime.onMessage.addListener((message: any, sender: chrome.runtime.Messa
       }
 
       sendResponse({ ok: true });
-    } catch (err: any) {
-      sendResponse({ ok: false, error: String(err?.message || err) });
+    } catch (err) {
+      sendResponse({ ok: false, error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : String(err)) });
     }
   })();
   return true;

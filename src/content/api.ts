@@ -1,4 +1,5 @@
 import { KyaraApiOptions } from './types';
+import { KyaraApiError } from './errors';
 import { sleep, randomJitter, readSiteAuth } from './utils';
 import { state } from './state';
 
@@ -258,10 +259,7 @@ export async function kyaraApi<T = any>(
       }
     }
 
-    const err = new Error(data?.message || data?.error || `HTTP ${response.status}`) as any;
-    err.status = response.status;
-    err.code = data?.error || `http_${response.status}`;
-    throw err;
+    throw new KyaraApiError(data?.message || data?.error || `HTTP ${response.status}`, response.status, data?.error || `http_${response.status}`);
   }
   throw new Error('API request failed after retries');
 }

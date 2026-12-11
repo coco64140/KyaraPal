@@ -45,10 +45,10 @@ export function createChromeShim(ipcRenderer: IpcRenderer, ctx: ChromeShimContex
         try {
           const ret = listener(payload.message, sender, reply);
           if (ret === true) wantsAsync = true;
-        } catch (err: any) {
+        } catch (err) {
           if (!replied) {
             replied = true;
-            ipcRenderer.send('km:chrome:runtime-reply', { reqId: payload.reqId, error: err?.message || 'listener_error' });
+            ipcRenderer.send('km:chrome:runtime-reply', { reqId: payload.reqId, error: (err instanceof Error ? err.message : String(err)) || 'listener_error' });
           }
         }
       }

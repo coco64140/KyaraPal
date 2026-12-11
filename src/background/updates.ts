@@ -387,8 +387,8 @@ export function checkForUpdate(options: { includeRemote?: boolean; bypassThrottl
       } else {
         await storeUpdate({ status: result.status, lastCheckStatus: result.status });
       }
-    } catch (err: any) {
-      await storeUpdate({ status: 'error', lastCheckStatus: 'error', error: String(err?.message || err) });
+    } catch (err) {
+      await storeUpdate({ status: 'error', lastCheckStatus: 'error', error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : String(err)) });
     }
   })().finally(() => { checking = null; });
   return checking;

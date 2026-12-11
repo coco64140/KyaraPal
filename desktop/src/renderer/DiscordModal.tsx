@@ -76,8 +76,8 @@ export const DiscordModal: React.FC<{
     try {
       const res = await onTest(draft);
       setTestResult(res);
-    } catch (err: any) {
-      setTestResult({ ok: false, message: err?.message || 'Erreur lors du test.' });
+    } catch (err) {
+      setTestResult({ ok: false, message: (err instanceof Error ? err.message : String(err)) || 'Erreur lors du test.' });
     } finally {
       setTesting(false);
     }

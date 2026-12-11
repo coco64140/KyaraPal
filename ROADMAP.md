@@ -18,18 +18,19 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Notifications de tirage à partir d'une rareté choisie (`notifyMinRarity`), et l'interrupteur des notifications est respecté partout.
 - Sauvegarde chiffrée de toute l'app (comptes, réglages, envies, cartes protégées, préférences) par mot de passe, scrypt + AES-256-GCM. Un mot de passe plutôt que `safeStorage`, pour pouvoir restaurer sur un autre PC. Les connexions ne sont jamais incluses et le pilote reste en pause après restauration.
 - Historique des prix en SQLite local (`node:sqlite`, un point par carte et par heure, 180 jours), courbe sur 30 jours au clic sur une carte de collection, alertes de seuil bas ou haut notifiées une fois par franchissement.
+- E2E étendus : ordres d'achat (réserve de chakra, simulation, offre sous le marché), achat groupé (jamais une enchère, jamais une carte possédée), renaissance, salle de jeux à la limite du jour. 24 E2E au total.
+- `DashboardScreen.kt` découpé en 4 fichiers. `App.tsx` ne fait plus que 493 lignes.
+- Erreurs de l'API typées (`KyaraApiError`, `src/content/errors.ts`) à la place des `catch (err: any)` : 472 `any` ramenés à 439.
 
 ## Avant la première release
 
-1. Créer le dépôt GitHub `coco64140/KyaraPal` et pousser `main`.
-2. Tester un installeur `npm run dist:win` sur une machine propre (fuses, intégrité de l'asar, import Kyara Manager).
-3. Créer la clé de signature Android et les secrets de la CI (`desktop-release.yml`, `mobile-release.yml`).
+1. Tester un installeur `npm run dist:win` sur une machine propre (fuses, intégrité de l'asar, import Kyara Manager).
+2. Créer la clé de signature Android et les secrets de la CI (`desktop-release.yml`, `mobile-release.yml`).
+3. Signer l'installeur Windows : ajouter les secrets `WIN_CSC_LINK` et `WIN_CSC_KEY_PASSWORD` (certificat), ou les secrets `AZURE_*` et `AZURE_TS_*` (Azure Trusted Signing). La CI signe dès qu'ils existent et vérifie la signature.
 4. Publier l'extension sous un nouvel identifiant Chrome Web Store, ou la distribuer en ZIP.
 5. Déployer son propre relais Discord (`discord-relay/`) si le partage `#drop` est utilisé.
 
 ## Qualité
 
-- Étendre les E2E au marché réel : enchères, ordres d'achat, renaissance, jeux.
-- Un seul moteur TypeScript partagé par le bureau et le mobile, au lieu du moteur Kotlin dupliqué (`NativeKyaraEngine`).
-- Découper `App.tsx` et `DashboardScreen.kt`, réduire les 580 `any` restants.
-- Signature de code Windows (Azure Trusted Signing ou certificat).
+- Un seul moteur TypeScript partagé par le bureau et le mobile, au lieu du moteur Kotlin dupliqué (`NativeKyaraEngine`). Le moteur Kotlin existe parce qu'Android suspend les WebView en arrière-plan : il faut choisir entre embarquer un moteur JS (QuickJS) dans le service et garder une WebView active, puis valider sur un vrai téléphone.
+- Continuer à réduire les `any` (439 restants), surtout les réponses de l'API dans `cache.ts` et `snapshot.ts`.

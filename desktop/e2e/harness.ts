@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { startFakeKyara, type FakeKyara, type FakeScenario } from './fake-kyara';
+import { startFakeKyara, type FakeKyara, type FakeScenario, type FakeUser } from './fake-kyara';
 
 export interface KyaraPalRun {
   app: ElectronApplication;
@@ -55,3 +55,24 @@ export async function launchKyaraPal(scenario?: FakeScenario): Promise<KyaraPalR
 
   return { app, fake, profileDir, pageWhere, stop };
 }
+
+export const fakeUser = (token: string, pseudo: string, collection: FakeUser['collection'], chakra = 0): FakeUser => ({
+  token,
+  me: { id: `u-${token}`, pseudo, discord: { id: token, username: pseudo }, chakra },
+  collection
+});
+
+/** Launches on the scenario and logs its first user into the first account. */
+export async function startLoggedIn(scenario: FakeScenario): Promise<{ run: KyaraPalRun; shell: Page; accountId: string }> {
+  const run = await launchKyaraPal(scenario);
+  const shell = await run.pageWhere(isShell);
+  await loginView(await run.pageWhere(isKyara), scenario.users[0].token);
+  await expect.poll(async () => (await desktopState(shell)).accounts[0].dashboard?.authenticated, { timeout: 20_000 }).toBe(true);
+  return { run, shell, accountId: (await desktopState(shell)).accounts[0].account.id };
+}
+
+export const patchSettings = (shell: Page, accountId: string, patch: Record<string, unknown>) =>
+  shell.evaluate(([id, p]) => (window as any).kyaraDesktop.patchAccountSettings(id, p), [accountId, patch] as const);
+
+export const accountCommand = <T = any>(shell: Page, accountId: string, command: Record<string, unknown>) =>
+  shell.evaluate(([id, c]) => (window as any).kyaraDesktop.sendAccountCommand(id, c), [accountId, command] as const) as Promise<T>;

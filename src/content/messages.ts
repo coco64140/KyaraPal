@@ -1,4 +1,5 @@
 import { kyaraApi } from './api';
+import { errorText } from './errors';
 import { state } from './state';
 import { appendJournal, DEFAULT_CUMULATIVE_STATS, recordCumulativeMetric } from './journal';
 import { refreshDashboardSnapshot } from './snapshot';
@@ -28,8 +29,8 @@ function getLiveBoosterGameBlockError(): string | null {
 
 async function refreshAfterAction(options = {}): Promise<any> {
   try { return await refreshDashboardSnapshot(options); }
-  catch (err: any) {
-    await appendJournal('warn', `Action confirmée, mais actualisation impossible : ${err.message}`);
+  catch (err) {
+    await appendJournal('warn', `Action confirmée, mais actualisation impossible : ${errorText(err)}`);
     return undefined;
   }
 }
@@ -447,8 +448,8 @@ export function setupMessageListener(): () => void {
         }
 
         sendResponse({ ok: false, error: 'Commande inconnue' });
-      } catch (err: any) {
-        sendResponse({ ok: false, error: String(err?.message || err) });
+      } catch (err) {
+        sendResponse({ ok: false, error: errorText(err) });
       }
     };
     const readOnly = [

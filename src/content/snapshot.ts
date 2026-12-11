@@ -1,4 +1,5 @@
 import { kyaraApi } from './api';
+import { errorStatus, errorText } from './errors';
 import * as cacheModule from './cache';
 import { state, loadSettings } from './state';
 import { recordConfirmedSale, rehydrateStoredBestPulls } from './journal';
@@ -167,11 +168,11 @@ async function buildDashboardSnapshot({
       kyaraApi('/me/bootstrap'),
       kyaraApi('/me/renaissance').catch(() => kyaraApi('/me/rebirth').catch(() => null))
     ]);
-  } catch (err: any) {
+  } catch (err) {
     return commitUnauth(
-      err?.status === 401
+      errorStatus(err) === 401
         ? 'Session expirée ou non connectée sur kyara.games.'
-        : `Connexion à kyara.games en cours (${err?.message || "vérifie l'onglet"})…`
+        : `Connexion à kyara.games en cours (${errorText(err) || "vérifie l'onglet"})…`
     );
   }
 

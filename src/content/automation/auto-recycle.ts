@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorText } from '../errors';
 import { state } from '../state';
 import { recordCumulativeMetric, appendJournal } from '../journal';
 import { isInterrupted, loadCardLedger, type CardLedger } from '../safety';
@@ -22,9 +23,9 @@ export async function recycleCopies(
     await recordCumulativeMetric({ chakraFromRecycle: gained, cardsRecycled: qty });
     await appendJournal('recycle', `${label} : ${card.name} [${card.rarity}] ×${qty} (+${gained} ◆)`);
     return { qty, gained };
-  } catch (err: any) {
+  } catch (err) {
     book.release(card.characterId, qty, 'recycle');
-    await appendJournal('warn', `Échec recyclage ${card.name} : ${err.message}`);
+    await appendJournal('warn', `Échec recyclage ${card.name} : ${errorText(err)}`);
     return null;
   }
 }

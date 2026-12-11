@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorText } from '../errors';
 import { appendJournal } from '../journal';
 import { isInterrupted, positiveInteger } from '../safety';
 import { state } from '../state';
@@ -148,8 +149,8 @@ export async function placeBuyOrder(characterId: number, price: number, name = '
     await kyaraApi('/market/buy-orders', { method: 'POST', withPass: true, priority: 'high', body: { characterId: charId, price: bidPrice, qty: 1 } });
     await appendJournal('buy', `Ordre d'achat placé : ${label} à ${bidPrice} ◆`);
     return { ok: true };
-  } catch (err: any) {
-    return { ok: false, error: String(err?.message || err) };
+  } catch (err) {
+    return { ok: false, error: errorText(err) };
   }
 }
 

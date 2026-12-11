@@ -147,10 +147,10 @@ export async function buildMobileTransferQr(
       code: encoded.code,
       summary: encoded.summary
     };
-  } catch (err: any) {
+  } catch (err) {
     return {
       ok: false,
-      error: err?.message || 'Impossible de générer le QR code de transfert.',
+      error: (err instanceof Error ? err.message : String(err)) || 'Impossible de générer le QR code de transfert.',
       chunks: [],
       qrSvgs: [],
       code: '',

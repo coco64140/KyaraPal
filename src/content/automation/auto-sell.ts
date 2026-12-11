@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorCode, errorText } from '../errors';
 import { state } from '../state';
 import { runtimeCache } from '../cache';
 import { appendJournal } from '../journal';
@@ -234,10 +235,10 @@ export async function executeAutoSell(dashboard: any, ledger?: CardLedger, optio
           'sell',
           `Mise en vente ${ev.sellTier === 'fast' ? '⚡ rapide' : ev.sellTier === 'patient' ? 'patiente' : 'auto'} : ${cand.name} [${cand.rarity}] à ${price} ◆ (net +${ev.fees.netProceeds} ◆ · prob 24h ${ev.saleProb?.p24h ?? '?'}%)`
         );
-      } catch (err: any) {
+      } catch (err) {
         book.release(cand.characterId, 1, 'list');
-        await appendJournal('warn', `Échec mise en vente ${cand.name} : ${err.message}`);
-        if (err.code === 'too_many_listings' || err.code === 'pass_required') break;
+        await appendJournal('warn', `Échec mise en vente ${cand.name} : ${errorText(err)}`);
+        if (errorCode(err) === 'too_many_listings' || errorCode(err) === 'pass_required') break;
       }
     }
   } finally {

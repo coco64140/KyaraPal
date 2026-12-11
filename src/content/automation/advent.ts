@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorStatus, errorText } from '../errors';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 import { notifyDesktop } from '../utils';
@@ -67,8 +68,8 @@ export async function executeAutoClaimAdvent(): Promise<{ claimedCount: number; 
   let data: any;
   try {
     data = await kyaraApi('/me/advent');
-  } catch (err: any) {
-    if (err?.status === 404 || err?.status === 410) {
+  } catch (err) {
+    if (errorStatus(err) === 404 || errorStatus(err) === 410) {
       await chrome.storage.local.set({ kmAdventCache: { ...cache, endsAt: now + 24 * 3600 * 1000 } });
     } else {
       await chrome.storage.local.set({ kmAdventCache: { ...cache, lastErrorAt: now } });
@@ -134,8 +135,8 @@ export async function executeAutoClaimAdvent(): Promise<{ claimedCount: number; 
       const updatedEnd = parseIsoMs(res?.advent?.endsAt);
       if (updatedNext > 0) lastNextAt = updatedNext;
       if (updatedEnd > 0) lastEndsAt = updatedEnd;
-    } catch (err: any) {
-      await appendJournal('warn', `Calendrier de l’Avent (Jour ${day}) : ${err?.message || 'échec'}`);
+    } catch (err) {
+      await appendJournal('warn', `Calendrier de l’Avent (Jour ${day}) : ${errorText(err) || 'échec'}`);
     }
   }
 

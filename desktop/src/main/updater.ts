@@ -182,11 +182,11 @@ export class DesktopUpdater {
   private async checkElectronUpdater(): Promise<UpdaterStatus> {
     try {
       await autoUpdater.checkForUpdates();
-    } catch (err: any) {
+    } catch (err) {
       this.setStatus({
         status: 'error',
         releaseUrl: DESKTOP_RELEASES_URL,
-        message: err?.message || 'Impossible de contacter GitHub Releases.'
+        message: (err instanceof Error ? err.message : String(err)) || 'Impossible de contacter GitHub Releases.'
       });
     }
     return this.getStatus();
@@ -275,12 +275,12 @@ export class DesktopUpdater {
       if (this.deps.shouldAutoInstall()) {
         void this.tryInstallWhenIdle({ force: false });
       }
-    } catch (err: any) {
+    } catch (err) {
       this.setStatus({
         status: 'error',
         releaseUrl: DESKTOP_RELEASES_URL,
         bytesPerSec: undefined,
-        message: err?.message || 'Erreur lors de la mise à jour macOS.'
+        message: (err instanceof Error ? err.message : String(err)) || 'Erreur lors de la mise à jour macOS.'
       });
     }
     return this.getStatus();

@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorText } from '../errors';
 import { state } from '../state';
 import { isMiniGameRoute, runSpaPilotTask } from '../operations';
 import { recordCumulativeMetric, appendJournal, recordBestPulls } from '../journal';
@@ -353,8 +354,8 @@ async function runLiveBoosterOpeningFlow(
     await refreshDashboardSnapshot({ forcePrices: false }).catch(() => null);
 
     return { openedCount, newCardsCount };
-  } catch (err: any) {
-    await appendJournal('warn', `Ouverture live « ${packName} » interrompue : ${err.message}`);
+  } catch (err) {
+    await appendJournal('warn', `Ouverture live « ${packName} » interrompue : ${errorText(err)}`);
     return { openedCount: 0, newCardsCount: 0 };
   } finally {
     state.isLiveOpening = false;
@@ -378,8 +379,8 @@ export async function executeAutoOpenBoosters(
     if (Boolean(options?.backgroundOnly) || isBackgroundBoosterContext() || state.isGamesRunning || isMiniGameRoute()) {
       try {
         return await fallbackApiOpenBooster(packId, packName, count);
-      } catch (err: any) {
-        await appendJournal('warn', `Ouverture API « ${packName} » interrompue : ${err?.message || err}`);
+      } catch (err) {
+        await appendJournal('warn', `Ouverture API « ${packName} » interrompue : ${errorText(err)}`);
         return { openedCount: 0, newCardsCount: 0 };
       }
     }

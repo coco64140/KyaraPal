@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorCode, errorText } from '../errors';
 import { ensureCollectionPrices, runtimeCache } from '../cache';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
@@ -272,10 +273,10 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
         failedCount += 1;
         continue;
       }
-    } catch (err: any) {
+    } catch (err) {
       failedCount += 1;
-      if (err?.code && FATAL_BUY_ERROR_CODES.has(err.code)) {
-        stoppedReason = err?.message || String(err);
+      if (FATAL_BUY_ERROR_CODES.has(errorCode(err) ?? '')) {
+        stoppedReason = errorText(err);
         break;
       }
       continue;
@@ -295,10 +296,10 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
       boughtCount += 1; totalSpent += freshPrice;
       currentChakra = Number(res?.user?.chakra ?? currentChakra - freshPrice);
       ownedSet.add(item.characterId); boughtNames.push(item.name);
-    } catch (err: any) {
+    } catch (err) {
       failedCount += 1;
-      lastErrorMsg = err?.message || String(err);
-      if (err?.code && FATAL_BUY_ERROR_CODES.has(err.code)) {
+      lastErrorMsg = errorText(err);
+      if (FATAL_BUY_ERROR_CODES.has(errorCode(err) ?? '')) {
         stoppedReason = lastErrorMsg;
         break;
       }

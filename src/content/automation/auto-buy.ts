@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { errorCode, errorStatus, errorText } from '../errors';
 import { runtimeCache } from '../cache';
 import { state } from '../state';
 import { appendJournal } from '../journal';
@@ -362,13 +363,13 @@ export async function executeAutoBuy(
         `${deal.name} [${deal.rarity}] achetée à ${freshPrice} ◆ (${reasonTag})`,
         'km-buy'
       );
-    } catch (err: any) {
-      const code = String(err?.code || '');
-      const status = Number(err?.status);
+    } catch (err) {
+      const code = String(errorCode(err) || '');
+      const status = Number(errorStatus(err));
       const isAlreadyGone =
         status === 404 || status === 409 || code === 'listing_closed' || code === 'listing_already_sold';
       if (!isAlreadyGone) {
-        await appendJournal('warn', `Achat annulé sur ${deal.name} : ${err?.message || code || 'erreur inconnue'}`);
+        await appendJournal('warn', `Achat annulé sur ${deal.name} : ${errorText(err) || code || 'erreur inconnue'}`);
       }
       if (code === 'pass_required' || code === 'market_locked' || code === 'insufficient_chakra') {
         break;

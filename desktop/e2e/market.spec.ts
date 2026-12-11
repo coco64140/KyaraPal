@@ -1,23 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { FakeScenario, FakeUser } from './fake-kyara';
-import { desktopState, isKyara, isShell, launchKyaraPal, loginView, type KyaraPalRun } from './harness';
-
-const user = (token: string, pseudo: string, collection: FakeUser['collection'], chakra = 0): FakeUser => ({
-  token,
-  me: { id: `u-${token}`, pseudo, discord: { id: token, username: pseudo }, chakra },
-  collection
-});
-
-async function startLoggedIn(scenario: FakeScenario): Promise<{ run: KyaraPalRun; shell: Page; accountId: string }> {
-  const run = await launchKyaraPal(scenario);
-  const shell = await run.pageWhere(isShell);
-  await loginView(await run.pageWhere(isKyara), scenario.users[0].token);
-  await expect.poll(async () => (await desktopState(shell)).accounts[0].dashboard?.authenticated, { timeout: 20_000 }).toBe(true);
-  return { run, shell, accountId: (await desktopState(shell)).accounts[0].account.id };
-}
-
-const patchSettings = (shell: Page, accountId: string, patch: Record<string, unknown>) =>
-  shell.evaluate(([id, p]) => (window as any).kyaraDesktop.patchAccountSettings(id, p), [accountId, patch] as const);
+import {
+  desktopState,
+  fakeUser as user,
+  isKyara,
+  isShell,
+  launchKyaraPal,
+  loginView,
+  patchSettings,
+  startLoggedIn,
+  type KyaraPalRun
+} from './harness';
 
 test.describe('marché tentant avec 0 ◆', () => {
   let ctx: Awaited<ReturnType<typeof startLoggedIn>>;

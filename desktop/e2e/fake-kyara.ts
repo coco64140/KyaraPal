@@ -11,13 +11,17 @@ export interface FakeUser {
 export interface FakeMarket {
   /** GET /market/prices/:id */
   prices?: Record<number, { median7d: number; median30d: number; sales7d: number }>;
-  /** GET /market/listings?characterId=:id (other players' fixed-price offers). */
-  listings?: Record<number, Array<{ id: string; price: number }>>;
+  /** Other players' offers per card: GET /market/listings (?characterId, ?rarity, ?type) and /market/listings/:id. */
+  listings?: Record<number, Array<{ id: string; price: number; type?: 'fixed' | 'auction'; buyoutPrice?: number }>>;
+  /** Other players' buy orders per card: GET /market/buy-orders?characterId=:id */
+  buyOrders?: Record<number, Array<{ id: string; price: number }>>;
 }
 
 export interface FakeScenario {
   users: FakeUser[];
   market?: FakeMarket;
+  /** GET /play/arcade for every user (absent: 404). */
+  arcade?: Record<string, unknown>;
 }
 
 export interface FakeWrite {
@@ -52,16 +56,34 @@ export const CATALOG = [
   { id: 5, name: 'Epsilon', rarity: 'E' }
 ];
 
-function readRoute(user: FakeUser | null, url: URL, market: FakeMarket): unknown {
+/** Every listing as the API returns it, with its card. */
+function allListings(market: FakeMarket) {
+  return Object.entries(market.listings ?? {}).flatMap(([cid, list]) => {
+    const card = CATALOG.find((c) => c.id === Number(cid));
+    return list.map((l) => ({ type: 'fixed', ...l, characterId: Number(cid), character: card, qty: 1, status: 'active' }));
+  });
+}
+
+function readRoute(user: FakeUser | null, url: URL, scenario: FakeScenario): unknown {
+  const market = scenario.market ?? {};
   const p = url.pathname;
   const id = Number(url.searchParams.get('characterId') ?? p.split('/').pop());
   if (p === '/api/characters') return CATALOG;
   if (p === '/api/packs') return [];
   if (p.startsWith('/api/market/prices/')) return market.prices?.[id] ?? null;
   if (p === '/api/market/listings') {
-    return { items: (market.listings?.[id] ?? []).map((l) => ({ ...l, type: 'fixed', characterId: id, qty: 1 })) };
+    const q = url.searchParams;
+    const items = allListings(market).filter(
+      (l) =>
+        (!q.has('characterId') || l.characterId === id) &&
+        (!q.has('rarity') || l.character?.rarity === q.get('rarity')) &&
+        (!q.has('type') || l.type === q.get('type'))
+    );
+    return { items };
   }
-  if (p === '/api/market/buy-orders') return [];
+  if (p.startsWith('/api/market/listings/')) return allListings(market).find((l) => l.id === decodeURIComponent(p.split('/').pop()!)) ?? null;
+  if (p === '/api/market/buy-orders') return market.buyOrders?.[id] ?? [];
+  if (p === '/api/play/arcade') return scenario.arcade ?? null;
   if (p === '/api/fair-play/prices' || p === '/api/me/collection/prices') {
     if (p.startsWith('/api/me/') && !user) return null;
     const ids = (url.searchParams.get('ids') ?? '').split(',').map(Number);
@@ -79,6 +101,8 @@ function writeRoute(path: string, seq: number): { status: number; body: unknown 
   if (path === '/api/market/listings') return { status: 201, body: { id: `listing-${seq}`, createdAt: new Date().toISOString() } };
   if (path === '/api/trades') return { status: 201, body: { trade: { id: `trade-${seq}` } } };
   if (/^\/api\/trades\/[^/]+\/accept$/.test(path)) return { status: 200, body: { ok: true } };
+  if (path === '/api/market/buy-orders') return { status: 201, body: { id: `order-${seq}` } };
+  if (/^\/api\/market\/listings\/[^/]+\/buy$/.test(path)) return { status: 200, body: { ok: true } };
   return { status: 403, body: { error: 'refused by fake' } };
 }
 
@@ -89,7 +113,6 @@ function writeRoute(path: string, seq: number): { status: number; body: unknown 
 export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER] }): Promise<FakeKyara> {
   const requests: string[] = [];
   const writes: FakeWrite[] = [];
-  const market = scenario.market ?? {};
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://fake');
     requests.push(`${req.method} ${url.pathname}${url.search}`);
@@ -107,7 +130,7 @@ export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER
     if (!isPublic && !user) return json(401, { error: 'unauthorized' });
 
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const body = readRoute(user, url, market);
+      const body = readRoute(user, url, scenario);
       return body === null ? json(404, { error: 'not found' }) : json(200, body);
     }
     let raw = '';

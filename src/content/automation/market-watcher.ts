@@ -1,3 +1,4 @@
+import { errorText } from '../errors';
 import { state } from '../state';
 import { executeAutoBuy } from './auto-buy';
 
@@ -73,8 +74,8 @@ export async function runMarketWatchTick({ manual = false } = {}): Promise<{
         state.isMarketWatchRunning = false;
       }
     });
-  } catch (err: any) {
-    return { ok: false, boughtCount: 0, dealsFound: 0, error: String(err?.message || err) };
+  } catch (err) {
+    return { ok: false, boughtCount: 0, dealsFound: 0, error: errorText(err) };
   }
 }
 

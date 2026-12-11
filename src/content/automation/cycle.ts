@@ -11,6 +11,7 @@ import { executeAutoGames } from './games';
 import { loadCardLedger } from '../safety';
 import { isMiniGameRoute, runDomainTask, runSpaPilotTask } from '../operations';
 import { getApiCooldownRemainingMs } from '../api';
+import { errorText } from '../errors';
 
 export async function runAutomationCycle({ manual = false } = {}): Promise<any> {
   try {
@@ -32,8 +33,8 @@ export async function runAutomationCycle({ manual = false } = {}): Promise<any> 
       await chrome.storage.local.set({ kmLastAutoCycleAt: Date.now() });
       return executeCycle(manual);
     });
-  } catch (err: any) {
-    return { ok: false, error: String(err?.message || err) };
+  } catch (err) {
+    return { ok: false, error: errorText(err) };
   }
 }
 
@@ -149,8 +150,8 @@ async function executeCycle(manual: boolean): Promise<any> {
       try {
         const changed = await runMarketStage(dashboard, summary);
         dirty ||= changed;
-      } catch (err: any) {
-        await appendJournal('error', `Recyclage et vente : ${err?.message || err}`);
+      } catch (err) {
+        await appendJournal('error', `Recyclage et vente : ${errorText(err)}`);
       }
     }
 
@@ -179,8 +180,8 @@ async function executeCycle(manual: boolean): Promise<any> {
         );
         summary.bought = buyRes.boughtCount;
         dirty = summary.bought > 0;
-      } catch (err: any) {
-        await appendJournal('error', `Achats auto : ${err.message}`);
+      } catch (err) {
+        await appendJournal('error', `Achats auto : ${errorText(err)}`);
       }
     }
 
@@ -212,16 +213,16 @@ async function executeCycle(manual: boolean): Promise<any> {
           summary.playedGames = gameRes.playedGames;
           dirty = true;
         }
-      } catch (err: any) {
-        await appendJournal('error', `Salle de Jeux auto : ${err.message}`);
+      } catch (err) {
+        await appendJournal('error', `Salle de Jeux auto : ${errorText(err)}`);
       }
     }
 
     if (dirty) dashboard = await refreshDashboardSnapshot({ forcePrices: false });
     return { ok: true, summary, dashboard };
-  } catch (err: any) {
-    await appendJournal('error', `Erreur cycle auto : ${err.message}`);
-    return { ok: false, error: String(err?.message || err) };
+  } catch (err) {
+    await appendJournal('error', `Erreur cycle auto : ${errorText(err)}`);
+    return { ok: false, error: errorText(err) };
   } finally {
     state.abortWhenMasterOff = false;
     state.isCycleRunning = false;

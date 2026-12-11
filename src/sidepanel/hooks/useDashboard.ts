@@ -31,7 +31,7 @@ export function sendCommand(cmd: ExtensionCommand): Promise<CommandResponse> {
       } else {
         resolve(response || { ok: false, error: 'Réponse vide' });
       }
-    }); } catch (err: any) { resolve({ ok: false, error: String(err?.message || err) }); }
+    }); } catch (err) { resolve({ ok: false, error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : String(err)) }); }
   }).finally(() => { if (mutation) pendingCommandKeys.delete(lockKey); });
 }
 

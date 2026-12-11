@@ -479,8 +479,8 @@ export class DiscordDropNotifier {
         };
       }
       return { ok: true, message: 'Message de test envoyé sur Discord avec succès !' };
-    } catch (err: any) {
-      return { ok: false, message: err?.message || 'Impossible de joindre Discord.' };
+    } catch (err) {
+      return { ok: false, message: (err instanceof Error ? err.message : String(err)) || 'Impossible de joindre Discord.' };
     }
   }
 }

@@ -90,11 +90,45 @@ jobs:
         working-directory: desktop
         run: npm ci
 
+      # Windows signing turns on by itself once its secrets exist; without them the installer stays unsigned.
+      # Certificate: WIN_CSC_LINK (base64 .pfx or URL) + WIN_CSC_KEY_PASSWORD.
+      # Azure Trusted Signing: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET + AZURE_TS_ENDPOINT,
+      # AZURE_TS_ACCOUNT, AZURE_TS_PROFILE, AZURE_TS_PUBLISHER (the certificate subject CN).
       - name: Package Desktop Installer
         working-directory: desktop
-        run: ${{ matrix.cmd }}
+        shell: bash
+        run: |
+          args=()
+          if [ "${{ matrix.name }}" = "win" ] && [ -n "$AZURE_TS_ENDPOINT" ]; then
+            args+=("-c.win.azureSignOptions.endpoint=$AZURE_TS_ENDPOINT")
+            args+=("-c.win.azureSignOptions.codeSigningAccountName=$AZURE_TS_ACCOUNT")
+            args+=("-c.win.azureSignOptions.certificateProfileName=$AZURE_TS_PROFILE")
+            args+=("-c.win.azureSignOptions.publisherName=$AZURE_TS_PUBLISHER")
+          fi
+          ${{ matrix.cmd }} -- "${args[@]}"
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TS_ENDPOINT: ${{ secrets.AZURE_TS_ENDPOINT }}
+          AZURE_TS_ACCOUNT: ${{ secrets.AZURE_TS_ACCOUNT }}
+          AZURE_TS_PROFILE: ${{ secrets.AZURE_TS_PROFILE }}
+          AZURE_TS_PUBLISHER: ${{ secrets.AZURE_TS_PUBLISHER }}
+
+      - name: Verify Windows installer signature
+        if: matrix.name == 'win'
+        shell: pwsh
+        env:
+          SIGNING_CONFIGURED: ${{ secrets.WIN_CSC_LINK != '' || secrets.AZURE_TS_ENDPOINT != '' }}
+        run: |
+          foreach ($exe in Get-ChildItem desktop/release/*.exe) {
+            $sig = Get-AuthenticodeSignature $exe.FullName
+            Write-Output "$($exe.Name): $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($env:SIGNING_CONFIGURED -eq 'true' -and $sig.Status -ne 'Valid') { throw "Installeur non signé alors que la signature est configurée." }
+          }
 
       - name: Verify macOS bundle code signature
         if: matrix.name == 'mac'

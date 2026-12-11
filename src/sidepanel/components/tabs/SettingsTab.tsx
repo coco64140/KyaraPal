@@ -92,7 +92,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onUpdateSett
       await onUpdateSettings(edits.current);
       edits.current = {};
       onToast(t('toastSettingsSaved'));
-    } catch (err: any) { onToast(err.message); }
+    } catch (err) { onToast((err instanceof Error ? err.message : String(err))); }
   };
 
   const handleResetDefaults = async () => {
@@ -101,7 +101,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onUpdateSett
     try {
       await onUpdateSettings(DEFAULT_SETTINGS);
       onToast(t('toastSettingsReset'));
-    } catch (err: any) { onToast(err.message); }
+    } catch (err) { onToast((err instanceof Error ? err.message : String(err))); }
   };
 
   const handleExportBackup = async () => {
@@ -120,8 +120,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onUpdateSett
       link.remove();
       URL.revokeObjectURL(url);
       onToast('Configuration exportée (kyara-manager-backup.json)');
-    } catch (err: any) {
-      onToast(err?.message || 'Erreur lors de l’export');
+    } catch (err) {
+      onToast((err instanceof Error ? err.message : String(err)) || 'Erreur lors de l’export');
     }
   };
 
@@ -142,8 +142,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onUpdateSett
         await chrome.storage.local.set(storagePatch);
       }
       onToast('Sauvegarde importée et appliquée !');
-    } catch (err: any) {
-      onToast(err?.message || 'Fichier JSON invalide');
+    } catch (err) {
+      onToast((err instanceof Error ? err.message : String(err)) || 'Fichier JSON invalide');
     }
   };
 

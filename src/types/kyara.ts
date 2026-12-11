@@ -10,6 +10,47 @@ export interface Card {
   recycleValue?: number;
 }
 
+/** Ligne de `/me/collection` (champs variables selon la route). */
+export interface CollectionEntry {
+  [key: string]: unknown;
+  characterId?: number;
+  id?: number;
+  qty?: number;
+  count?: number;
+  quantity?: number;
+  listable?: number | null;
+  recyclable?: number | null;
+  locked?: number;
+  lockedQty?: number;
+  pinned?: boolean;
+  sellBlock?: unknown;
+  resaleLocked?: boolean | number;
+  resaleUntil?: string;
+  name?: string;
+  rarity?: string;
+  series?: string;
+}
+
+/** Annonce du marché telle que l'API la renvoie (champs variables selon la route). */
+export interface ApiListing {
+  [key: string]: unknown;
+  id?: string | number;
+  characterId?: number;
+  character?: { id?: number; name?: string; rarity?: string; series?: string; [key: string]: unknown };
+  type?: string;
+  price?: number;
+  buyoutPrice?: number;
+  qty?: number;
+  status?: string;
+  createdAt?: string;
+  endsAt?: string;
+  rarity?: string;
+  name?: string;
+  isMine?: boolean;
+  isSisterAccount?: boolean;
+  prices?: unknown;
+}
+
 export interface DuplicateCard {
   characterId: number;
   name: string;

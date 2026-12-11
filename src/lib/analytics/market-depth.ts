@@ -1,3 +1,4 @@
+import type { ApiListing } from '../../types/kyara';
 export interface LiveMarketDepth {
   count: number;
   lowestFixed: number | null;
@@ -19,11 +20,11 @@ function computeSortedMedian(sorted: number[]): number | null {
 }
 
 export function computeLiveMarketDepth(
-  listings: Array<any> | null | undefined,
+  listings: ReadonlyArray<ApiListing | number> | null | undefined,
   referenceMedian: number | null = null
 ): LiveMarketDepth {
   const activePrices = (Array.isArray(listings) ? listings : [])
-    .filter((l) => l && !l.isMine && !l.isSisterAccount && (l.status === 'active' || l.status === undefined) && (!l.endsAt || Date.parse(l.endsAt) > Date.now()))
+    .filter((l) => typeof l === 'number' || (l && !l.isMine && !l.isSisterAccount && (l.status === 'active' || l.status === undefined) && (!l.endsAt || Date.parse(l.endsAt) > Date.now())))
     .map((l) => (typeof l === 'number' ? l : Number(l.price)))
     .filter((p) => Number.isFinite(p) && p > 0)
     .sort((a, b) => a - b);

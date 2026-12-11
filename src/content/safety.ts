@@ -1,3 +1,4 @@
+import type { ApiListing, CollectionEntry } from '../types/kyara';
 import { kyaraApi } from './api';
 import { state } from './state';
 import { computeSpareCopies, computeRecyclableCopies } from '../lib/analytics/fees';
@@ -20,8 +21,8 @@ export function isInterrupted(): boolean {
 }
 
 export interface CardAvailability {
-  entry: any;
-  listings: any[];
+  entry: CollectionEntry | undefined;
+  listings: ApiListing[];
   pinned: Set<number>;
   listed: number;
   spare: number;
@@ -36,7 +37,7 @@ type ReserveKind = 'recycle' | 'list';
  * synchronously first, so parallel tasks (recycling and selling) can never spend the same copy twice.
  */
 export interface CardLedger {
-  readonly listings: any[];
+  readonly listings: ApiListing[];
   get(characterId: number): CardAvailability;
   reserve(characterId: number, qty: number, kind: ReserveKind): boolean;
   release(characterId: number, qty: number, kind: ReserveKind): void;
@@ -44,11 +45,11 @@ export interface CardLedger {
   listingCancelled(listingId: string): void;
 }
 
-const listingCharacterId = (item: any): number => Number(item?.character?.id ?? item?.characterId);
+const listingCharacterId = (item: ApiListing): number => Number(item?.character?.id ?? item?.characterId);
 
-export function buildCardLedger(collection: any[], marketListings: any[], pinnedIds: number[]): CardLedger {
+export function buildCardLedger(collection: CollectionEntry[], marketListings: ApiListing[], pinnedIds: number[]): CardLedger {
   const pinned = new Set<number>(pinnedIds.map(Number));
-  const entries = new Map<number, any>();
+  const entries = new Map<number, CollectionEntry>();
   for (const item of collection) entries.set(Number(item.characterId ?? item.id), item);
   const listings = extractActiveListings({ listings: marketListings });
   const recycled = new Map<number, number>();
@@ -113,8 +114,8 @@ export function buildCardLedger(collection: any[], marketListings: any[], pinned
  */
 export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}): Promise<CardLedger> {
   const [collection, market, stored] = await Promise.all([
-    kyaraApi('/me/collection?lean=1'),
-    kyaraApi('/me/market'),
+    kyaraApi<unknown>('/me/collection?lean=1'),
+    kyaraApi<{ listings?: unknown } | null>('/me/market'),
     chrome.storage.local.get(['kmPinnedCards', 'kmSisterNeededIds'])
   ]);
   if (!Array.isArray(collection) || !Array.isArray(market?.listings)) {
@@ -125,7 +126,7 @@ export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}
     !opts.ignoreSisterShield && Array.isArray(stored.kmSisterNeededIds)
       ? stored.kmSisterNeededIds.map(Number).filter(Number.isFinite)
       : [];
-  return buildCardLedger(collection, market.listings, Array.from(new Set([...pinnedIds, ...sisterIds])));
+  return buildCardLedger(collection as CollectionEntry[], market.listings as ApiListing[], Array.from(new Set([...pinnedIds, ...sisterIds])));
 }
 
 /** Single-card check used by manual commands. */

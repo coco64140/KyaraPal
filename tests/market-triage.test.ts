@@ -301,7 +301,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
       const hints = new Map();
       const res = await retireStaleListings({
         book,
-        duplicates: [dup],
+        duplicates: [dup] as never,
         hints,
         settings: { ...DEFAULT_SETTINGS, autoSellMode: 'normal' }
       });
@@ -361,7 +361,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
 
       const res1 = await retireStaleListings({
         book: book1,
-        duplicates: [dup1, waitingCard],
+        duplicates: [dup1, waitingCard] as never,
         hints: new Map(),
         settings: { ...DEFAULT_SETTINGS, autoSellMode: 'fast', autoRecycleEnabled: false }
       });
@@ -382,7 +382,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
       const hints2 = new Map();
       const res2 = await retireStaleListings({
         book: book2,
-        duplicates: [dup1, waitingCard],
+        duplicates: [dup1, waitingCard] as never,
         hints: hints2,
         settings: { ...DEFAULT_SETTINGS, autoSellMode: 'fast', autoRecycleEnabled: false }
       });
@@ -476,7 +476,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
 
       const res = await retireStaleListings({
         book,
-        duplicates: [dupFloor, dupAlreadyListed, dupNonSellable, dupOnCooldown],
+        duplicates: [dupFloor, dupAlreadyListed, dupNonSellable, dupOnCooldown] as never,
         hints,
         settings: { ...DEFAULT_SETTINGS, autoSellMode: 'fast', autoRecycleEnabled: false, autoSellMaxListings: 10 }
       });

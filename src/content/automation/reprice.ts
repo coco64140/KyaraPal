@@ -6,7 +6,7 @@ import { computeLiveMarketDepth } from '../../lib/analytics/market-depth';
 import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS } from '../../lib/analytics/constants';
 import { nextRepriceCeiling, resolveSellProfile } from '../../lib/analytics/sell-profile';
 import type { CardLedger } from '../safety';
-import type { Rarity } from '../../types/kyara';
+import type { ApiListing, DuplicateCard, Rarity } from '../../types/kyara';
 import { isRarityAllowedForAutoSell } from '../../types/settings';
 
 const HINTS_KEY = 'kmRepriceHints';
@@ -39,11 +39,11 @@ export async function clearRepriceHint(characterId: number): Promise<void> {
   if (hints.delete(Number(characterId))) await saveRepriceHints(hints);
 }
 
-const listingCharacterId = (listing: any): number => Number(listing?.character?.id ?? listing?.characterId);
+const listingCharacterId = (listing: ApiListing): number => Number(listing?.character?.id ?? listing?.characterId);
 
 function resolveListingProfile(
-  dup: any,
-  listing: any,
+  dup: DuplicateCard | undefined,
+  listing: ApiListing,
   settings: RetireInput['settings']
 ): ReturnType<typeof resolveSellProfile> {
   const refPrice = dup?.referenceMedian ?? (Number(listing?.price) || null);
@@ -52,7 +52,7 @@ function resolveListingProfile(
 }
 
 function resolveListingFloor(
-  dup: any,
+  dup: DuplicateCard | undefined,
   rarity: string | undefined,
   profile: ReturnType<typeof resolveSellProfile>
 ): number {
@@ -70,7 +70,7 @@ function resolveListingFloor(
 
 interface RetireInput {
   book: CardLedger;
-  duplicates: any[];
+  duplicates: DuplicateCard[];
   hints: Map<number, RepriceHint>;
   settings: typeof state.currentSettings;
 }
@@ -87,14 +87,14 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
   const { kmPinnedCards = [] } = await chrome.storage.local.get('kmPinnedCards');
   const pinned = new Set<number>((Array.isArray(kmPinnedCards) ? kmPinnedCards : []).map(Number));
   const recycleRarities: string[] = Array.isArray(settings.autoRecycleRarities) ? settings.autoRecycleRarities : ['C', 'U'];
-  const dupById = new Map<number, any>(duplicates.map((d) => [Number(d.characterId), d]));
+  const dupById = new Map<number, DuplicateCard>(duplicates.map((d) => [Number(d.characterId), d]));
   const listedIds = new Set<number>(book.listings.map((l) => listingCharacterId(l)).filter(Boolean));
 
   const eligible: Array<{
-    listing: any;
+    listing: ApiListing;
     characterId: number;
     rarity: string | undefined;
-    dup: any;
+    dup: DuplicateCard | undefined;
     profile: ReturnType<typeof resolveSellProfile>;
     ageMinutes: number;
   }> = [];
@@ -118,7 +118,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
 
   // Fetch live lowest fixed listing price in parallel only for eligible listings (1 GET each).
   const liveLowestResults = await mapLimit(eligible, 5, async ({ characterId }) => {
-    const listings = await kyaraApi(
+    const listings = await kyaraApi<{ items?: ApiListing[] } | null>(
       `/market/listings?characterId=${characterId}&type=fixed&sort=price_asc&pageSize=20`,
       { auth: true }
     ).catch(() => null);
@@ -126,7 +126,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
   });
 
   const staleItems: Array<{
-    listing: any;
+    listing: ApiListing;
     liveLowest: number | null;
     isEvicted: boolean;
     profile: ReturnType<typeof resolveSellProfile>;
@@ -154,7 +154,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
       } else if (ageMinutes >= profile.staleMinutes * 2) {
         // Stalled at floor for 2x stale window: free the slot if slots are full or other cards wait in inventory
         const maxSlots = Math.max(1, Math.min(10, Number(settings.autoSellMaxListings ?? 10)));
-        const hasWaiting = duplicates.some((d: any) => {
+        const hasWaiting = duplicates.some((d) => {
           const id = Number(d.characterId);
           return (
             id !== characterId &&
@@ -191,7 +191,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
   }
 
   const results = await mapLimit(staleItems, 3, async (item) => {
-    await kyaraApi(`/market/listings/${encodeURIComponent(item.listing.id)}/cancel`, { method: 'POST', priority: 'high' });
+    await kyaraApi(`/market/listings/${encodeURIComponent(String(item.listing.id))}/cancel`, { method: 'POST', priority: 'high' });
     return item;
   });
 
@@ -204,7 +204,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     }
     const { listing, liveLowest, isEvicted, profile } = result.value;
     const characterId = listingCharacterId(listing);
-    book.listingCancelled(listing.id);
+    book.listingCancelled(String(listing.id));
     state.previousActiveListings.delete(String(listing.id));
 
     let ceiling = nextRepriceCeiling(Number(listing.price), profile.repriceDiscountPct);

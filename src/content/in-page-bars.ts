@@ -1,4 +1,12 @@
 import type { DashboardInput } from '../types/kyara';
+import type { KyaraSettings } from '../types/settings';
+
+type DuplicateInput = NonNullable<DashboardInput['duplicates']>[number];
+/** Réponse des commandes `km:cmd:*` relayées par le service worker. */
+export interface CommandResponse {
+  ok?: boolean;
+  error?: string;
+}
 import { kyaraApi } from './api';
 import { runtimeCache } from './cache';
 import { toggleCockpitOverlay } from './overlay';
@@ -8,9 +16,9 @@ export interface EnhancerContext {
   ownedIds: Set<number>;
   wishlistIds: Set<number>;
   pinnedIds: Set<number>;
-  duplicateById: Map<number, any>;
+  duplicateById: Map<number, DuplicateInput>;
   dashboard: DashboardInput | null;
-  settings: any;
+  settings: Partial<KyaraSettings> | null;
 }
 
 const BAR_IDS = [
@@ -52,14 +60,14 @@ async function probeWikiPrice(charId: number): Promise<number | null> {
   return pendingPriceProbes.get(charId)!;
 }
 
-function sendBgCmd(btn: HTMLButtonElement, payload: Record<string, any>, successLabel?: string): void {
+function sendBgCmd(btn: HTMLButtonElement, payload: Record<string, unknown>, successLabel?: string): void {
   if (btn.disabled) return;
   const orig = btn.textContent || '';
   btn.disabled = true;
   btn.textContent = '…';
   void chrome.runtime
     .sendMessage(payload)
-    .then((res: any) => {
+    .then((res: CommandResponse | undefined) => {
       if (res?.ok && successLabel) {
         btn.textContent = successLabel;
       } else if (!res?.ok && res?.error) {

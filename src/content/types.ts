@@ -1,3 +1,4 @@
+import type { LiveMarketDepth } from '../lib/analytics/market-depth';
 import { Rarity } from '../types/kyara';
 
 export interface SiteAuth {
@@ -37,6 +38,9 @@ export interface PriceInfo {
   at: number;
   _marketPriceAt?: number;
   _fpAt?: number;
+  liveDepth?: LiveMarketDepth | null;
+  highestFixed?: number | null;
+  bestBuyOrder?: number | null;
 }
 
 export interface RuntimeCache {
@@ -107,9 +111,19 @@ export interface StoredPull {
   isFloorFallback?: boolean;
 }
 
+/** Détail de l'événement `km:kyara-pull` posé par le crochet fetch de la page. */
+export interface PullDetail {
+  packName?: string;
+  pack?: { name?: string };
+  __kmPullId?: unknown;
+  __kmPackId?: unknown;
+  cards?: PulledCard[];
+  results?: PackOpenResult[];
+}
+
 export interface PullEventDetail {
   at: number;
-  detail: any;
+  detail: PullDetail;
   pullId?: string;
   packId?: string;
   consumed?: boolean;

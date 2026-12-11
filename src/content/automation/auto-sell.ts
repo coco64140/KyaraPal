@@ -7,7 +7,7 @@ import { appendJournal } from '../journal';
 import { evaluateDuplicate } from '../../lib/analytics/duplicates';
 import { DEFAULT_RECYCLE_VALUES } from '../../lib/analytics/constants';
 import { createLimiter } from '../../lib/concurrency';
-import type { Rarity } from '../../types/kyara';
+import type { DuplicateCard, Rarity } from '../../types/kyara';
 import { isRarityAllowedForAutoSell, type SellMode } from '../../types/settings';
 import { isInterrupted, loadCardLedger, type CardLedger } from '../safety';
 import { fetchLiveStats } from './sell-live';
@@ -28,14 +28,14 @@ export interface SellResult {
 
 const FETCH_CONCURRENCY = 5;
 
-function sellPriority(d: any): number {
+function sellPriority(d: DuplicateCard): number {
   const p = d.saleProb?.p12h ?? 10;
   return p * (d.fees?.netProceeds ?? 0);
 }
 
 function evaluateDuplicateFromCache(
   charId: number,
-  seed: any,
+  seed: (DuplicateCard & { median30d?: number | null }) | null,
   book: CardLedger,
   recycleMap: Record<string, number>,
   settings: typeof state.currentSettings
@@ -87,9 +87,10 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
   const hints = await loadRepriceHints();
   const recycleMap = runtimeCache.recycleMap || { ...DEFAULT_RECYCLE_VALUES };
 
-  const sourceDuplicates: any[] = dashboard?.duplicates ? [...dashboard.duplicates] : [];
-  const duplicates: any[] = options.mode
-    ? sourceDuplicates.map((d: any) => evaluateDuplicateFromCache(Number(d.characterId), d, book, recycleMap, settings))
+  // Dashboard duplicates come from evaluateDuplicate (snapshot.ts), so they are full DuplicateCards.
+  const sourceDuplicates = dashboard?.duplicates ? [...(dashboard.duplicates as DuplicateCard[])] : [];
+  const duplicates: DuplicateCard[] = options.mode
+    ? sourceDuplicates.map((d) => evaluateDuplicateFromCache(Number(d.characterId), d, book, recycleMap, settings))
     : sourceDuplicates;
 
   const stale = await retireStaleListings({ book, duplicates, hints, settings });
@@ -97,7 +98,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
 
   // Ensure cards in stale.chars that are NOT in duplicates are added to duplicates
   // using book.get(charId) and runtimeCache.catalogById?.get(charId) so they are never orphaned after cancellation
-  const knownDupIds = new Set<number>(duplicates.map((d: any) => Number(d.characterId)));
+  const knownDupIds = new Set<number>(duplicates.map((d) => Number(d.characterId)));
   for (const charId of stale.chars) {
     if (!knownDupIds.has(charId)) {
       duplicates.push(evaluateDuplicateFromCache(charId, null, book, recycleMap, settings));
@@ -111,7 +112,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
   if (slots <= 0) return result;
 
   const recycleRarities: string[] = Array.isArray(settings.autoRecycleRarities) ? settings.autoRecycleRarities : ['C', 'U', 'R'];
-  const eligible = (d: any) => {
+  const eligible = (d: DuplicateCard) => {
     const customThreshold = Number(settings.autoRecycleMaxNetByRarity?.[d.rarity as Rarity] ?? 0);
     return (
       !d.pinned &&
@@ -126,14 +127,14 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
       )
     );
   };
-  const listedChars = new Set<number>(book.listings.map((l: any) => Number(l.character?.id ?? l.characterId)));
+  const listedChars = new Set<number>(book.listings.map((l) => Number(l.character?.id ?? l.characterId)));
   const rawPool = duplicates
     .filter((d) => !listedChars.has(d.characterId) && (stale.chars.has(d.characterId) || eligible(d)))
     .sort((a, b) => sellPriority(b) - sellPriority(a));
 
   // Exclude candidates currently in eviction cooldown so evicted cards are not immediately re-listed.
   const now = Date.now();
-  const isEvicted = (d: any) => {
+  const isEvicted = (d: DuplicateCard) => {
     const hint = hints.get(d.characterId);
     return Boolean(hint?.evictedUntil && hint.evictedUntil > now);
   };

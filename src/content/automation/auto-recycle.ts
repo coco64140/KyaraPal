@@ -1,4 +1,4 @@
-import type { DashboardInput } from '../../types/kyara';
+import type { DashboardInput, DuplicateCard } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { state } from '../state';
@@ -37,19 +37,20 @@ export async function executeAutoRecycle(
 ): Promise<{ recycledCards: number; recycledCopies: number; chakraGained: number }> {
   const total = { recycledCards: 0, recycledCopies: 0, chakraGained: 0 };
   const book = ledger ?? (await loadCardLedger());
-  const triaged = await triageDuplicatesLive(dashboard?.duplicates || [], book, state.currentSettings, 18);
+  // Dashboard duplicates come from evaluateDuplicate (snapshot.ts), so they are full DuplicateCards.
+  const triaged = await triageDuplicatesLive((dashboard?.duplicates || []) as DuplicateCard[], book, state.currentSettings, 18);
   const candidates = triaged.filter(
-    (d: any) =>
+    (d) =>
       !d.pinned &&
       (d.canAutoRecycle || (d.verdict === 'RECYCLER' && state.currentSettings.autoRecycleRarities.includes(d.rarity)))
   );
   if (!candidates.length) return total;
 
   // Writes are paced by the API layer; a few in flight hide the network latency between them.
-  const results = await mapLimit(candidates, 4, async (cand: any) => {
+  const results = await mapLimit(candidates, 4, async (cand) => {
     if (isInterrupted()) return null;
     const avail = book.get(cand.characterId);
-    const availQty = (avail as any).recyclable ?? avail.spare;
+    const availQty = avail.recyclable ?? avail.spare;
     const candQty = cand.recyclableSpare ?? cand.spare;
     const qty = Math.min(candQty, availQty);
     if (qty <= 0 || !book.reserve(cand.characterId, qty, 'recycle')) return null;

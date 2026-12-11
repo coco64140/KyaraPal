@@ -1,4 +1,6 @@
 import type { DashboardInput } from '../types/kyara';
+import type { KyaraSettings } from '../types/settings';
+import type { WishlistEntry } from './scanner';
 import { runtimeCache } from './cache';
 import { renderInPageBars, type EnhancerContext } from './in-page-bars';
 import { annotateActiveMiniGame } from './in-page-games';
@@ -42,14 +44,19 @@ function createBadge(charId: number, ctx: EnhancerContext): { badge: HTMLElement
   return { badge, state };
 }
 
-function buildContext(dashboard: DashboardInput | null, wishlist: any[], pinnedCards: number[], settings: any): EnhancerContext {
+function buildContext(
+  dashboard: DashboardInput | null,
+  wishlist: WishlistEntry[],
+  pinnedCards: number[],
+  settings: Partial<KyaraSettings> | null
+): EnhancerContext {
   const ownedIds = new Set<number>();
   if (runtimeCache.ownedIds instanceof Set) {
     for (const cid of runtimeCache.ownedIds) {
       if (Number.isFinite(cid) && cid > 0) ownedIds.add(cid);
     }
   }
-  const duplicateById = new Map<number, any>();
+  const duplicateById: EnhancerContext['duplicateById'] = new Map();
   if (Array.isArray(dashboard?.duplicates)) {
     for (const d of dashboard.duplicates) {
       const cid = Number(d?.characterId);
@@ -146,9 +153,9 @@ export function setupInPageEnhancer(): () => void {
         'settings'
       ])) as {
         kmDashboard?: DashboardInput;
-        kmWishlist?: any[];
+        kmWishlist?: WishlistEntry[];
         kmPinnedCards?: number[];
-        settings?: any;
+        settings?: Partial<KyaraSettings>;
       };
       ctx = buildContext(kmDashboard || null, kmWishlist || [], kmPinnedCards || [], settings || null);
       scheduleAnnotate();

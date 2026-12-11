@@ -20,7 +20,7 @@ import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/an
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
 import type { CatalogItem, PriceInfo } from './types';
-import type { DashboardState, MarketDeal, ProfitableTrade } from '../types/kyara';
+import type { ApiListing, DashboardState, MarketDeal, ProfitableTrade } from '../types/kyara';
 
 const RARITY_ORDER: Record<string, number> = { M: 5, L: 4, E: 3, R: 2, U: 1, C: 0 };
 
@@ -103,9 +103,9 @@ function buildFallbackDetailIds(
   return Array.from(out);
 }
 
-export function extractActiveListings(myMarket: any, now = Date.now()): any[] {
-  const rawListings = Array.isArray(myMarket?.listings) ? myMarket.listings : [];
-  return rawListings.filter((l: any) => {
+export function extractActiveListings(myMarket: unknown, now = Date.now()): ApiListing[] {
+  const rawListings = (myMarket as { listings?: unknown } | null)?.listings;
+  return (Array.isArray(rawListings) ? (rawListings as ApiListing[]) : []).filter((l) => {
     if (!l || (l.status !== 'active' && l.status !== 'pending')) return false;
     if (l.endsAt && Date.parse(l.endsAt) <= now) return false;
     return true;

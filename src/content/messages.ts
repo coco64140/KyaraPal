@@ -1,9 +1,10 @@
-import type { DashboardState } from '../types/kyara';
+import type { ApiListing, DashboardState } from '../types/kyara';
+import type { WishlistEntry } from './scanner';
 import { kyaraApi } from './api';
 import { errorText } from './errors';
 import { state } from './state';
 import { appendJournal, DEFAULT_CUMULATIVE_STATS, recordCumulativeMetric } from './journal';
-import { refreshDashboardSnapshot } from './snapshot';
+import { refreshDashboardSnapshot, type RefreshSnapshotOptions } from './snapshot';
 import { runAutomationCycle } from './automation/cycle';
 import { runMarketWatchTick } from './automation/market-watcher';
 import { executeAutoSell } from './automation/auto-sell';
@@ -28,7 +29,7 @@ function getLiveBoosterGameBlockError(): string | null {
   return null;
 }
 
-async function refreshAfterAction(options = {}): Promise<any> {
+async function refreshAfterAction(options: RefreshSnapshotOptions = {}): Promise<DashboardState | undefined> {
   try { return await refreshDashboardSnapshot(options); }
   catch (err) {
     await appendJournal('warn', `Action confirmée, mais actualisation impossible : ${errorText(err)}`);
@@ -194,16 +195,16 @@ export function setupMessageListener(): () => void {
         }
 
         if (message.type === 'km:cmd:cancel-rebirth-blocking-listings') {
-          const market = await kyaraApi('/me/market');
+          const market = await kyaraApi<{ listings?: unknown } | null>('/me/market');
           const now = Date.now();
-          const blocking = (Array.isArray(market?.listings) ? market.listings : []).filter((l: any) =>
+          const blocking = (Array.isArray(market?.listings) ? (market.listings as ApiListing[]) : []).filter((l) =>
             l && (l.status === 'active' || l.status === 'pending') &&
             (!l.endsAt || Date.parse(l.endsAt) > now) &&
             ['C', 'U', 'R', 'E'].includes(l.character?.rarity || l.rarity || 'C')
           );
-          const res = await mapLimit(blocking, 3, async (l: any) => {
+          const res = await mapLimit(blocking, 3, async (l) => {
             if (isInterrupted()) return false;
-            await kyaraApi(`/market/listings/${encodeURIComponent(l.id)}/cancel`, { method: 'POST' });
+            await kyaraApi(`/market/listings/${encodeURIComponent(String(l.id))}/cancel`, { method: 'POST' });
             state.previousActiveListings.delete(String(l.id));
             return true;
           });
@@ -371,18 +372,18 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:cmd:bulk-recycle') {
           const { maxNetGain = 4, excludeRarities = ['L', 'M'] } = message;
           const dashboard = await refreshDashboardSnapshot({ forcePrices: false });
-          const candidates = (dashboard.duplicates || []).filter((d: any) => {
+          const candidates = (dashboard.duplicates || []).filter((d) => {
             const recQty = d.recyclableSpare ?? d.spare;
             const allowedRarity = d.canAutoRecycle || state.currentSettings.autoRecycleRarities.includes(d.rarity);
             if (d.pinned || recQty <= 0 || !allowedRarity) return false;
             if (excludeRarities.includes(d.rarity)) return false;
-            return d.verdict === 'RECYCLER' || (d.fees?.netGainOverRecycle <= maxNetGain && (d.rarity === 'C' || d.rarity === 'U'));
+            return d.verdict === 'RECYCLER' || (Number(d.fees?.netGainOverRecycle) <= maxNetGain && (d.rarity === 'C' || d.rarity === 'U'));
           });
           const book = await loadCardLedger();
-          const results = await mapLimit(candidates, 4, async (item: any) => {
+          const results = await mapLimit(candidates, 4, async (item) => {
             if (isInterrupted()) return null;
             const avail = book.get(item.characterId);
-            const availQty = (avail as any).recyclable ?? avail.spare;
+            const availQty = avail.recyclable ?? avail.spare;
             const candQty = item.recyclableSpare ?? item.spare;
             const qty = Math.min(candQty, availQty);
             return qty > 0 && book.reserve(item.characterId, qty, 'recycle') ? recycleCopies(book, item, qty) : null;
@@ -402,9 +403,9 @@ export function setupMessageListener(): () => void {
           positiveInteger(characterId, 'Carte');
           const budgetValue = Number(message.maxBudget ?? message.budgetChakra ?? 30);
           const finalBudget = positiveInteger(budgetValue, 'Budget');
-          const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: any[] };
+          const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: WishlistEntry[] };
           const list = Array.isArray(kmWishlist) ? [...kmWishlist] : [];
-          const idx = list.findIndex((w: any) => Number(w.characterId) === Number(characterId));
+          const idx = list.findIndex((w) => Number(w.characterId) === Number(characterId));
           const item = {
             characterId: Number(characterId),
             name: name || `Carte #${characterId}`,
@@ -429,8 +430,8 @@ export function setupMessageListener(): () => void {
 
         if (message.type === 'km:cmd:wishlist-remove') {
           const charId = Number(message.characterId);
-          const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: any[] };
-          const list = (Array.isArray(kmWishlist) ? kmWishlist : []).filter((w: any) => Number(w.characterId) !== charId);
+          const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: WishlistEntry[] };
+          const list = (Array.isArray(kmWishlist) ? kmWishlist : []).filter((w) => Number(w.characterId) !== charId);
           await chrome.storage.local.set({ kmWishlist: list });
           await appendJournal('info', `Envie retirée : Carte #${charId}`);
           const dashboard = await refreshAfterAction({ forcePrices: false });

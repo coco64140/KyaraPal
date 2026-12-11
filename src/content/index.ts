@@ -1,3 +1,4 @@
+import type { PullDetail } from './types';
 import type { DashboardState } from '../types/kyara';
 import { state, loadSettings, restartLoopTimer } from './state';
 import { mountFloatingHud, updateFloatingHud } from './hud';
@@ -12,14 +13,14 @@ import { recordBestPulls } from './journal';
 import { normalizeSettings } from '../types/settings';
 import { setLanguage } from '../lib/i18n';
 
-async function resolvePackDisplayName(packId?: string, detail?: any): Promise<string> {
+async function resolvePackDisplayName(packId?: string, detail?: PullDetail): Promise<string> {
   const direct = detail?.packName || detail?.pack?.name;
   if (typeof direct === 'string' && direct.trim()) return direct.trim();
   if (packId) {
     try {
       const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
       const all = Array.isArray(kmDashboard?.boosters?.all) ? kmDashboard.boosters.all : [];
-      const found = all.find((p: any) => p?.packId === packId || p?.id === packId);
+      const found = all.find((p) => p?.packId === packId || (p as { id?: string } | null)?.id === packId);
       if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
     } catch {}
   }
@@ -47,8 +48,8 @@ function initKyaraPal(): void {
   };
 
   // Listen to deduplicated Kyara fetch-hook pull events
-  const onPull = (event: any) => {
-    const detail = event?.detail;
+  const onPull = (event: Event) => {
+    const detail = (event as CustomEvent<PullDetail | null>)?.detail;
     if (!detail || typeof detail !== 'object') return;
     const pullId = typeof detail.__kmPullId === 'string' ? detail.__kmPullId : '';
     if (pullId) {
@@ -69,7 +70,7 @@ function initKyaraPal(): void {
     });
     if (state.lastPullEvents.length > 20) state.lastPullEvents.shift();
 
-    const cards = detail.cards || detail.results?.flatMap((r: any) => r.cards || []) || [];
+    const cards = detail.cards || detail.results?.flatMap((r) => r.cards || []) || [];
     if (cards.length > 0 && !state.isLiveOpening) {
       state.lastManualPullAt = Date.now();
       void resolvePackDisplayName(packId, detail)

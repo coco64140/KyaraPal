@@ -19,7 +19,7 @@ import {
   parseHandSlotsDom,
   parseRaidPoolCards
 } from './automation/games-extra';
-import type { EnhancerContext } from './in-page-bars';
+import type { CommandResponse, EnhancerContext } from './in-page-bars';
 
 const HINT_CLASS = 'km-game-hint';
 const KM_IGNORE_SEL = '#km-inpage-games-bar, .km-inpage-bar, #km-floating-hud, #km-cockpit-overlay';
@@ -43,14 +43,14 @@ function btn(text: string, primary = false, onClick?: (el: HTMLButtonElement) =>
   return el;
 }
 
-function runCmdBtn(button: HTMLButtonElement, payload: Record<string, any>, doneText: string): void {
+function runCmdBtn(button: HTMLButtonElement, payload: Record<string, unknown>, doneText: string): void {
   if (button.disabled) return;
   const orig = button.textContent || '';
   button.disabled = true;
   button.textContent = '…';
   void chrome.runtime
     .sendMessage(payload)
-    .then((res: any) => {
+    .then((res: CommandResponse | undefined) => {
       button.textContent = res?.ok ? doneText : (res?.error?.slice(0, 24) || orig);
       setTimeout(() => {
         button.disabled = false;
@@ -256,7 +256,8 @@ export function annotateActiveMiniGame(ctx: EnhancerContext): void {
     if (!cards.length) return;
     const enriched = cards.map((card, i) => {
       const id = extractCardIdFromUrl(slots[i]?.querySelector<HTMLImageElement>('img[src*="/cards/"]')?.src);
-      const entry = id !== null ? (catalog?.get(id) as any) : null;
+      // Catalog entries may carry the card's power for the poker solver.
+      const entry = id !== null ? (catalog?.get(id) as { pow?: unknown; power?: unknown } | undefined) : null;
       const rawPow = entry?.pow ?? entry?.power;
       return Number.isFinite(Number(rawPow)) ? { ...card, pow: Number(rawPow) } : card;
     });

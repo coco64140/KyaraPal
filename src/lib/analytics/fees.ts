@@ -1,3 +1,4 @@
+import type { CollectionEntry } from '../../types/kyara';
 import { MARKET_FEES } from './constants';
 
 export async function yieldIfNeeded(deadline: number): Promise<number> {
@@ -32,7 +33,7 @@ export function computeNetProceeds(price: number): number {
   return Math.max(0, p - fee - tax);
 }
 
-export function isResaleBlocked(entry: any, now = Date.now()): boolean {
+export function isResaleBlocked(entry: CollectionEntry | null | undefined, now = Date.now()): boolean {
   if (!entry) return false;
   if (entry.sellBlock || entry.resaleLocked === true) return true;
   if (entry.resaleUntil) {
@@ -42,7 +43,7 @@ export function isResaleBlocked(entry: any, now = Date.now()): boolean {
   return false;
 }
 
-export function computeRecyclableCopies(entry: any, activeListedQty = 0, keepCopies = 1): number {
+export function computeRecyclableCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
   if (!entry || entry.pinned) return 0;
   const qty = Math.max(0, Math.floor(Number(entry.qty) || 0));
   const keep = Math.max(1, Math.floor(Number(keepCopies) || 1));
@@ -52,7 +53,7 @@ export function computeRecyclableCopies(entry: any, activeListedQty = 0, keepCop
   return Math.max(0, qty - locked - listed - keep);
 }
 
-export function computeSpareCopies(entry: any, activeListedQty = 0, keepCopies = 1): number {
+export function computeSpareCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
   if (!entry || entry.pinned || isResaleBlocked(entry)) return 0;
   if (!Number.isFinite(Number(entry.qty))) return 0;
   const qty = Math.max(0, Math.floor(Number(entry.qty) || 0));

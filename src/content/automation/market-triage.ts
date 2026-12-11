@@ -1,3 +1,4 @@
+import type { DuplicateCard } from '../../types/kyara';
 import { state } from '../state';
 import { runtimeCache } from '../cache';
 import { mapLimit } from '../../lib/concurrency';
@@ -6,7 +7,7 @@ import { DEFAULT_RECYCLE_VALUES } from '../../lib/analytics/constants';
 import { fetchLiveStats } from './sell-live';
 import type { CardLedger } from '../safety';
 
-function probePriority(d: any): number {
+function probePriority(d: DuplicateCard): number {
   if (['R', 'E', 'L', 'M'].includes(d.rarity)) return 3;
   if (d.referenceMedian !== null && d.referenceMedian !== undefined) return 2;
   return 1;
@@ -17,19 +18,19 @@ function probePriority(d: any): number {
  * and re-evaluates all duplicates so each card has a fresh, accurate VENDRE vs RECYCLER decision.
  */
 export async function triageDuplicatesLive(
-  duplicates: any[],
+  duplicates: DuplicateCard[],
   book: CardLedger,
   settings = state.currentSettings,
   maxProbes = 24
-): Promise<any[]> {
+): Promise<DuplicateCard[]> {
   if (!duplicates || !duplicates.length) return [];
 
-  const pricesCache = runtimeCache.collectionPrices as Map<number, any>;
+  const pricesCache = runtimeCache.collectionPrices;
 
   // Identify candidates with copies available whose liveDepth has not yet been fetched
-  const candidates = duplicates.filter((d: any) => {
+  const candidates = duplicates.filter((d) => {
     const avail = book.get(d.characterId);
-    const hasCopies = avail.spare > 0 || ((avail as any).recyclable ?? 0) > 0;
+    const hasCopies = avail.spare > 0 || (avail.recyclable ?? 0) > 0;
     if (!hasCopies) return false;
     const cached = pricesCache.get(d.characterId);
     return !cached?.liveDepth;
@@ -45,7 +46,7 @@ export async function triageDuplicatesLive(
     .slice(0, probeCap);
 
   if (toProbe.length > 0) {
-    const probeResults = await mapLimit(toProbe, probeConcurrency, async (d: any) => {
+    const probeResults = await mapLimit(toProbe, probeConcurrency, async (d) => {
       try {
         const stats = await fetchLiveStats(d);
         return { characterId: d.characterId, stats };
@@ -58,9 +59,10 @@ export async function triageDuplicatesLive(
     for (const res of probeResults) {
       if (res.status === 'fulfilled' && res.value) {
         const { characterId, stats } = res.value;
-        const existing = pricesCache.get(characterId) || {};
+        const existing = pricesCache.get(characterId);
         pricesCache.set(characterId, {
           ...existing,
+          sales30d: existing?.sales30d ?? null,
           median7d: stats.median7d,
           median30d: stats.median30d,
           sales7d: stats.sales7d,
@@ -78,7 +80,7 @@ export async function triageDuplicatesLive(
   const recycleMap = runtimeCache.recycleMap || { ...DEFAULT_RECYCLE_VALUES };
 
   // Re-evaluate all duplicates with the enriched market stats
-  return duplicates.map((d: any) => {
+  return duplicates.map((d) => {
     const charId = Number(d.characterId);
     const avail = book.get(charId);
     const card = catalog?.get(charId) || {
@@ -97,8 +99,8 @@ export async function triageDuplicatesLive(
       avail.listed,
       avail.pinned
     );
-    const candRecyclable = reEvaluated.recyclableSpare ?? (avail as any).recyclable ?? reEvaluated.spare;
-    (reEvaluated as any).recyclableSpare = candRecyclable;
+    const candRecyclable = reEvaluated.recyclableSpare ?? avail.recyclable ?? reEvaluated.spare;
+    reEvaluated.recyclableSpare = candRecyclable;
     return reEvaluated;
   });
 }

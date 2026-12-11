@@ -5,20 +5,11 @@ import { notifyDesktop } from './utils';
 import { evaluateDeal } from '../lib/analytics/deals';
 import { evaluateWishlistMatch } from '../lib/analytics/wishlist';
 import { mapLimit } from '../lib/concurrency';
-import type { MarketDeal, ProfitableTrade, Rarity, WishlistItem } from '../types/kyara';
+import type { ApiListing, MarketDeal, ProfitableTrade, Rarity, WishlistItem } from '../types/kyara';
 
 type RawFields = Record<string, unknown>;
 
-/** Annonce du marché telle que l'API la renvoie (champs variables selon la route). */
-export interface RawListing extends RawFields {
-  id?: string | number;
-  characterId?: number;
-  character?: { id?: number; name?: string; rarity?: string; series?: string } & RawFields;
-  type?: string;
-  price?: number;
-  buyoutPrice?: number;
-  prices?: unknown;
-}
+export type RawListing = ApiListing;
 
 /** Offre d'échange telle que l'API la renvoie. */
 interface RawTradeOffer extends RawFields {

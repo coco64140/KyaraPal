@@ -80,6 +80,7 @@ class AccountStore(
                 dynamicColor = obj.optBoolean("dynamicColor", false),
                 dynamicBackground = obj.optBoolean("dynamicBackground", true),
                 lightTheme = obj.optBoolean("lightTheme", false),
+                quickJsEngine = obj.optBoolean("quickJsEngine", false),
                 lastNotifiedUpdateVersion = obj.optString("lastNotifiedUpdateVersion", "")
             )
         }
@@ -381,6 +382,7 @@ class AccountStore(
             put("dynamicColor", prefs.dynamicColor)
             put("dynamicBackground", prefs.dynamicBackground)
             put("lightTheme", prefs.lightTheme)
+            put("quickJsEngine", prefs.quickJsEngine)
             put("lastNotifiedUpdateVersion", prefs.lastNotifiedUpdateVersion)
         }
         atomicWriteText(prefsFile, obj.toString(2))

@@ -21,6 +21,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - E2E étendus : ordres d'achat (réserve de chakra, simulation, offre sous le marché), achat groupé (jamais une enchère, jamais une carte possédée), renaissance, salle de jeux à la limite du jour. 24 E2E au total.
 - `DashboardScreen.kt` découpé en 4 fichiers. `App.tsx` ne fait plus que 493 lignes.
 - Erreurs de l'API typées (`KyaraApiError`, `src/content/errors.ts`) à la place des `catch (err: any)` : 472 `any` ramenés à 439.
+- Moteur TypeScript sans page (`src/engine/`) : le même cycle que l'extension et le bureau tourne sans DOM sur une petite API native. Testé contre le faux kyara.games ; branché sur Android via QuickJS (`QuickJsKyaraEngine.kt`), derrière un interrupteur désactivé par défaut.
 
 ## Avant la première release
 
@@ -32,5 +33,5 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 
 ## Qualité
 
-- Un seul moteur TypeScript partagé par le bureau et le mobile, au lieu du moteur Kotlin dupliqué (`NativeKyaraEngine`). Le moteur Kotlin existe parce qu'Android suspend les WebView en arrière-plan : il faut choisir entre embarquer un moteur JS (QuickJS) dans le service et garder une WebView active, puis valider sur un vrai téléphone.
+- Moteur partagé sur Android : valider sur un vrai téléphone l'interrupteur « Moteur partagé en arrière-plan » (QuickJS), puis en faire le défaut et retirer `NativeKyaraEngine.kt`. Les jeux restent dans leur vue dédiée.
 - Continuer à réduire les `any` (439 restants), surtout les réponses de l'API dans `cache.ts` et `snapshot.ts`.

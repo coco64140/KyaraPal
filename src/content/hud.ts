@@ -351,11 +351,13 @@ export function mountFloatingHud(): () => void {
 }
 
 export function setHudStatusText(text: string): void {
+  if (typeof document === 'undefined') return; // headless engine: no HUD
   const meta = document.getElementById('km-hud-meta');
   if (meta) meta.textContent = text;
 }
 
 export function updateFloatingHud(dashboard: any = null): void {
+  if (typeof document === 'undefined') return; // headless engine: no HUD
   const dot = document.getElementById('km-hud-dot');
   const meta = document.getElementById('km-hud-meta');
   const pill = document.getElementById('km-hud-pill');

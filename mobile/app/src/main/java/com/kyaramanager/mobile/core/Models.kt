@@ -106,6 +106,8 @@ data class MobilePrefs(
     val dynamicColor: Boolean = false,
     val dynamicBackground: Boolean = true,
     val lightTheme: Boolean = false,
+    /** Background cycle runs the shared TypeScript engine in QuickJS instead of NativeKyaraEngine (experimental). */
+    val quickJsEngine: Boolean = false,
     val lastNotifiedUpdateVersion: String = ""
 )
 

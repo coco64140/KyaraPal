@@ -99,7 +99,7 @@ async function executeCycle(manual: boolean): Promise<any> {
 
     // Stage 1: Boosters & Missions run in parallel FIRST
     let dirty = false;
-    const blockLiveBoosterNav = state.isGamesRunning || isMiniGameRoute();
+    const blockLiveBoosterNav = state.isGamesRunning || isMiniGameRoute() || typeof document === 'undefined';
     const openingTasks: Array<{ label: string; run: Promise<void> }> = [];
     if (canContinue() && settings.autoBoosterEnabled) {
       openingTasks.push({
@@ -187,7 +187,8 @@ async function executeCycle(manual: boolean): Promise<any> {
 
     // Stage 4: Game Room Farming (Main du Jour + solo ticket grind)
     const skipAutoGamesForActiveSession = !manual && (state.isGamesRunning || isMiniGameRoute());
-    const delegateAutoGamesToWorkerTab = !manual && settings.autoGamesDedicatedTab !== false;
+    // Games play in a page; the headless engine (no document) always leaves them to the games view.
+    const delegateAutoGamesToWorkerTab = typeof document === 'undefined' || (!manual && settings.autoGamesDedicatedTab !== false);
     if (
       !skipAutoGamesForActiveSession &&
       !delegateAutoGamesToWorkerTab &&

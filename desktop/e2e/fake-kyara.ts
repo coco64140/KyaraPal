@@ -22,6 +22,8 @@ export interface FakeScenario {
   market?: FakeMarket;
   /** GET /play/arcade for every user (absent: 404). */
   arcade?: Record<string, unknown>;
+  /** GET /packs for every user (absent: none). */
+  packs?: unknown[];
 }
 
 export interface FakeWrite {
@@ -69,7 +71,7 @@ function readRoute(user: FakeUser | null, url: URL, scenario: FakeScenario): unk
   const p = url.pathname;
   const id = Number(url.searchParams.get('characterId') ?? p.split('/').pop());
   if (p === '/api/characters') return CATALOG;
-  if (p === '/api/packs') return [];
+  if (p === '/api/packs') return scenario.packs ?? [];
   if (p.startsWith('/api/market/prices/')) return market.prices?.[id] ?? null;
   if (p === '/api/market/listings') {
     const q = url.searchParams;
@@ -103,6 +105,7 @@ function writeRoute(path: string, seq: number): { status: number; body: unknown 
   if (/^\/api\/trades\/[^/]+\/accept$/.test(path)) return { status: 200, body: { ok: true } };
   if (path === '/api/market/buy-orders') return { status: 201, body: { id: `order-${seq}` } };
   if (/^\/api\/market\/listings\/[^/]+\/buy$/.test(path)) return { status: 200, body: { ok: true } };
+  if (/^\/api\/packs\/[^/]+\/open(-many)?$/.test(path)) return { status: 200, body: { cards: [{ characterId: 1, rarity: 'C', isNew: false }] } };
   return { status: 403, body: { error: 'refused by fake' } };
 }
 

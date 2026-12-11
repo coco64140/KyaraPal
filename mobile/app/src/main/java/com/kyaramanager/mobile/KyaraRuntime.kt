@@ -23,6 +23,7 @@ import com.kyaramanager.mobile.service.KyaraKeepAliveScheduler
 import com.kyaramanager.mobile.service.KyaraNotificationHelper
 import com.kyaramanager.mobile.service.NativeAutoTrader
 import com.kyaramanager.mobile.service.NativeKyaraEngine
+import com.kyaramanager.mobile.service.QuickJsKyaraEngine
 import com.kyaramanager.mobile.webview.AccountWebViewPool
 import com.kyaramanager.mobile.webview.BridgeWebViewHooks
 import com.kyaramanager.mobile.webview.ChromeBridge
@@ -49,6 +50,11 @@ class KyaraRuntime(private val appContext: Context) {
     val autoTradeStore = AutoTradeStore(store.rootDir)
     val bridge = ChromeBridge(store)
     val nativeEngine = NativeKyaraEngine(store, bridge.sharedHub)
+    val quickJsEngine = QuickJsKyaraEngine(
+        store = store,
+        loadEngineSource = { CockpitWebViewHelper.readAssetText(appContext, "extension/engine/headless.js") },
+        onRuntimeMessage = { accountId, message -> bridge.handleRuntimeMessage(accountId, message) }
+    )
     val autoTrader = NativeAutoTrader(store, autoTradeStore)
     @Volatile private var lastAutoTradeTickAtMs = 0L
     private val transferAssembler = MobileTransferCodec.ChunkAssembler()
@@ -93,6 +99,12 @@ class KyaraRuntime(private val appContext: Context) {
             override fun hasAttachedWebViewHost(): Boolean = webViewPool.hasAttachedHost()
 
             override fun runNativeHeadlessCycle(accountId: String): CompletableFuture<String?> {
+                if (store.getPrefs().quickJsEngine) {
+                    if (bridge.sharedHub.getCooldownRemainingMs() > 0L) {
+                        return CompletableFuture.completedFuture("""{"ok":true,"skipped":true,"reason":"cooldown"}""")
+                    }
+                    return quickJsEngine.runCycle(accountId)
+                }
                 val future = CompletableFuture<String?>()
                 scope.launch {
                     runCatching { nativeEngine.runCycle(accountId).toString() }

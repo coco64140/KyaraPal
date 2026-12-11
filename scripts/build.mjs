@@ -63,6 +63,18 @@ await esbuild.build({
   minify: true
 });
 
+// Headless engine for the Android QuickJS host (no DOM); shipped to the app through mobile/scripts/sync-extension.mjs.
+await esbuild.build({
+  entryPoints: [path.join(rootDir, 'src/engine/headless.ts')],
+  outfile: path.join(distDir, 'engine', 'headless.js'),
+  bundle: true,
+  format: 'iife',
+  globalName: 'KyaraEngine',
+  platform: 'neutral',
+  target: 'es2020',
+  minify: true
+});
+
 // Copy content CSS to dist
 fs.copyFileSync(
   path.join(rootDir, 'src/content/content.css'),

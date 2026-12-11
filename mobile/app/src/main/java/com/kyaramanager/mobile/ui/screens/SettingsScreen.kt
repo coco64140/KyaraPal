@@ -151,6 +151,12 @@ fun SettingsScreen(
                     checked = state.prefs.localMarketAlerts,
                     onCheckedChange = { v -> onUpdatePrefs { it.copy(localMarketAlerts = v) } }
                 )
+                SettingSwitchRow(
+                    title = "Moteur partagé en arrière-plan (expérimental)",
+                    subtitle = "Quand l'app est fermée, utilise le même moteur que le bureau au lieu du moteur Android simplifié.",
+                    checked = state.prefs.quickJsEngine,
+                    onCheckedChange = { v -> onUpdatePrefs { it.copy(quickJsEngine = v) } }
+                )
 
                 HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
 

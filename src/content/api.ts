@@ -214,7 +214,8 @@ export async function kyaraApi<T = any>(
       credentials: 'same-origin',
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: 'no-store',
-      signal: AbortSignal.timeout(20000)
+      // Hosts without AbortSignal (headless QuickJS engine) enforce the timeout in their own fetch.
+      signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(20000) : undefined
     });
 
     const rushHeader = Number(response.headers.get('x-kyara-rush'));

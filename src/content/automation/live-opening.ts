@@ -19,7 +19,8 @@ function isManualOpeningActive(): boolean {
 export function isBackgroundBoosterContext(): boolean {
   const g = globalThis as any;
   if (g.__kmAndroidShimReady === true && g.__kmMobileLiveVisible !== true) return true;
-  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  // No document at all: the headless engine (src/engine/headless.ts) has no page to pilot.
+  return typeof document === 'undefined' || document.visibilityState === 'hidden';
 }
 
 async function recordOpenedPulls(

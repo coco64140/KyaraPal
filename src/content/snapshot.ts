@@ -19,11 +19,12 @@ import { yieldIfNeeded } from '../lib/analytics/fees';
 import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
+import type { CatalogItem, PriceInfo } from './types';
 
 const RARITY_ORDER: Record<string, number> = { M: 5, L: 4, E: 3, R: 2, U: 1, C: 0 };
 
 function collectPriorityMissingIds(
-  catalogById: Map<number, any>,
+  catalogById: Map<number, CatalogItem>,
   ownedSet: Set<number>,
   excludeSet: Set<number>,
   maxIds = 600
@@ -32,7 +33,7 @@ function collectPriorityMissingIds(
   const groups = new Map<string, { owned: number; total: number; missing: Array<{ id: number; r: string }> }>();
   const highMissing: Array<{ id: number; r: string }> = [];
   for (const [cid, card] of catalogById.entries()) {
-    const id = Number(card?.characterId ?? card?.id ?? cid);
+    const id = Number(card?.id ?? cid);
     if (!Number.isFinite(id) || id <= 0) continue;
     const series = String(card?.series || 'Autre').trim() || 'Autre';
     const r = String(card?.rarity || 'C').toUpperCase();
@@ -69,8 +70,8 @@ function buildFallbackDetailIds(
   activeListings: any[],
   ownedSet: Set<number>,
   wishlist: any[],
-  catalogById: Map<number, any>,
-  prices: Map<number, any>
+  catalogById: Map<number, CatalogItem>,
+  prices: Map<number, PriceInfo>
 ): number[] {
   const out = new Set<number>();
   const maybeAdd = (cid: number, rarity: string, storedPrice?: unknown) => {
@@ -110,7 +111,7 @@ export function extractActiveListings(myMarket: any, now = Date.now()): any[] {
   });
 }
 
-function RARITY_BucketsHas(buckets: Record<string, any>, r: string): boolean {
+function RARITY_BucketsHas(buckets: Record<string, unknown>, r: string): boolean {
   return Object.prototype.hasOwnProperty.call(buckets, r);
 }
 
@@ -290,8 +291,8 @@ async function buildDashboardSnapshot({
   const safeExport = <T>(read: () => T): T | undefined => {
     try { return read(); } catch { return undefined; }
   };
-  const hydrateFn = safeExport(() => (cacheModule as any).hydrateCharacterPrices);
-  const fairPlayFn = safeExport(() => (cacheModule as any).ensureFairPlayPrices);
+  const hydrateFn = safeExport(() => cacheModule.hydrateCharacterPrices);
+  const fairPlayFn = safeExport(() => cacheModule.ensureFairPlayPrices);
 
   const [, , packPools] = await Promise.all([
     typeof hydrateFn === 'function'
@@ -306,7 +307,7 @@ async function buildDashboardSnapshot({
   const rarityBuckets: Record<string, number[]> = { C: [], U: [], R: [], E: [], L: [], M: [] };
   for (const [cid, p] of runtimeCache.collectionPrices.entries()) {
     const ch = catalogById.get(cid);
-    const val = p.median7d ?? p.median30d ?? (p as any).lastPrice;
+    const val = p.median7d ?? p.median30d ?? p.lastPrice;
     if (ch && RARITY_BucketsHas(rarityBuckets, ch.rarity) && Number.isFinite(val) && val! > 0) {
       rarityBuckets[ch.rarity].push(val!);
     }

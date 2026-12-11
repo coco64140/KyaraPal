@@ -34,4 +34,4 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 ## Qualité
 
 - Moteur partagé sur Android : valider sur un vrai téléphone l'interrupteur « Moteur partagé en arrière-plan » (QuickJS), puis en faire le défaut et retirer `NativeKyaraEngine.kt`. Les jeux restent dans leur vue dédiée.
-- Continuer à réduire les `any` (439 restants), surtout les réponses de l'API dans `cache.ts` et `snapshot.ts`.
+- Continuer à réduire les `any` (393 restants), surtout les réponses de l'API dans `snapshot.ts`, `live-opening.ts` et `journal.ts`. `cache.ts` est typé (`ParsedPrice`, `PriceInfo`).

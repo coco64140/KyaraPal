@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { History, Sparkles } from 'lucide-react';
-import type { AccountSnapshot } from '../shared/types';
+import type { AccountSnapshot, StoredBestPull } from '../shared/types';
+import type { JournalItem } from '../../../src/types/journal';
 import { classifyActivityHighlight, type ActivityHighlight, type ActivityHighlightTier } from './activity-highlights';
 import type { InspectableCard } from './CardFoilModal';
 import { useFoilTilt } from './useGameFeel';
@@ -38,12 +39,13 @@ const TIER_PILL_CLASS: Record<ActivityHighlightTier, string> = {
 };
 
 const PullCardItem: React.FC<{
-  pull: any;
+  pull: StoredBestPull & { accountName: string };
   idx: number;
   isMulti: boolean;
   onInspectCard?: (card: InspectableCard) => void;
 }> = ({ pull: p, idx, isMulti, onInspectCard }) => {
-  const isRare = p.rarity === 'M' || p.rarity === 'L';
+  const rareRarity = p.rarity === 'M' || p.rarity === 'L' ? p.rarity : null;
+  const isRare = rareRarity !== null;
   const tilt = useFoilTilt<HTMLDivElement>({ maxDeg: 5, enabled: isRare });
   const pullMod = p.rarity === 'M' ? 'pull-card--mythic km-foil-card' : p.rarity === 'L' ? 'pull-card--legendary km-foil-card km-foil-card--legendary' : '';
   const pullStyle = p.rarity === 'M' ? ({ '--shiny-delay': `${(idx % 5) * 1.15}s` } as React.CSSProperties) : undefined;
@@ -58,10 +60,10 @@ const PullCardItem: React.FC<{
       onPointerMove={tilt.onPointerMove}
       onPointerLeave={tilt.onPointerLeave}
       onClick={() => {
-        if (isRare && onInspectCard) {
+        if (rareRarity && onInspectCard) {
           onInspectCard({
             name: String(p.name || 'Carte'),
-            rarity: p.rarity,
+            rarity: rareRarity,
             image: p.image || null,
             medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
             packName: p.packName || null,
@@ -70,11 +72,11 @@ const PullCardItem: React.FC<{
         }
       }}
       onKeyDown={(e) => {
-        if (isRare && onInspectCard && (e.key === 'Enter' || e.key === ' ')) {
+        if (rareRarity && onInspectCard && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onInspectCard({
             name: String(p.name || 'Carte'),
-            rarity: p.rarity,
+            rarity: rareRarity,
             image: p.image || null,
             medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
             packName: p.packName || null,
@@ -111,19 +113,19 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, onInspec
   const isMulti = accounts.length >= 2;
 
   const bestPulls = useMemo(() => {
-    const merged: Array<Record<string, any> & { accountName: string }> = [];
+    const merged: Array<StoredBestPull & { accountName: string }> = [];
     for (const s of accounts) {
       const pulls = s.bestPulls.length ? s.bestPulls : s.dashboard?.bestPulls || [];
       for (const p of pulls) merged.push({ ...p, accountName: s.account.name });
     }
     return merged
       .filter((p) => rarityFilter === 'ALL' || p.rarity === rarityFilter)
-      .sort((a, b) => (RAR_RANK[b.rarity] || 0) - (RAR_RANK[a.rarity] || 0) || Number(b.pulledAt || 0) - Number(a.pulledAt || 0))
+      .sort((a, b) => (RAR_RANK[b.rarity ?? ''] || 0) - (RAR_RANK[a.rarity ?? ''] || 0) || Number(b.pulledAt || 0) - Number(a.pulledAt || 0))
       .slice(0, 40);
   }, [accounts, rarityFilter]);
 
   const journal = useMemo(() => {
-    const rows: Array<Record<string, any> & { accountName: string; highlight: ActivityHighlight }> = [];
+    const rows: Array<JournalItem & { accountName: string; highlight: ActivityHighlight }> = [];
     for (const s of accounts) {
       if (journalAccountId !== 'ALL' && s.account.id !== journalAccountId) continue;
       for (const entry of s.journal || []) {

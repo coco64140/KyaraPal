@@ -7,7 +7,7 @@ interface Props {
   snapshot: AccountSnapshot;
   modalOpen: boolean;
   onChangeMode: (id: string, mode: AccountMode) => void;
-  onPatchSettings: (id: string, patch: Record<string, any>) => void;
+  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
   onReload: (id: string) => void;
   onRefresh: (id: string) => void;
   onBounds: (bounds: ViewportBounds | null) => void;

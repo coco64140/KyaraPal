@@ -2,7 +2,7 @@ export type AccountPresetId = 'prudent' | 'complet' | 'observation' | 'custom';
 export type SelectablePresetId = 'prudent' | 'complet' | 'observation';
 
 /** Detects which beginner-safe behavior preset matches the current per-account settings. */
-export function detectAccountPreset(settings: Record<string, any> = {}): AccountPresetId {
+export function detectAccountPreset(settings: Record<string, unknown> = {}): AccountPresetId {
   if (settings.dryRun) return 'observation';
   const booster = Boolean(settings.autoBoosterEnabled ?? true);
   const sell = Boolean(settings.autoSellEnabled ?? true);
@@ -15,7 +15,7 @@ export function detectAccountPreset(settings: Record<string, any> = {}): Account
 }
 
 /** Returns the exact settings patch for one of the 3 curated safe presets. */
-export function getPresetPatch(preset: SelectablePresetId): Record<string, any> {
+export function getPresetPatch(preset: SelectablePresetId): Record<string, unknown> {
   if (preset === 'observation') {
     return { dryRun: true };
   }

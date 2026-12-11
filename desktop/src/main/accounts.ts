@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DEFAULT_DISCORD_CONFIG, normalizeDiscordConfig } from './discord-webhook';
-import type { AccountMode, AutoTradeConfig, DesktopConfig, KyaraAccount } from '../shared/types';
+import type { AccountMode, AutoTradeConfig, DesktopConfig, DesktopConfigPatch, KyaraAccount, StoredData } from '../shared/types';
 
 export type StorageArea = 'local' | 'session';
-export type StorageChanges = Record<string, { oldValue?: any; newValue?: any }>;
+export type StorageChanges = { [K in keyof StoredData]?: { oldValue?: StoredData[K]; newValue?: StoredData[K] } };
 export type StorageChangeListener = (accountId: string, area: StorageArea, changes: StorageChanges) => void;
 
 const VALID_TRADE_RARITIES = ['C', 'U', 'R', 'E', 'L', 'M'];
@@ -93,8 +93,8 @@ export class AccountStore {
   private pendingChanges = new Map<string, { accountId: string; area: StorageArea; changes: StorageChanges }>();
   private accounts: KyaraAccount[] = [];
   private config: DesktopConfig = { ...DEFAULT_CONFIG };
-  private localCache = new Map<string, Record<string, any>>();
-  private sessionCache = new Map<string, Record<string, any>>();
+  private localCache = new Map<string, Record<string, unknown>>();
+  private sessionCache = new Map<string, Record<string, unknown>>();
   private listeners = new Set<StorageChangeListener>();
   private pendingLocalTimers = new Map<string, NodeJS.Timeout>();
   private localWriteChains = new Map<string, Promise<void>>();
@@ -167,6 +167,7 @@ export class AccountStore {
       return;
     }
     for (const [k, change] of Object.entries(changes)) {
+      if (!change) continue;
       const prev = batch.changes[k];
       batch.changes[k] = prev ? { oldValue: prev.oldValue, newValue: change.newValue } : change;
     }
@@ -246,7 +247,7 @@ export class AccountStore {
     };
   }
 
-  updateConfig(patch: Partial<DesktopConfig>): DesktopConfig {
+  updateConfig(patch: DesktopConfigPatch): DesktopConfig {
     const nextDiscord = patch.discord
       ? normalizeDiscordConfig({ ...this.config.discord, ...patch.discord })
       : normalizeDiscordConfig(this.config.discord);
@@ -261,7 +262,7 @@ export class AccountStore {
     return this.getConfig();
   }
 
-  private getAreaMap(accountId: string, area: StorageArea): Record<string, any> {
+  private getAreaMap(accountId: string, area: StorageArea): Record<string, unknown> {
     if (area === 'session') {
       let mem = this.sessionCache.get(accountId);
       if (!mem) {
@@ -273,7 +274,7 @@ export class AccountStore {
     let data = this.localCache.get(accountId);
     if (!data) {
       const storageFile = path.join(this.accountsDir, accountId, 'storage.json');
-      data = safeReadJson<Record<string, any>>(storageFile, {});
+      data = safeReadJson<Record<string, unknown>>(storageFile, {});
       this.localCache.set(accountId, data);
     }
     return data;
@@ -320,27 +321,27 @@ export class AccountStore {
     }
   }
 
-  storageGet(accountId: string, area: StorageArea, keys?: string | string[] | Record<string, any> | null): Record<string, any> {
+  storageGet(accountId: string, area: StorageArea, keys?: string | string[] | Record<string, unknown> | null): StoredData {
     const store = this.getAreaMap(accountId, area);
     if (keys === undefined || keys === null) return structuredClone(store);
     if (typeof keys === 'string') {
       return keys in store ? { [keys]: structuredClone(store[keys]) } : {};
     }
     if (Array.isArray(keys)) {
-      const out: Record<string, any> = {};
+      const out: Record<string, unknown> = {};
       for (const k of keys) {
         if (k in store) out[k] = structuredClone(store[k]);
       }
       return out;
     }
-    const out: Record<string, any> = {};
+    const out: Record<string, unknown> = {};
     for (const [k, def] of Object.entries(keys)) {
       out[k] = k in store ? structuredClone(store[k]) : structuredClone(def);
     }
     return out;
   }
 
-  storageSet(accountId: string, area: StorageArea, items: Record<string, any>): void {
+  storageSet(accountId: string, area: StorageArea, items: Record<string, unknown>): void {
     const store = this.getAreaMap(accountId, area);
     const changes: StorageChanges = {};
     for (const [k, v] of Object.entries(items || {})) {

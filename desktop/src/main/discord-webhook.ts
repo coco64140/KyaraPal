@@ -1,5 +1,5 @@
 import type { AccountStore } from './accounts';
-import type { DiscordConfig } from '../shared/types';
+import type { DiscordConfig, StoredBestPull } from '../shared/types';
 
 export const DEFAULT_DISCORD_TEMPLATE =
   '✨ Coucou ! **{pseudo}** vient de drop une **{rarity}** : **{card}** ({series}) dans *{pack}* !';
@@ -150,7 +150,27 @@ export function renderDiscordTemplate(
   return out.slice(0, 1900);
 }
 
-export function buildDiscordWebhookPayload(cfg: DiscordConfig, drop: DiscordDropContext): Record<string, any> {
+interface DiscordEmbed {
+  title: string;
+  url?: string;
+  color: number;
+  author: { name: string };
+  description: string;
+  fields: Array<{ name: string; value: string; inline: boolean }>;
+  footer: { text: string };
+  timestamp: string;
+  image?: { url: string };
+  thumbnail?: { url: string };
+}
+
+export interface DiscordWebhookPayload {
+  username: string;
+  content: string;
+  embeds: DiscordEmbed[];
+  allowed_mentions: { parse: string[]; users?: string[] };
+}
+
+export function buildDiscordWebhookPayload(cfg: DiscordConfig, drop: DiscordDropContext): DiscordWebhookPayload {
   const code = String(drop.rarity || 'M').toUpperCase();
   const meta = RARITY_META[code] || RARITY_META.M;
   const pseudo = cfg.displayName?.trim() || drop.kyaraPseudo?.trim() || drop.accountName || 'Joueur Kyara';
@@ -159,7 +179,7 @@ export function buildDiscordWebhookPayload(cfg: DiscordConfig, drop: DiscordDrop
   const pityText = Number.isFinite(Number(drop.pity)) ? `${Number(drop.pity)} / 250` : '—';
   const imageUrl = isUsableCardImageUrl(drop.image) ? drop.image : undefined;
 
-  const embed: Record<string, any> = {
+  const embed: DiscordEmbed = {
     title: `${meta.emoji} DROP ${meta.label.toUpperCase()} — ${drop.name}`,
     ...(drop.characterId > 0 ? { url: `https://kyara.games/wiki/${drop.characterId}` } : {}),
     color: meta.color,
@@ -215,7 +235,7 @@ export async function resolveCardImageUrl(
   for (const acc of store.getAccounts()) {
     const raw = store.storageGet(acc.id, 'local', ['kmBestPulls', 'kmCatalogCache']);
     const pullMatch = Array.isArray(raw.kmBestPulls)
-      ? raw.kmBestPulls.find((p: any) => Number(p?.characterId) === characterId && isUsableCardImageUrl(p?.image))
+      ? raw.kmBestPulls.find((p) => Number(p?.characterId) === characterId && isUsableCardImageUrl(p?.image))
       : null;
     if (pullMatch?.image) {
       cache.set(characterId, pullMatch.image);
@@ -223,7 +243,7 @@ export async function resolveCardImageUrl(
     }
     const catList = raw.kmCatalogCache?.list;
     const catMatch = Array.isArray(catList)
-      ? catList.find((c: any) => Number(c?.id) === characterId && isUsableCardImageUrl(c?.image))
+      ? catList.find((c) => Number(c?.id) === characterId && isUsableCardImageUrl(c?.image))
       : null;
     if (catMatch?.image) {
       cache.set(characterId, catMatch.image);
@@ -242,7 +262,7 @@ export async function resolveCardImageUrl(
       signal: AbortSignal.timeout(4000)
     });
     if (!resp.ok) return undefined;
-    const json: any = await resp.json().catch(() => null);
+    const json = (await resp.json().catch(() => null)) as { data?: { Character?: { image?: { large?: string; medium?: string } } } } | null;
     const url = json?.data?.Character?.image?.large || json?.data?.Character?.image?.medium;
     if (isUsableCardImageUrl(url)) {
       cache.set(characterId, url);
@@ -252,7 +272,7 @@ export async function resolveCardImageUrl(
   return undefined;
 }
 
-function pullKey(accountId: string, pull: any): string {
+function pullKey(accountId: string, pull: StoredBestPull): string {
   const occ = Number(pull?.occurrenceIndex ?? 0);
   if (pull?.pullId) {
     return `${accountId}:pid:${pull.pullId}:${pull?.characterId ?? ''}:${occ}`;
@@ -285,7 +305,7 @@ export class DiscordDropNotifier {
     this.seedExistingPulls();
   }
 
-  private recordRecentDrop(accountId: string, pull: any): void {
+  private recordRecentDrop(accountId: string, pull: StoredBestPull): void {
     const cid = Number(pull?.characterId);
     if (!Number.isFinite(cid) || cid <= 0) return;
     const scope = `${accountId}:${cid}`;
@@ -302,7 +322,7 @@ export class DiscordDropNotifier {
     this.recentDrops.set(scope, list.slice(-20));
   }
 
-  private isSemanticDuplicateDrop(accountId: string, pull: any): boolean {
+  private isSemanticDuplicateDrop(accountId: string, pull: StoredBestPull): boolean {
     const cid = Number(pull?.characterId);
     if (!Number.isFinite(cid) || cid <= 0) return false;
     const scope = `${accountId}:${cid}`;
@@ -356,10 +376,10 @@ export class DiscordDropNotifier {
     }
   }
 
-  async handleBestPullsChange(accountId: string, pulls: any[]): Promise<number> {
+  async handleBestPullsChange(accountId: string, pulls: StoredBestPull[] | undefined): Promise<number> {
     if (!Array.isArray(pulls) || pulls.length === 0) return 0;
     const cfg = normalizeDiscordConfig(this.store.getConfig().discord);
-    const unseen: any[] = [];
+    const unseen: StoredBestPull[] = [];
 
     for (const p of pulls) {
       const key = pullKey(accountId, p);
@@ -378,7 +398,7 @@ export class DiscordDropNotifier {
     if (endpoint.ok === false) return 0;
 
     // Filter and reserve semantic drop records synchronously before async image/webhook I/O.
-    const toDispatch: any[] = [];
+    const toDispatch: StoredBestPull[] = [];
     for (const p of unseen) {
       const rarity = String(p.rarity || 'C').toUpperCase();
       if (!cfg.rarities.includes(rarity)) continue;
@@ -435,7 +455,7 @@ export class DiscordDropNotifier {
       : {};
     const dash = raw.kmDashboard || null;
     const realPull = Array.isArray(raw.kmBestPulls)
-      ? raw.kmBestPulls.find((p: any) => isUsableCardImageUrl(p?.image))
+      ? raw.kmBestPulls.find((p) => isUsableCardImageUrl(p?.image))
       : null;
 
     const sampleDrop: DiscordDropContext = {

@@ -36,7 +36,7 @@ function makeSnap(
       duplicates: Object.entries(ownedCounts).map(([cid, qty]) => ({
         characterId: Number(cid),
         spare: Math.max(0, qty - 1),
-        median7d: Number(cid) === 101 ? 300 : 120
+        referenceMedian: Number(cid) === 101 ? 300 : 120
       }))
     },
     bestPulls: [],

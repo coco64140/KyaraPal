@@ -1,9 +1,9 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type {
   AccountMode,
   CatalogPayload,
   CockpitDrawerBounds,
-  DesktopConfig,
+  DesktopConfigPatch,
   DesktopStatePayload,
   DiscordConfig,
   MobileTransferQrPayload,
@@ -20,10 +20,10 @@ export const kyaraDesktopApi = {
     ipcRenderer.invoke('km:desktop:update-account', { id, patch }),
   deleteAccount: (id: string) => ipcRenderer.invoke('km:desktop:delete-account', { id }),
   selectAccount: (id: string) => ipcRenderer.invoke('km:desktop:select-account', { id }),
-  updateConfig: (patch: Partial<DesktopConfig>) => ipcRenderer.invoke('km:desktop:update-config', { patch }),
-  patchAccountSettings: (accountId: string, patch: Record<string, any>) =>
+  updateConfig: (patch: DesktopConfigPatch) => ipcRenderer.invoke('km:desktop:update-config', { patch }),
+  patchAccountSettings: (accountId: string, patch: Record<string, unknown>) =>
     ipcRenderer.invoke('km:desktop:patch-settings', { accountId, patch }),
-  sendAccountCommand: (accountId: string, command: Record<string, any>) =>
+  sendAccountCommand: (accountId: string, command: Record<string, unknown>) =>
     ipcRenderer.invoke('km:desktop:account-command', { accountId, command }),
   navigateAccount: (accountId: string, url: string) =>
     ipcRenderer.invoke('km:desktop:navigate-account', { accountId, url }),
@@ -56,17 +56,17 @@ export const kyaraDesktopApi = {
   buildMobileTransferQr: (opts?: { includeDiscord?: boolean }): Promise<MobileTransferQrPayload> =>
     ipcRenderer.invoke('km:desktop:build-mobile-transfer-qr', opts),
   onStateChanged: (cb: (payload: DesktopStatePayload) => void) => {
-    const fn = (_ev: any, payload: DesktopStatePayload) => cb(payload);
+    const fn = (_ev: IpcRendererEvent, payload: DesktopStatePayload) => cb(payload);
     ipcRenderer.on('km:desktop:state', fn);
     return () => ipcRenderer.removeListener('km:desktop:state', fn);
   },
   onUpdaterChanged: (cb: (status: UpdaterStatus) => void) => {
-    const fn = (_ev: any, status: UpdaterStatus) => cb(status);
+    const fn = (_ev: IpcRendererEvent, status: UpdaterStatus) => cb(status);
     ipcRenderer.on('km:desktop:updater', fn);
     return () => ipcRenderer.removeListener('km:desktop:updater', fn);
   },
   onWindowVisibilityChanged: (cb: (visible: boolean) => void) => {
-    const fn = (_ev: any, visible: boolean) => cb(Boolean(visible));
+    const fn = (_ev: IpcRendererEvent, visible: boolean) => cb(Boolean(visible));
     ipcRenderer.on('km:desktop:window-visibility', fn);
     return () => ipcRenderer.removeListener('km:desktop:window-visibility', fn);
   }

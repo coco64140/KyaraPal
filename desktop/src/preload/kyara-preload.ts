@@ -29,11 +29,17 @@ if (info && info.accountId) {
     );
   } else if (window === window.top && (host === 'kyara.games' || host.endsWith('.kyara.games'))) {
     // Run content.js strictly inside the isolated preload world so kyara.games page JS cannot inspect chrome shim.
-    (globalThis as any).chrome = shim;
-    (globalThis as any).__kmDesktopHub = {
+    // Isolated-world globals read by the bundled content script; not part of the page's typings.
+    const g = globalThis as unknown as {
+      chrome?: unknown;
+      __kmDesktopHub?: unknown;
+      __kyaraManagerRuntime?: { dispose?: () => void };
+    };
+    g.chrome = shim;
+    g.__kmDesktopHub = {
       getSharedCache: (apiPath: string) =>
         ipcRenderer.invoke('km:hub:get-cache', { accountId: info.accountId, path: apiPath }),
-      putSharedCache: (apiPath: string, data: any) =>
+      putSharedCache: (apiPath: string, data: unknown) =>
         ipcRenderer.invoke('km:hub:put-cache', { accountId: info.accountId, path: apiPath, data })
     };
     const injectContentScript = () => {
@@ -54,7 +60,7 @@ if (info && info.accountId) {
       }
       window.addEventListener('beforeunload', () => {
         try {
-          (globalThis as any).__kyaraManagerRuntime?.dispose?.();
+          g.__kyaraManagerRuntime?.dispose?.();
         } catch {}
       });
     }

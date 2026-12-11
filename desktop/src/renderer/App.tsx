@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AccountMode,
+  AutoTradeStatus,
   CatalogPayload,
   CockpitDrawerBounds,
+  DesktopConfig,
+  DesktopConfigPatch,
   DesktopStatePayload,
   DiscordConfig,
+  KyaraAccount,
   MobileTransferQrPayload,
   UpdaterStatus,
   ViewportBounds
@@ -35,14 +39,14 @@ declare global {
     kyaraDesktop: {
       getState: () => Promise<DesktopStatePayload>;
       getCatalog: () => Promise<CatalogPayload>;
-      runAutoTrades: () => Promise<any>;
-      createAccount: (name: string, mode?: AccountMode) => Promise<any>;
-      updateAccount: (id: string, patch: { name?: string; mode?: AccountMode }) => Promise<any>;
+      runAutoTrades: () => Promise<AutoTradeStatus>;
+      createAccount: (name: string, mode?: AccountMode) => Promise<KyaraAccount>;
+      updateAccount: (id: string, patch: { name?: string; mode?: AccountMode }) => Promise<KyaraAccount | null>;
       deleteAccount: (id: string) => Promise<boolean>;
       selectAccount: (id: string) => Promise<void>;
-      updateConfig: (patch: any) => Promise<any>;
-      patchAccountSettings: (accountId: string, patch: Record<string, any>) => Promise<void>;
-      sendAccountCommand: (accountId: string, command: Record<string, any>) => Promise<any>;
+      updateConfig: (patch: DesktopConfigPatch) => Promise<DesktopConfig>;
+      patchAccountSettings: (accountId: string, patch: Record<string, unknown>) => Promise<void>;
+      sendAccountCommand: (accountId: string, command: Record<string, unknown>) => Promise<unknown>;
       navigateAccount: (accountId: string, url: string) => Promise<void>;
       reloadAccount: (accountId: string) => Promise<void>;
       pauseAllAccounts: () => Promise<void>;

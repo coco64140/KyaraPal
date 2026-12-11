@@ -48,23 +48,25 @@ describe('SharedMarketHub', () => {
       now
     );
 
-    expect(putRes.data.items).toMatchObject([
+    const putItems = (putRes.data as { items: Array<{ isSisterAccount?: boolean }> }).items;
+    expect(putItems).toMatchObject([
       { id: 'L1', price: 15, isMine: true },
       { id: 'L2', price: 12, sellerId: 202, isMine: false, isSisterAccount: true },
       { id: 'L3', price: 18, sellerId: 999, isMine: false }
     ]);
-    expect(Boolean(putRes.data.items[0].isSisterAccount)).toBe(false);
-    expect(Boolean(putRes.data.items[2].isSisterAccount)).toBe(false);
+    expect(Boolean(putItems[0].isSisterAccount)).toBe(false);
+    expect(Boolean(putItems[2].isSisterAccount)).toBe(false);
 
     // When acc-2 reads the cached response 1s later, L2 isMine and L1 isSisterAccount!
     const hit2 = hub.get('acc-2', path, now + 1000);
     expect(hit2.hit).toBe(true);
-    expect(hit2.data.items).toMatchObject([
+    const hitItems = (hit2.data as { items: Array<{ isSisterAccount?: boolean }> }).items;
+    expect(hitItems).toMatchObject([
       { id: 'L1', price: 15, isMine: false, isSisterAccount: true },
       { id: 'L2', price: 12, sellerId: 202, isMine: true, isSisterAccount: false },
       { id: 'L3', price: 18, sellerId: 999, isMine: false }
     ]);
-    expect(Boolean(hit2.data.items[2].isSisterAccount)).toBe(false);
+    expect(Boolean(hitItems[2].isSisterAccount)).toBe(false);
 
     const stats = hub.getStats(now + 1000);
     expect(stats.hits).toBe(1);

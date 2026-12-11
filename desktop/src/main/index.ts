@@ -15,7 +15,7 @@ import { PriceHistory } from './price-history';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
-import type { AccountSnapshot, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
+import type { AccountSnapshot, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 setupE2eMode();
 
@@ -174,7 +174,7 @@ async function boot(): Promise<void> {
   };
 
   const readCachedCatalog = (): CatalogPayload => {
-    let best: { at: number; list: any[] } | null = null;
+    let best: { at: number; list: CatalogCard[] } | null = null;
     for (const acc of store.getAccounts()) {
       const cached = store.storageGet(acc.id, 'local', 'kmCatalogCache').kmCatalogCache;
       if (cached && Array.isArray(cached.list) && cached.list.length > 0) {

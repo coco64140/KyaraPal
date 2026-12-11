@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus, CatalogCard, TradeHistoryRecord } from '../shared/types';
 import { DEFAULT_AUTO_TRADE_CONFIG, normalizeAutoTradeConfig } from './accounts';
+import type { BridgeReply } from './chrome-bridge';
 import {
   GIFT_WINDOW_MS,
   computeNextQuotaFreeAt,
@@ -22,7 +23,7 @@ export interface AutoTraderDeps {
   getConfig: () => AutoTradeConfig;
   getSnapshots: () => AccountSnapshot[];
   getCatalog: () => CatalogCard[];
-  sendCommand: (accountId: string, command: Record<string, any>) => Promise<any>;
+  sendCommand: (accountId: string, command: Record<string, unknown>) => Promise<BridgeReply>;
   setSisterShieldIds?: (accountId: string, ids: number[]) => void;
   onStateChanged: () => void;
 }
@@ -32,7 +33,7 @@ function collectPrices(snapshots: AccountSnapshot[]): Record<number, number> {
   for (const snap of snapshots) {
     for (const d of snap.dashboard?.duplicates || []) {
       const cid = Number(d?.characterId);
-      const p = Number(d?.median7d ?? d?.fairPrice ?? d?.fees?.listPrice ?? 0);
+      const p = Number(d?.referenceMedian ?? d?.prices?.median ?? 0);
       if (Number.isFinite(cid) && cid > 0 && p > 0 && !prices[cid]) {
         prices[cid] = Math.round(p);
       }

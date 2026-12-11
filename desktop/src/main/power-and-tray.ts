@@ -92,7 +92,7 @@ export class PowerAndTrayManager {
     const rows = accounts.map((s) => {
       const me = s.dashboard?.me;
       const synced = Boolean(s.dashboard?.authenticated && me && !s.isGuest);
-      if (s.needsLogin || !synced) {
+      if (s.needsLogin || !synced || !me) {
         return { label: `○ ${s.account.name} — Connexion requise`, chakra: 0, packs: 0, packsMax: 0, maxPity: 0 };
       }
       const chakra = Number(me.chakra ?? 0);

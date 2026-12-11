@@ -39,7 +39,7 @@ function playTone(ctx: AudioContext, freq: number, delaySec: number, durationSec
 export function playDropChime(rarity: 'M' | 'L'): void {
   if (!isSoundEnabled()) return;
   try {
-    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     if (!audioCtx) audioCtx = new Ctx();
     if (audioCtx.state === 'suspended') {

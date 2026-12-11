@@ -101,7 +101,7 @@ export class DesktopUpdater {
           message: `Nouvelle version v${info?.version || ''} détectée — téléchargement…`
         });
       });
-      autoUpdater.on('download-progress', (p: any) => {
+      autoUpdater.on('download-progress', (p) => {
         const pct = Math.round(Number(p?.percent || 0));
         this.setStatus({
           status: 'downloading',

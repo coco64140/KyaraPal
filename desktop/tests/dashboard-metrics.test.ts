@@ -49,7 +49,7 @@ describe('dashboard-metrics', () => {
           boostersOpened: 25
         },
         activeListings: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
-        deals: [{ id: 'd1' }, { id: 'd2' }],
+        deals: [{ listingId: 'd1' }, { listingId: 'd2' }],
         claimableMissions: 2,
         collectionStats: {
           uniqueOwned: 1200,
@@ -110,7 +110,7 @@ describe('dashboard-metrics', () => {
         me: { id: 2, pseudo: 'P2', chakra: 600, freePacks: 9, freePacksMax: 10, bonusPacks: 0, goldenIn: 5, pity: 244 },
         arcade: { balance: 120, today: 60, dayCap: 60 },
         activeListings: [{ id: '2' }, { id: '3' }],
-        deals: [{ id: 'd' }],
+        deals: [{ listingId: 'd' }],
         claimableMissions: 1
       }
     });

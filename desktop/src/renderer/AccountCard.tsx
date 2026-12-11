@@ -37,8 +37,8 @@ interface AccountCardProps {
   isSelected: boolean;
   isSettingsOpen: boolean;
   onSelect: (id: string) => void;
-  onPatchSettings: (id: string, patch: Record<string, any>) => void;
-  onSendCommand: (id: string, command: Record<string, any>) => void;
+  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
+  onSendCommand: (id: string, command: Record<string, unknown>) => void;
   onOpenSettings: (id: string) => void;
   onConnect: (id: string) => void;
 }
@@ -53,7 +53,7 @@ function isAdventSeason(now = Date.now()): boolean {
   return now < Date.UTC(2026, 11, 31, 23, 0, 0) && new Date(now).getUTCMonth() === 11;
 }
 
-function buildActiveSummary(settings: Record<string, any>): string {
+function buildActiveSummary(settings: Record<string, unknown>): string {
   const parts: string[] = [];
   if (settings.autoBoosterEnabled ?? true) parts.push('boosters gratuits');
   if (settings.autoSellEnabled ?? true) parts.push('vente des doublons');

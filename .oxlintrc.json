@@ -37,7 +37,7 @@
   ],
   "overrides": [
     {
-      "files": ["src/**"],
+      "files": ["src/**", "desktop/src/**"],
       "rules": {
         "typescript/no-explicit-any": "error"
       }

@@ -1,5 +1,5 @@
 export type ParsedExtensionMigration =
-  | { ok: true; settings: Record<string, any>; pinnedCards: number[]; wishlist: any[] }
+  | { ok: true; settings: Record<string, unknown>; pinnedCards: number[]; wishlist: Record<string, unknown>[] }
   | { ok: false; error: string };
 
 /**
@@ -12,19 +12,21 @@ export function parseExtensionMigrationJson(rawText: string): ParsedExtensionMig
     return { ok: false, error: 'Colle le JSON copié depuis l’extension Chrome.' };
   }
 
-  let parsed: any;
+  let json: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    json = JSON.parse(trimmed);
   } catch {
     return { ok: false, error: 'JSON invalide — clique sur « Exporter ma config » dans l’extension puis recolle ici.' };
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) {
     return { ok: false, error: 'Format de configuration non reconnu.' };
   }
+  const parsed = json as Record<string, unknown>;
+  const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
   const hasKnownFormat = parsed.format === 'km-extension-migration-v1';
-  const rawSettings = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+  const rawSettings = isRecord(parsed.settings)
     ? parsed.settings
     : !hasKnownFormat && ('autoSellEnabled' in parsed || 'autoBoosterEnabled' in parsed || 'masterEnabled' in parsed)
       ? parsed
@@ -38,11 +40,11 @@ export function parseExtensionMigrationJson(rawText: string): ParsedExtensionMig
   delete settings.masterEnabled;
 
   const pinnedCards: number[] = Array.isArray(parsed.pinnedCards)
-    ? Array.from(new Set<number>(parsed.pinnedCards.map(Number).filter((n: number) => Number.isFinite(n) && n > 0)))
+    ? Array.from(new Set<number>(parsed.pinnedCards.map(Number).filter((n) => Number.isFinite(n) && n > 0)))
     : [];
 
   const wishlist = Array.isArray(parsed.wishlist)
-    ? parsed.wishlist.filter((w: any) => w && typeof w === 'object' && !Array.isArray(w))
+    ? parsed.wishlist.filter(isRecord)
     : [];
 
   return { ok: true, settings, pinnedCards, wishlist };

@@ -17,7 +17,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   onConfirm,
   onClose
 }) => {
-  const ref = useDialogA11y(onClose);
+  const ref = useDialogA11y<HTMLFormElement>(onClose);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <form
@@ -60,7 +60,7 @@ interface RenameAccountModalProps {
 }
 
 export const RenameAccountModal: React.FC<RenameAccountModalProps> = ({ name, onChange, onSave, onClose }) => {
-  const ref = useDialogA11y(onClose);
+  const ref = useDialogA11y<HTMLFormElement>(onClose);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <form

@@ -1,3 +1,7 @@
+import type { AutopilotPullRecord, DashboardInput, WishlistItem } from '../../../src/types/kyara';
+import type { CumulativeStats, JournalItem } from '../../../src/types/journal';
+import type { KyaraSettings } from '../../../src/types/settings';
+
 export type AccountMode = 'silent' | 'hybrid' | 'manual';
 
 export interface KyaraAccount {
@@ -7,15 +11,70 @@ export interface KyaraAccount {
   createdAt: number;
 }
 
+/** Older profile fields the desktop still reads as fallbacks. */
+interface LegacyProfileFields {
+  freeBoosters?: number;
+  goldenCounter?: number | null;
+  username?: string;
+  discord?: { avatar?: string | null };
+  renaissance?: number;
+}
+
+export type DesktopDashboard = DashboardInput & {
+  me?: LegacyProfileFields;
+  cumulativeStats?: Partial<CumulativeStats> | null;
+};
+
+export type StoredBestPull = Partial<AutopilotPullRecord> & {
+  isManual?: boolean;
+  occurrenceIndex?: number;
+  pullId?: string;
+  pullFingerprint?: string;
+  isFloorFallback?: boolean;
+};
+
+/** One kmPriceCache entry; short and long key names both exist in stored data. */
+export interface PriceCacheEntry {
+  m7?: number | null;
+  median7d?: number | null;
+  lf?: number | null;
+  lowestFixed?: number | null;
+  s7?: number | null;
+  sales7d?: number | null;
+  at?: number;
+}
+
+/** Keys the desktop reads from an account's extension storage. Values come from disk unchecked. */
+export interface StoredData {
+  settings?: Partial<KyaraSettings>;
+  kmDashboard?: DesktopDashboard | null;
+  kmBestPulls?: StoredBestPull[];
+  kmJournal?: JournalItem[];
+  kmCumulativeStats?: Partial<CumulativeStats> | null;
+  kmPinnedCards?: number[];
+  kmWishlist?: Partial<WishlistItem>[];
+  kmOwnedIds?: unknown[];
+  kmOwnedCounts?: Record<number, number>;
+  kmCatalogCache?: { at?: number; list?: CatalogCard[] };
+  kmPriceCache?: { entries?: Record<string, PriceCacheEntry> };
+  [key: string]: unknown;
+}
+
+/** Config patch as the main process merges it: discord and autoTrade are merged field by field. */
+export type DesktopConfigPatch = Omit<Partial<DesktopConfig>, 'discord' | 'autoTrade'> & {
+  discord?: Partial<DiscordConfig>;
+  autoTrade?: Partial<AutoTradeConfig>;
+};
+
 export interface AccountSnapshot {
   account: KyaraAccount;
-  settings: Record<string, any>;
-  dashboard: Record<string, any> | null;
-  bestPulls: any[];
-  journal: any[];
-  cumulativeStats: Record<string, any> | null;
+  settings: Partial<KyaraSettings>;
+  dashboard: DesktopDashboard | null;
+  bestPulls: StoredBestPull[];
+  journal: JournalItem[];
+  cumulativeStats: Partial<CumulativeStats> | null;
   pinnedCards: number[];
-  wishlist: any[];
+  wishlist: Partial<WishlistItem>[];
   ownedIds?: number[];
   ownedCounts?: Record<number, number>;
   url: string;

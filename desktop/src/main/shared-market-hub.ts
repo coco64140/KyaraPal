@@ -28,17 +28,29 @@ export function getCacheTtlForPath(apiPath: string): number {
   return 0;
 }
 
-function getSellerId(listing: any): string | null {
+/** A market listing as the site returns it; only the ownership fields are read. */
+interface RawListing {
+  id?: string | number | null;
+  sellerId?: string | number | null;
+  userId?: string | number | null;
+  sellerPseudo?: string | null;
+  seller?: { id?: string | number | null; pseudo?: string | null };
+  user?: { id?: string | number | null; pseudo?: string | null };
+  isMine?: unknown;
+  isSisterAccount?: unknown;
+}
+
+function getSellerId(listing: RawListing): string | null {
   const raw = listing?.sellerId ?? listing?.userId ?? listing?.seller?.id ?? listing?.user?.id;
   return raw !== undefined && raw !== null && raw !== '' ? String(raw) : null;
 }
 
-function getSellerPseudo(listing: any): string | null {
+function getSellerPseudo(listing: RawListing): string | null {
   const raw = listing?.seller?.pseudo ?? listing?.user?.pseudo ?? listing?.sellerPseudo;
   return typeof raw === 'string' && raw.trim() ? raw.trim().toLowerCase() : null;
 }
 
-function belongsToOwner(listing: any, owner: AccountListingOwnership): boolean {
+function belongsToOwner(listing: RawListing, owner: AccountListingOwnership): boolean {
   const id = listing?.id !== undefined && listing?.id !== null ? String(listing.id) : '';
   if (id && owner.listingIds.has(id)) return true;
   const sellerId = getSellerId(listing);
@@ -57,20 +69,22 @@ function belongsToOwner(listing: any, owner: AccountListingOwnership): boolean {
  * sees its own listings accurately and skips other local accounts' listings during undercuts/flips.
  */
 export function annotateListingsForAccount(
-  data: any,
+  data: unknown,
   requestingAccountId: string,
   ownership: AccountListingOwnership[]
-): { data: any; sisterTaggedCount: number } {
+): { data: unknown; sisterTaggedCount: number } {
   if (!data || typeof data !== 'object') return { data, sisterTaggedCount: 0 };
-  const items = Array.isArray(data) ? data : Array.isArray(data.items) ? data.items : null;
+  const wrapped = (data as { items?: unknown }).items;
+  const items: unknown[] | null = Array.isArray(data) ? data : Array.isArray(wrapped) ? wrapped : null;
   if (!items) return { data, sisterTaggedCount: 0 };
 
   const requester = ownership.find((o) => o.accountId === requestingAccountId);
   const sisters = ownership.filter((o) => o.accountId !== requestingAccountId);
   let sisterTaggedCount = 0;
 
-  const rewritten = items.map((item: any) => {
-    if (!item || typeof item !== 'object') return item;
+  const rewritten = items.map((raw) => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const item = raw as RawListing;
     const isMine = requester ? belongsToOwner(item, requester) : Boolean(item.isMine);
     const isSisterAccount = !isMine && sisters.some((s) => belongsToOwner(item, s));
     if (isSisterAccount) sisterTaggedCount += 1;
@@ -85,7 +99,7 @@ export function annotateListingsForAccount(
 }
 
 interface CacheEntry {
-  data: any;
+  data: unknown;
   expiresAt: number;
 }
 
@@ -106,7 +120,7 @@ export class SharedMarketHub {
         accountId: acc.id,
         userId: kmDashboard?.me?.id ?? null,
         pseudo: kmDashboard?.me?.pseudo ?? null,
-        listingIds: new Set(listings.map((l: any) => String(l?.id ?? '')).filter(Boolean))
+        listingIds: new Set(listings.map((l) => String(l?.id ?? '')).filter(Boolean))
       };
     });
   }
@@ -122,7 +136,7 @@ export class SharedMarketHub {
     }
   }
 
-  get(accountId: string, apiPath: string, now = Date.now()): { hit: boolean; data?: any } {
+  get(accountId: string, apiPath: string, now = Date.now()): { hit: boolean; data?: unknown } {
     const ttl = getCacheTtlForPath(apiPath);
     if (ttl <= 0) return { hit: false };
 
@@ -144,7 +158,7 @@ export class SharedMarketHub {
     return { hit: true, data: entry.data };
   }
 
-  put(accountId: string, apiPath: string, rawData: any, now = Date.now()): { data: any } {
+  put(accountId: string, apiPath: string, rawData: unknown, now = Date.now()): { data: unknown } {
     const ttl = getCacheTtlForPath(apiPath);
     if (ttl > 0 && rawData !== undefined && rawData !== null) {
       this.prune(now);

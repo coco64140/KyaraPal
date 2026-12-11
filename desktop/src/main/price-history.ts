@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import type { PriceCacheEntry } from '../shared/types';
 
 /**
  * Local price history: one point per card and hour, fed from the engine's kmPriceCache writes
@@ -35,7 +36,7 @@ const num = (v: unknown): number | null => {
 };
 
 /** The price an alert watches: the cheapest live listing, else the 7-day median. */
-const watchedPrice = (entry: any): number | null => num(entry?.lf ?? entry?.lowestFixed) ?? num(entry?.m7 ?? entry?.median7d);
+const watchedPrice = (entry: PriceCacheEntry | undefined): number | null => num(entry?.lf ?? entry?.lowestFixed) ?? num(entry?.m7 ?? entry?.median7d);
 
 export class PriceHistory {
   private readonly db: DatabaseSync;
@@ -59,7 +60,7 @@ export class PriceHistory {
   }
 
   /** Stores the entries of a kmPriceCache value ({ [characterId]: { m7, lf, s7, at } }); returns rows written. */
-  record(entries: Record<string, any>, now = Date.now()): number {
+  record(entries: Record<string, PriceCacheEntry>, now = Date.now()): number {
     const upsert = this.db.prepare(
       'INSERT OR REPLACE INTO price_points (character_id, hour, median7d, lowest_fixed, sales7d) VALUES (?, ?, ?, ?, ?)'
     );
@@ -91,7 +92,7 @@ export class PriceHistory {
   }
 
   /** Alerts whose threshold is newly crossed by these entries. */
-  checkAlerts(alerts: readonly PriceAlert[], entries: Record<string, any>): TriggeredAlert[] {
+  checkAlerts(alerts: readonly PriceAlert[], entries: Record<string, PriceCacheEntry>): TriggeredAlert[] {
     const fired: TriggeredAlert[] = [];
     for (const alert of alerts) {
       const price = watchedPrice(entries?.[String(alert.characterId)]);

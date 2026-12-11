@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { WebContents } from 'electron';
 import type { AccountStore, StorageArea } from './accounts';
 import { planNextDispatch, type ScheduledTask } from './scheduler';
+import type { ArcadeSummary } from '../../../src/types/kyara';
+import type { KyaraSettings } from '../../../src/types/settings';
 
 const GAMES_COOLDOWN_MS = 3 * 60 * 1000;
 /** Same pace as the extension's own market watcher (src/content/automation/market-watcher.ts). */
@@ -9,7 +11,27 @@ const MARKET_WATCH_INTERVAL_MS = 6_000;
 
 type TaskKind = 'cycle' | 'market' | 'games';
 
-function isAnyMarketBuyEnabled(settings: any): boolean {
+/** A reply from the extension in a view; its shape depends on the command and is not checked. */
+export interface BridgeReply {
+  ok?: boolean;
+  error?: string;
+  busy?: boolean;
+  blocked?: unknown;
+  tradeId?: string;
+  arcade?: ArcadeState | null;
+  [key: string]: unknown;
+}
+
+type ArcadeState = Partial<ArcadeSummary> & { discordBlocked?: boolean; limitReached?: boolean; dailyLimitReached?: boolean };
+
+interface RuntimeMessage {
+  type?: string;
+  title?: string;
+  message?: string;
+  [key: string]: unknown;
+}
+
+function isAnyMarketBuyEnabled(settings: Partial<KyaraSettings> | undefined): boolean {
   return Boolean(
     settings?.autoBuyFlipEnabled ||
       settings?.autoMarketEnabled ||
@@ -19,7 +41,7 @@ function isAnyMarketBuyEnabled(settings: any): boolean {
   );
 }
 
-export function isArcadeDoneOrBlocked(arcade: any): boolean {
+export function isArcadeDoneOrBlocked(arcade: ArcadeState | null | undefined): boolean {
   if (!arcade) return false;
   if (arcade.discordBlocked || arcade.limitReached || arcade.dailyLimitReached) return true;
   const dayCap = Number(arcade.dayCap || 60);
@@ -47,7 +69,7 @@ export interface BridgeHooks {
 }
 
 interface PendingRpc {
-  resolve: (value: any) => void;
+  resolve: (value: BridgeReply) => void;
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
 }
@@ -58,7 +80,7 @@ export class ChromeBridge {
   private nextDueAt = new Map<string, number>();
   private lastDispatchAt = 0;
   private schedulerStarted = false;
-  private activeGamesRuns = new Map<string, Promise<any>>();
+  private activeGamesRuns = new Map<string, Promise<BridgeReply>>();
   private gamesActiveCounts = new Map<string, number>();
   private schedulerTimer: ReturnType<typeof setTimeout> | null = null;
   private hooks!: BridgeHooks;
@@ -90,11 +112,11 @@ export class ChromeBridge {
     return (this.gamesActiveCounts.get(accountId) || 0) > 0 || this.activeGamesRuns.has(accountId);
   }
 
-  handleStorageGet(accountId: string, area: StorageArea, keys: any): Record<string, any> {
+  handleStorageGet(accountId: string, area: StorageArea, keys: string | string[] | Record<string, unknown> | null): Record<string, unknown> {
     return this.store.storageGet(accountId, area, keys);
   }
 
-  handleStorageSet(accountId: string, area: StorageArea, items: Record<string, any>): void {
+  handleStorageSet(accountId: string, area: StorageArea, items: Record<string, unknown>): void {
     this.store.storageSet(accountId, area, items);
   }
 
@@ -102,16 +124,17 @@ export class ChromeBridge {
     this.store.storageRemove(accountId, area, keys);
   }
 
-  resolveReply(reqId: string, response?: any, error?: string): void {
+  resolveReply(reqId: string, response?: unknown, error?: string): void {
     const entry = this.pending.get(reqId);
     if (!entry) return;
     clearTimeout(entry.timer);
     this.pending.delete(reqId);
     if (error) entry.reject(new Error(error));
-    else entry.resolve(response);
+    // The extension answers with a plain object; callers read the fields they expect.
+    else entry.resolve(response as BridgeReply);
   }
 
-  sendToAccountRole(accountId: string, role: 'kyara' | 'games', message: any, timeoutMs = 120_000): Promise<any> {
+  sendToAccountRole(accountId: string, role: 'kyara' | 'games', message: RuntimeMessage, timeoutMs = 120_000): Promise<BridgeReply> {
     const wc = this.hooks.getTargetWebContents(accountId, role);
     if (!wc || wc.isDestroyed()) {
       return Promise.reject(new Error(`Vue ${role} indisponible pour ce compte.`));
@@ -119,7 +142,7 @@ export class ChromeBridge {
     return this.sendToWebContents(accountId, wc, message, timeoutMs);
   }
 
-  private sendToWebContents(accountId: string, wc: WebContents, message: any, timeoutMs = 120_000): Promise<any> {
+  private sendToWebContents(accountId: string, wc: WebContents, message: RuntimeMessage, timeoutMs = 120_000): Promise<BridgeReply> {
     if (wc.isDestroyed()) return Promise.reject(new Error('WebContents détruit.'));
     const reqId = crypto.randomUUID();
     return new Promise((resolve, reject) => {
@@ -132,7 +155,7 @@ export class ChromeBridge {
     });
   }
 
-  async runDedicatedGamesFarm(accountId: string, message: Record<string, any>): Promise<any> {
+  async runDedicatedGamesFarm(accountId: string, message: RuntimeMessage): Promise<BridgeReply> {
     const prev = this.activeGamesRuns.get(accountId) || Promise.resolve();
     const nextCount = (this.gamesActiveCounts.get(accountId) || 0) + 1;
     this.gamesActiveCounts.set(accountId, nextCount);
@@ -163,8 +186,9 @@ export class ChromeBridge {
     }
   }
 
-  async handleRuntimeMessage(accountId: string, _senderRole: string, message: any): Promise<any> {
-    if (!message || typeof message !== 'object') return { ok: false };
+  async handleRuntimeMessage(accountId: string, _senderRole: string, raw: unknown): Promise<BridgeReply> {
+    if (!raw || typeof raw !== 'object') return { ok: false };
+    const message = raw as RuntimeMessage;
     if (message.type === 'km:notify') {
       this.hooks.notify(String(message.title || 'KyaraPal'), String(message.message || ''));
       return { ok: true };

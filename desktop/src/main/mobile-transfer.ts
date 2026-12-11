@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
 import QRCode from 'qrcode';
-import { DEFAULT_SETTINGS } from '../../../src/types/settings';
+import { DEFAULT_SETTINGS, type KyaraSettings } from '../../../src/types/settings';
 import type { AccountStore } from './accounts';
 import type { MobileTransferQrPayload } from '../shared/types';
 
@@ -12,13 +12,12 @@ export interface MobileTransferOptions {
   includeDiscord?: boolean;
 }
 
-function compactSettings(rawSettings: Record<string, any> | undefined): Record<string, any> {
+function compactSettings(rawSettings: Partial<KyaraSettings> | undefined): Record<string, unknown> {
   if (!rawSettings || typeof rawSettings !== 'object') return {};
-  const defaults = DEFAULT_SETTINGS as Record<string, any>;
-  const compact: Record<string, any> = {};
+  const compact: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rawSettings)) {
     if (key === 'masterEnabled' || value === undefined) continue;
-    if (key in defaults && JSON.stringify(value) === JSON.stringify(defaults[key])) continue;
+    if (key in DEFAULT_SETTINGS && JSON.stringify(value) === JSON.stringify(DEFAULT_SETTINGS[key as keyof KyaraSettings])) continue;
     compact[key] = value;
   }
   return compact;
@@ -30,12 +29,13 @@ function compactWishlist(rawWishlist: unknown): Array<[number, string, string, n
   const out: Array<[number, string, string, number]> = [];
   for (const item of rawWishlist) {
     if (!item || typeof item !== 'object') continue;
-    const cid = Number((item as any).characterId);
+    const w = item as { characterId?: unknown; name?: unknown; rarity?: unknown; maxPrice?: unknown; targetPrice?: unknown };
+    const cid = Number(w.characterId);
     if (!Number.isFinite(cid) || cid <= 0 || seen.has(cid)) continue;
     seen.add(cid);
-    const name = String((item as any).name || '').slice(0, 60);
-    const rarity = String((item as any).rarity || 'C').toUpperCase();
-    const maxPriceRaw = Number((item as any).maxPrice ?? (item as any).targetPrice ?? 0);
+    const name = (typeof w.name === 'string' ? w.name : '').slice(0, 60);
+    const rarity = (typeof w.rarity === 'string' && w.rarity ? w.rarity : 'C').toUpperCase();
+    const maxPriceRaw = Number(w.maxPrice ?? w.targetPrice ?? 0);
     const maxPrice = Number.isFinite(maxPriceRaw) && maxPriceRaw > 0 ? Math.round(maxPriceRaw) : 0;
     out.push([Math.round(cid), name, rarity, maxPrice]);
   }
@@ -85,7 +85,7 @@ export function encodeMobileTransferPayload(
   const hasDiscordData = Boolean(discordCfg && (discordCfg.enabled || discordCfg.webhookUrl || discordCfg.relayUrl));
   const includeDiscord = opts.includeDiscord !== false && hasDiscordData;
 
-  const payload: Record<string, any> = {
+  const payload: Record<string, unknown> = {
     v: 1,
     a: compactAccounts
   };

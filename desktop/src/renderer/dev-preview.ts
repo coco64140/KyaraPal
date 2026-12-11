@@ -1,4 +1,4 @@
-import type { AccountSnapshot, CatalogCard, CatalogPayload, DesktopStatePayload } from '../shared/types';
+import type { AccountSnapshot, CatalogCard, CatalogPayload, DesktopConfig, DesktopConfigPatch, DesktopStatePayload } from '../shared/types';
 
 const PREVIEW_CATALOG: CatalogCard[] = [
   { id: 101, name: 'Satoru Gojo', series: 'Jujutsu Kaisen', rarity: 'M', image: 'https://s4.anilist.co/file/anilistcdn/character/large/b127691-9zqh1xpIubn7.png' },
@@ -70,23 +70,21 @@ function makeAccount(
             catalogSize: PREVIEW_CATALOG.length,
             completionPct: Math.round((opts.ownedIds.length / PREVIEW_CATALOG.length) * 1000) / 10,
             sellableDuplicatesCount: 8,
-            sellableNetTotal: 340,
-            listingsUsed: 6,
-            listingsMax: 10
+            sellableNetTotal: 340
           },
           activeListings: new Array(6).fill({}),
           duplicates: Object.entries(opts.ownedCounts).map(([cid, qty]) => ({
             characterId: Number(cid),
             spare: Math.max(0, qty - 1)
           })),
-          deals: [1, 2, 3],
+          deals: [{}, {}, {}],
           renaissance: { overallPct: 68 },
           arcade: {
-            ticketsBalance: 45,
-            ticketsToday: 24,
-            ticketsDayCap: 60,
-            ticketsWeek: 180,
-            ticketsWeekCap: 350
+            balance: 45,
+            today: 24,
+            dayCap: 60,
+            week: 180,
+            weekCap: 350
           },
           claimableMissions: 2
         },
@@ -188,7 +186,7 @@ function makeAccount(
 
 /** Installs an in-browser preview shim for ?preview=onboarding|single|multi when running Vite dev outside Electron. */
 export function installDevPreviewIfNeeded(): void {
-  if (typeof window === 'undefined' || (window as any).kyaraDesktop) return;
+  if (typeof window === 'undefined' || (window as Partial<Window>).kyaraDesktop) return;
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('preview') || 'multi';
 
@@ -257,7 +255,7 @@ export function installDevPreviewIfNeeded(): void {
   const listeners = new Set<(p: DesktopStatePayload) => void>();
   const emit = () => listeners.forEach((fn) => fn(structuredClone(state)));
 
-  (window as any).kyaraDesktop = {
+  window.kyaraDesktop = {
     getState: async () => structuredClone(state),
     getCatalog: async (): Promise<CatalogPayload> => ({ updatedAt: Date.now(), items: PREVIEW_CATALOG }),
     runAutoTrades: async () => {
@@ -273,8 +271,13 @@ export function installDevPreviewIfNeeded(): void {
     updateAccount: async () => null,
     deleteAccount: async () => true,
     selectAccount: async (id: string) => { state.config.selectedAccountId = id; emit(); },
-    updateConfig: async (patch: any) => { state.config = { ...state.config, ...patch }; emit(); return state.config; },
-    patchAccountSettings: async (accountId: string, patch: Record<string, any>) => {
+    updateConfig: async (patch: DesktopConfigPatch) => {
+      // Shallow merge is enough for the preview; the main process normalizes nested configs.
+      state.config = { ...state.config, ...patch } as DesktopConfig;
+      emit();
+      return state.config;
+    },
+    patchAccountSettings: async (accountId: string, patch: Record<string, unknown>) => {
       const target = state.accounts.find((a) => a.account.id === accountId);
       if (target) { target.settings = { ...target.settings, ...patch }; emit(); }
     },
@@ -291,6 +294,10 @@ export function installDevPreviewIfNeeded(): void {
     testDiscordWebhook: async () => ({ ok: true, message: 'Test OK (preview)' }),
     setMiniMode: async (enabled: boolean) => { state.miniMode = Boolean(enabled); emit(); return Boolean(state.miniMode); },
     importExtensionConfig: async () => ({ ok: true, message: 'Importé en preview.' }),
+    exportBackup: async () => ({ ok: false, message: 'Indisponible en preview.' }),
+    importBackup: async () => ({ ok: false, message: 'Indisponible en preview.' }),
+    getPriceHistory: async () => ({ available: false, points: [], alert: null }),
+    setPriceAlert: async () => null,
     buildMobileTransferQr: async () => ({
       ok: true,
       chunks: ['KM-SYNC1:preview'],
@@ -299,6 +306,7 @@ export function installDevPreviewIfNeeded(): void {
       summary: { accounts: state.accounts.length, pinned: 2, wishlist: 3, includesDiscord: true, bytes: 42 }
     }),
     onStateChanged: (cb: (p: DesktopStatePayload) => void) => { listeners.add(cb); return () => listeners.delete(cb); },
-    onUpdaterChanged: () => () => {}
+    onUpdaterChanged: () => () => {},
+    onWindowVisibilityChanged: () => () => {}
   };
 }

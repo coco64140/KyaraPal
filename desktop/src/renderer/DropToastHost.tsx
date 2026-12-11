@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import type { AccountSnapshot } from '../shared/types';
+import type { AccountSnapshot, StoredBestPull } from '../shared/types';
 import type { InspectableCard } from './CardFoilModal';
 import { playDropChime } from './sound-fx';
 
@@ -12,7 +12,7 @@ export interface LiveRareDrop {
   card: InspectableCard;
 }
 
-function buildPullSeenKey(accountId: string, p: any): string {
+function buildPullSeenKey(accountId: string, p: StoredBestPull): string {
   const occ = Number(p?.occurrenceIndex ?? 0);
   if (p?.pullId) return `${accountId}:pid:${p.pullId}:${p?.characterId ?? ''}:${occ}`;
   return `${accountId}:${p?.characterId ?? ''}:${p?.pulledAt ?? ''}:${occ}`;
@@ -22,7 +22,7 @@ function buildPullSeenKey(accountId: string, p: any): string {
 export function detectNewRareDrops(accounts: AccountSnapshot[], seenKeys: Set<string>): LiveRareDrop[] {
   const out: LiveRareDrop[] = [];
   for (const snap of accounts) {
-    const pulls = snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || [];
+    const pulls: StoredBestPull[] = snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || [];
     for (const p of pulls) {
       if (p?.rarity !== 'M' && p?.rarity !== 'L') continue;
       const key = buildPullSeenKey(snap.account.id, p);

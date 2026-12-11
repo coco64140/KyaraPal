@@ -4,8 +4,8 @@ const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Escape dismissal, Tab focus trapping, and focus restoration for accessible modal dialogs. */
-export function useDialogA11y(onClose: () => void, active = true) {
-  const containerRef = useRef<any>(null);
+export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose: () => void, active = true) {
+  const containerRef = useRef<T>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 

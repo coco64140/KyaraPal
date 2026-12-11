@@ -30,8 +30,8 @@ interface Props {
   onInspectCard: (card: InspectableCard) => void;
   onSelectAccount: (id: string) => void;
   onChangeMode: (id: string, mode: AccountMode) => void;
-  onPatchSettings: (id: string, patch: Record<string, any>) => void;
-  onSendCommand: (id: string, command: Record<string, any>) => void;
+  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
+  onSendCommand: (id: string, command: Record<string, unknown>) => void;
   onOpenSettings: (accountId: string) => void;
   onCloseSettings: () => void;
   onConnectAccount: (accountId: string) => void;

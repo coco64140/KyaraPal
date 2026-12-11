@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Maximize2, Pause, Play, Sparkles } from 'lucide-react';
-import type { AccountSnapshot } from '../shared/types';
+import type { AccountSnapshot, StoredBestPull } from '../shared/types';
 import { extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { useAnimatedNumber, useLiveCountdown } from './useGameFeel';
 
@@ -91,7 +91,7 @@ export const MiniCompanionView: React.FC<MiniCompanionViewProps> = ({
   onToggleAccountMaster
 }) => {
   const latestTrophy = useMemo(() => {
-    const pulls: any[] = [];
+    const pulls: Array<StoredBestPull & { accountName: string }> = [];
     for (const snap of accounts) {
       const list = snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || [];
       for (const p of list) {

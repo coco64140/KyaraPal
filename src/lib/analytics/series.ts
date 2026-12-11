@@ -1,4 +1,4 @@
-import type { Rarity, SeriesMissingCard, SeriesProgress } from '../../types/kyara';
+import type { CatalogLike, PriceLike, Rarity, SeriesMissingCard, SeriesProgress } from '../../types/kyara';
 import { RARITIES, RARITY_PRICE_FLOORS } from './constants';
 
 const NEAR_COMPLETE_PCT = 75;
@@ -13,9 +13,9 @@ interface SeriesAccumulator {
 }
 
 function getPriceEntry(
-  collectionPrices: Map<number, any> | Record<number, any> | null | undefined,
+  collectionPrices: Map<number, PriceLike> | Record<number, PriceLike> | null | undefined,
   id: number
-): any {
+): PriceLike | undefined {
   if (!collectionPrices) return undefined;
   return collectionPrices instanceof Map ? collectionPrices.get(id) : collectionPrices[id];
 }
@@ -30,9 +30,9 @@ function pickPositive(v: unknown): number | null {
  * Compute per-series completion progress, prioritizing nearly complete and affordable series.
  */
 export function computeSeriesProgress(
-  catalogById: Map<number, any> | Record<number, any>,
+  catalogById: Map<number, CatalogLike | null> | Record<number, CatalogLike | null>,
   ownedSet: Set<number> | number[] | null | undefined,
-  collectionPrices: Map<number, any> | Record<number, any> | null | undefined = null,
+  collectionPrices: Map<number, PriceLike> | Record<number, PriceLike> | null | undefined = null,
   limit = 25,
   rarityAvgPrices?: Record<string, number> | null
 ): SeriesProgress[] {
@@ -41,7 +41,7 @@ export function computeSeriesProgress(
       ? ownedSet
       : new Set(Array.isArray(ownedSet) ? ownedSet.map(Number).filter(Number.isFinite) : []);
 
-  const entries: Iterable<[unknown, any]> =
+  const entries: Iterable<[unknown, CatalogLike | null]> =
     catalogById instanceof Map
       ? catalogById.entries()
       : catalogById && typeof catalogById === 'object'

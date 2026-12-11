@@ -1,4 +1,4 @@
-import type { Rarity, RarityProgress, RenaissanceSummary } from '../../types/kyara';
+import type { CollectionEntry, Rarity, RarityProgress, RenaissanceSummary } from '../../types/kyara';
 import { DEFAULT_SETTINGS, type KyaraSettings } from '../../types/settings';
 import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from './constants';
 
@@ -24,10 +24,12 @@ export const RENOWN_BY_RARITY: Record<Rarity, number> = {
 
 const REBIRTH_RECYCLE_RARITIES: Rarity[] = ['C', 'U', 'R', 'E'];
 
+type RenaissanceCatalogEntry = { id?: number; characterId?: number; rarity?: string } | null;
+
 export interface RenaissanceExtraContext {
   boostersOpened?: number;
-  activeListings?: any[];
-  collection?: any[];
+  activeListings?: ReadonlyArray<{ rarity?: string; character?: { rarity?: string } } | null>;
+  collection?: ReadonlyArray<CollectionEntry & { character?: { id?: number; rarity?: string } }>;
   recycleMap?: Record<string, number>;
 }
 
@@ -40,10 +42,19 @@ const RARITY_REQ_KEYS: Record<Rarity, string[]> = {
   M: ['M', 'mythics', 'mythic']
 };
 
-function findServerRequirement(serverRebirth: any, keys: string[]): { have?: number; need?: number; ok?: boolean } | null {
+/** `/me/renaissance` payload: requirements come as a list, or as a map keyed by rarity on older servers. */
+export interface ServerRebirth {
+  [key: string]: unknown;
+  requirements?: Array<{ key?: unknown; have?: unknown; need?: unknown; ok?: unknown } | null> | Record<string, unknown>;
+  targets?: Record<string, unknown>;
+  boostersTarget?: unknown;
+  renown?: unknown;
+}
+
+function findServerRequirement(serverRebirth: ServerRebirth | null | undefined, keys: string[]): { have?: number; need?: number; ok?: boolean } | null {
   const reqs = serverRebirth?.requirements;
   if (Array.isArray(reqs)) {
-    const match = reqs.find((item: any) => item && keys.includes(String(item.key)));
+    const match = reqs.find((item) => item && keys.includes(String(item.key)));
     if (match) {
       return {
         have: Number.isFinite(Number(match.have)) ? Math.max(0, Math.floor(Number(match.have))) : undefined,
@@ -59,7 +70,7 @@ function resolveTarget(
   rarity: Rarity,
   total: number,
   settings: Partial<KyaraSettings>,
-  serverRebirth: any
+  serverRebirth: ServerRebirth | null | undefined
 ): number {
   const customTarget = Number(settings?.renaissanceTargets?.[rarity]);
   if (Number.isFinite(customTarget) && customTarget > 0) {
@@ -97,11 +108,11 @@ function resolveTarget(
 
 /** Compute per-rarity and aggregate Renaissance readiness metrics across focus rarities. */
 export function computeRenaissanceSummary(
-  catalogById: Map<number, any> | Record<number, any>,
+  catalogById: Map<number, RenaissanceCatalogEntry> | Record<number, RenaissanceCatalogEntry>,
   ownedSet: Set<number> | number[],
   settings: Partial<KyaraSettings> = DEFAULT_SETTINGS,
   rarityAvgPrices: Record<string, number> = {},
-  serverRebirth: any = null,
+  serverRebirth: ServerRebirth | null = null,
   extra?: RenaissanceExtraContext
 ): RenaissanceSummary {
   const ownedIds =
@@ -113,7 +124,7 @@ export function computeRenaissanceSummary(
   const totalByRarity: Record<Rarity, number> = { C: 0, U: 0, R: 0, E: 0, L: 0, M: 0 };
   const cardRarityById = new Map<number, Rarity>();
 
-  const entries: Iterable<[unknown, any]> =
+  const entries: Iterable<[unknown, RenaissanceCatalogEntry]> =
     catalogById instanceof Map
       ? catalogById.entries()
       : catalogById && typeof catalogById === 'object'

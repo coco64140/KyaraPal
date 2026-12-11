@@ -3,8 +3,10 @@ import { MARKET_FEES } from './constants';
 
 export async function yieldIfNeeded(deadline: number): Promise<number> {
   if (typeof performance !== 'undefined' && performance.now() >= deadline) {
-    if (typeof window !== 'undefined' && 'scheduler' in window && (window.scheduler as any)?.yield) {
-      await (window.scheduler as any).yield();
+    // scheduler.yield() is not in every browser or in the DOM typings yet.
+    const scheduler = typeof window !== 'undefined' ? (window as { scheduler?: { yield?: () => Promise<void> } }).scheduler : undefined;
+    if (scheduler?.yield) {
+      await scheduler.yield();
     } else {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }

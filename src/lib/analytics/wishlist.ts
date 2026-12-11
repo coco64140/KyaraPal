@@ -1,4 +1,4 @@
-import { Rarity, WishlistSuggestion } from '../../types/kyara';
+import type { ApiListing, CatalogLike, PriceLike, Rarity, WishlistMatch, WishlistSuggestion } from '../../types/kyara';
 import { RARITY_PRICE_FLOORS } from './constants';
 
 function pickPositive(v: unknown): number | null {
@@ -8,9 +8,9 @@ function pickPositive(v: unknown): number | null {
 }
 
 export function generateDailyWishlist(
-  catalogById: Map<number, any> | Record<number, any>,
+  catalogById: Map<number, CatalogLike | null> | Record<number, CatalogLike | null>,
   ownedSet: Set<number> | number[] | null,
-  collectionPrices: Map<number, any> | Record<number, any>,
+  collectionPrices: Map<number, PriceLike> | Record<number, PriceLike>,
   limit = 20,
   rarityAvgPrices?: Record<string, number> | null
 ): WishlistSuggestion[] {
@@ -35,7 +35,7 @@ export function generateDailyWishlist(
     const isOwned = ownedSet instanceof Set ? ownedSet.has(numId) : Array.isArray(ownedSet) && ownedSet.includes(numId);
     if (isOwned) continue;
 
-    const rarity: Rarity = card?.rarity || 'C';
+    const rarity = (card?.rarity || 'C') as Rarity;
     const s = card?.series || 'Autre';
     const st = seriesStats.get(s);
     const completionPct = st && st.total > 0 ? (st.owned / st.total) * 100 : 0;
@@ -74,11 +74,21 @@ export function generateDailyWishlist(
 }
 
 export function evaluateWishlistMatch(
-  wishItem: any,
-  listing: any,
+  wishItem: {
+    characterId?: number;
+    id?: number;
+    name?: string;
+    series?: string;
+    rarity?: string;
+    maxBudget?: unknown;
+    budget?: unknown;
+    budgetChakra?: unknown;
+    autoBuy?: boolean;
+  } | null | undefined,
+  listing: ApiListing | null | undefined,
   userChakra = 0,
   reserve = 0
-): any {
+): WishlistMatch | null {
   if (!wishItem || !listing) return null;
   const wishCharId = Number(wishItem.characterId || wishItem.id);
   const listingCharId = Number(listing.character?.id ?? listing.characterId);

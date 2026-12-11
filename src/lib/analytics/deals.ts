@@ -1,12 +1,33 @@
-import { Rarity, MarketDeal } from '../../types/kyara';
+import type { ApiListing, Rarity, MarketDeal } from '../../types/kyara';
 import { KyaraSettings, DEFAULT_SETTINGS } from '../../types/settings';
 import { computeNetProceeds } from './fees';
 
+type OwnedIds = Set<number> | number[] | null | undefined;
+
+/** Market numbers that refine a deal; values come raw from the API or the price cache. */
+export interface DealMarketStats {
+  median24h?: unknown;
+  median1d?: unknown;
+  median7d?: unknown;
+  median30d?: unknown;
+  lastPrice?: unknown;
+  sales7d?: unknown;
+  competingLowestFixed?: unknown;
+  secondLowestFixed?: unknown;
+}
+
+export function evaluateDeal(listing: ApiListing | null | undefined, ownedSet?: OwnedIds, settings?: Partial<KyaraSettings> | null): MarketDeal | null;
 export function evaluateDeal(
-  listing: any,
-  arg2: any = null,
-  arg3: any = null,
-  arg4: any = null
+  listing: ApiListing | null | undefined,
+  marketStats: DealMarketStats,
+  ownedSet: OwnedIds,
+  settings?: Partial<KyaraSettings> | null
+): MarketDeal | null;
+export function evaluateDeal(
+  listing: ApiListing | null | undefined,
+  arg2: unknown = null,
+  arg3: unknown = null,
+  arg4: unknown = null
 ): MarketDeal | null {
   if (!listing || listing.status !== 'active' || listing.isMine || listing.isSisterAccount) return null;
   const endsAtMs = listing.endsAt ? Date.parse(listing.endsAt) : Infinity;
@@ -22,11 +43,12 @@ export function evaluateDeal(
 
   // Determine parameters: evaluateDeal(listing, ownedSet, settings) vs evaluateDeal(listing, marketStats, ownedSet, settings)
   const isDirectCall = arg2 instanceof Set || Array.isArray(arg2) || arg2 === null;
-  const ownedSet = isDirectCall ? arg2 : arg3;
-  const marketStats = isDirectCall ? {} : (arg2 || {});
-  const settings: Partial<KyaraSettings> = (isDirectCall ? arg3 : arg4) || DEFAULT_SETTINGS;
+  // The overloads above guarantee which argument holds what.
+  const ownedSet = (isDirectCall ? arg2 : arg3) as OwnedIds;
+  const marketStats = (isDirectCall ? {} : arg2 || {}) as DealMarketStats;
+  const settings = ((isDirectCall ? arg3 : arg4) || DEFAULT_SETTINGS) as Partial<KyaraSettings>;
 
-  const char = listing.character || {};
+  const char: NonNullable<ApiListing['character']> = listing.character || {};
   const rawCharId = Number(char.id ?? listing.characterId);
   const characterId = Number.isFinite(rawCharId) ? rawCharId : 0;
   const rarity = (char.rarity || 'C') as Rarity;

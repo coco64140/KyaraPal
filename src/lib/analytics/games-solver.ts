@@ -1,4 +1,4 @@
-import type { Rarity } from '../../types/kyara';
+import type { CatalogLike, Rarity } from '../../types/kyara';
 
 export const DAILY_GAMES = ['main-du-jour', 'raid-du-jour'] as const;
 export const ALL_PLAYABLE_GAMES = [
@@ -38,9 +38,9 @@ export function extractCardIdFromUrl(url: string | null | undefined): number | n
   return m ? Number(m[1]) : null;
 }
 
-function findByCatalog(id: number | null, nameHint: string | null | undefined, catalogById: Map<number, any> | null | undefined): any {
+function findByCatalog(id: number | null, nameHint: string | null | undefined, catalogById: Map<number, CatalogLike> | null | undefined): CatalogLike | null {
   if (!catalogById) return null;
-  if (id && catalogById.has(id)) return catalogById.get(id);
+  if (id && catalogById.has(id)) return catalogById.get(id) ?? null;
   const norm = normalizeText(nameHint);
   if (!norm) return null;
   for (const ch of catalogById.values()) if (normalizeText(ch?.name) === norm) return ch;
@@ -48,7 +48,7 @@ function findByCatalog(id: number | null, nameHint: string | null | undefined, c
 }
 
 /** In `/jouer/plus-aime`, lower catalog `rank` (#1 = most favorited) wins. */
-export function pickMostLovedWinner(cardIds: Array<number | null>, nameHints: string[], catalogById: Map<number, any> | null | undefined): { winnerIndex: number; ranks: Array<number | null> } {
+export function pickMostLovedWinner(cardIds: Array<number | null>, nameHints: string[], catalogById: Map<number, CatalogLike> | null | undefined): { winnerIndex: number; ranks: Array<number | null> } {
   const ranks = cardIds.map((id, idx) => { const r = Number(findByCatalog(id, nameHints[idx], catalogById)?.rank); return Number.isFinite(r) && r > 0 ? r : null; });
   let bestIdx = 0; let bestRank = Infinity; let anyKnown = false;
   for (let i = 0; i < ranks.length; i += 1) if (ranks[i] !== null && ranks[i]! < bestRank) { bestRank = ranks[i]!; bestIdx = i; anyKnown = true; }
@@ -56,7 +56,7 @@ export function pickMostLovedWinner(cardIds: Array<number | null>, nameHints: st
 }
 
 /** Matches clue card IDs to answer buttons in `/jouer/qui-est-ce` or `/jouer/serie-express`. */
-export function matchCharacterChoice(clueIds: number[], choices: string[], catalogById: Map<number, any> | null | undefined, mode: 'character' | 'series'): number {
+export function matchCharacterChoice(clueIds: number[], choices: string[], catalogById: Map<number, CatalogLike> | null | undefined, mode: 'character' | 'series'): number {
   if (!catalogById || !choices.length || !clueIds.length) return -1;
   const targets = new Map<string, number>();
   for (const id of clueIds) {
@@ -424,7 +424,7 @@ function scoreBlindTestChoice(normTarget: string, normChoice: string): number {
 }
 
 /** Matches an anime/series clue in `/jouer/blind-test`, guarding short-word false positives. */
-export function findBlindTestMatch(hintText: string, choices: string[], catalogById?: Map<number, any>): { index: number; confident: boolean } {
+export function findBlindTestMatch(hintText: string, choices: string[], catalogById?: Map<number, CatalogLike>): { index: number; confident: boolean } {
   if (!Array.isArray(choices) || !choices.length) return { index: -1, confident: false };
   const normHint = normalizeText(hintText);
   if (!normHint) return { index: 0, confident: false };
@@ -442,7 +442,7 @@ export function findBlindTestMatch(hintText: string, choices: string[], catalogB
   return bestScore > 0 ? { index: bestIdx, confident: true } : { index: 0, confident: false };
 }
 
-export function matchBlindTestChoice(hintText: string, choices: string[], catalogById?: Map<number, any>): number {
+export function matchBlindTestChoice(hintText: string, choices: string[], catalogById?: Map<number, CatalogLike>): number {
   return findBlindTestMatch(hintText, choices, catalogById).index;
 }
 

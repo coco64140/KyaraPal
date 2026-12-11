@@ -48,7 +48,7 @@ export interface ApiListing {
   name?: string;
   isMine?: boolean;
   isSisterAccount?: boolean;
-  prices?: unknown;
+  prices?: { median24h?: unknown; median1d?: unknown; median7d?: unknown; median30d?: unknown; lastPrice?: unknown; sales7d?: unknown };
 }
 
 export interface DuplicateCard {
@@ -151,10 +151,44 @@ export interface MarketDeal {
   isGoodMissingBuy?: boolean;
   isRenaissanceNeed?: boolean;
   isWishlistMatch?: boolean;
-  wishlistMatch?: any;
+  wishlistMatch?: WishlistMatch | null;
   autoBuyWish?: boolean;
   type?: string;
   netResale?: number | null;
+}
+
+/** A market listing that satisfies a wishlist entry (see evaluateWishlistMatch). */
+export interface WishlistMatch {
+  matches: boolean;
+  listingId: string | number | undefined;
+  characterId: number;
+  name: string;
+  series: string;
+  rarity: string;
+  buyPrice: number;
+  maxBudget: number;
+  isUnderBudget: boolean;
+  canAfford: boolean;
+  savings: number;
+  shouldAutoBuy: boolean;
+}
+
+/** Catalog card fields the analytics read; every field may be missing on raw payloads. */
+export interface CatalogLike {
+  id?: number;
+  characterId?: number;
+  name?: string;
+  series?: string;
+  rarity?: string;
+  rank?: number;
+}
+
+/** Cached market numbers for one card; values come raw from the API. */
+export interface PriceLike {
+  median7d?: unknown;
+  median30d?: unknown;
+  lastPrice?: unknown;
+  sales7d?: unknown;
 }
 
 export interface ProfitableTrade {

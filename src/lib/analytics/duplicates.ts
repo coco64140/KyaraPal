@@ -1,21 +1,44 @@
-import { Rarity, DuplicateCard, DecisionPedagogy } from '../../types/kyara';
+import { Rarity, DuplicateCard, DecisionPedagogy, ApiListing, CollectionEntry } from '../../types/kyara';
 import { KyaraSettings, DEFAULT_SETTINGS, PricingStrategy, isRarityAllowedForAutoSell } from '../../types/settings';
 import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS, RARITY_LABELS } from './constants';
 import { computeSpareCopies, computeRecyclableCopies, computeNetProceeds, computeListingFee, computeSaleTax } from './fees';
 import { LiveMarketDepth, computeLiveMarketDepth, estimateSaleProbability } from './market-depth';
 import { resolveSellProfile } from './sell-profile';
 
+/** Card identity read from the catalog (null when the catalog lacks the card). */
+export interface DuplicateCardInput {
+  id?: number;
+  name?: string;
+  rarity?: string;
+  series?: string;
+}
+
+/** Market numbers used to price a duplicate; any of them may be missing. */
+export interface DuplicateMarketStats {
+  median7d?: unknown;
+  median30d?: unknown;
+  lastPrice?: unknown;
+  sales7d?: unknown;
+  lowestFixed?: number | null;
+  highestFixed?: number | null;
+  bestBuyOrder?: number | null;
+  liveDepth?: LiveMarketDepth | null;
+  liveListings?: ReadonlyArray<ApiListing | number>;
+}
+
+const finitePositive = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
 export function evaluateDuplicate(
-  card: any,
-  collectionEntry: any,
-  marketStats: any = {},
+  card: DuplicateCardInput | null | undefined,
+  collectionEntry: CollectionEntry | null | undefined,
+  marketStats: DuplicateMarketStats = {},
   recycleMap: Record<string, number> = DEFAULT_RECYCLE_VALUES,
   settings: Partial<KyaraSettings> = DEFAULT_SETTINGS,
   activeListedQty = 0,
   pinnedCardIds: Set<number> | number[] | null = null
 ): DuplicateCard {
   const charId = Number(card?.id ?? collectionEntry?.characterId);
-  const rarity: Rarity = card?.rarity || collectionEntry?.rarity || 'C';
+  const rarity = (card?.rarity || collectionEntry?.rarity || 'C') as Rarity;
   const recycleValue = Number(recycleMap[rarity] ?? DEFAULT_RECYCLE_VALUES[rarity] ?? 1);
   const rarityFloor = Number(RARITY_PRICE_FLOORS[rarity] ?? 3);
   const keepCopies = Math.max(1, Math.floor(Number(settings?.autoRecycleKeepCopies ?? 1)));
@@ -42,21 +65,17 @@ export function evaluateDuplicate(
     (Array.isArray(marketStats.liveListings) ? computeLiveMarketDepth(marketStats.liveListings, referenceMedian) : null);
   const lowestFixed = Number.isFinite(liveDepth?.lowestFixed)
     ? liveDepth!.lowestFixed
-    : Number.isFinite(marketStats.lowestFixed) && marketStats.lowestFixed > 0
-      ? marketStats.lowestFixed
-      : null;
+    : finitePositive(marketStats.lowestFixed);
   const highestFixed = Number.isFinite(liveDepth?.highestFixed)
     ? liveDepth!.highestFixed
-    : Number.isFinite(marketStats.highestFixed) && marketStats.highestFixed > 0
-      ? marketStats.highestFixed
-      : null;
+    : finitePositive(marketStats.highestFixed);
   const liveTop5 = Number.isFinite(liveDepth?.top5Median) ? liveDepth!.top5Median : null;
   const liveMedian20 = Number.isFinite(liveDepth?.liveMedian20) ? liveDepth!.liveMedian20 : lowestFixed;
   const liveAvg20 = Number.isFinite(liveDepth?.liveAvg20) ? liveDepth!.liveAvg20 : lowestFixed;
 
   const isCrash = Boolean(liveDepth?.isCrashDetected);
   const crashDiscountPct = liveDepth?.crashDiscountPct || 0;
-  const bestBuyOrder = Number.isFinite(marketStats.bestBuyOrder) && marketStats.bestBuyOrder > 0 ? marketStats.bestBuyOrder : null;
+  const bestBuyOrder = finitePositive(marketStats.bestBuyOrder);
 
   const actualMarketPrice =
     lowestFixed !== null && referenceMedian !== null

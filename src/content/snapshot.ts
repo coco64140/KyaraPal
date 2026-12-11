@@ -22,6 +22,7 @@ import type { Rarity } from '../types/kyara';
 import type { CatalogItem, PriceInfo } from './types';
 import type { ApiListing, CollectionEntry, DashboardState, DuplicateCard, MarketDeal, MarketListing, ProfitableTrade, WishlistItem } from '../types/kyara';
 import type { PackState, PackUser, RawPack } from '../lib/analytics/boosters';
+import type { ServerRebirth } from '../lib/analytics/renaissance';
 import type { StoredPull } from './types';
 import type { WishlistEntry } from './scanner';
 
@@ -435,7 +436,8 @@ async function buildDashboardSnapshot({
     ownedSet,
     state.currentSettings,
     runtimeCache.rarityAvgPrices,
-    validRebirth || bootstrap?.rebirth || bootstrap?.renaissance || config?.rebirth || null,
+    // Each source is an object checked above or a raw server field of the same shape.
+    (validRebirth || bootstrap?.rebirth || bootstrap?.renaissance || config?.rebirth || null) as ServerRebirth | null,
     { boostersOpened: me.boostersOpened ?? 0, activeListings, collection, recycleMap }
   );
   const seriesProgress = computeSeriesProgress(

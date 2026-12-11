@@ -251,10 +251,10 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
       ? settings.batchBuyDefaultMaxPrice
       : {};
   const isLegacyTightDefaults =
-    Number((rawMaxPrices as any).C) === 3 &&
-    Number((rawMaxPrices as any).U) === 4 &&
-    Number((rawMaxPrices as any).R) === 6 &&
-    Number((rawMaxPrices as any).E) === 18;
+    Number((rawMaxPrices as Partial<Record<Rarity, unknown>>).C) === 3 &&
+    Number((rawMaxPrices as Partial<Record<Rarity, unknown>>).U) === 4 &&
+    Number((rawMaxPrices as Partial<Record<Rarity, unknown>>).R) === 6 &&
+    Number((rawMaxPrices as Partial<Record<Rarity, unknown>>).E) === 18;
   const mergedMaxPrices: Partial<Record<Rarity, number>> = { ...DEFAULT_SETTINGS.batchBuyDefaultMaxPrice };
   if (!isLegacyTightDefaults) {
     for (const r of VALID_RARITIES) {
@@ -323,8 +323,9 @@ export function mergeSettings(current: Partial<KyaraSettings>, patch: Partial<Ky
     ['autoMarketEnabled', 'autoBuyFlipEnabled'],
     ['autoMarketReserveChakra', 'autoBuyMinChakraReserve']
   ] as const) {
-    if (patch[canonical] !== undefined) (synced as any)[legacy] = patch[canonical];
-    else if (patch[legacy] !== undefined) (synced as any)[canonical] = patch[legacy];
+    // Each pair holds the same setting under its old and new name, so the value types match.
+    if (patch[canonical] !== undefined) (synced as Record<string, unknown>)[legacy] = patch[canonical];
+    else if (patch[legacy] !== undefined) (synced as Record<string, unknown>)[canonical] = patch[legacy];
   }
   if (Array.isArray(patch.autoSellRarities)) {
     const clean = Array.from(new Set(patch.autoSellRarities.filter((r): r is Rarity => VALID_RARITIES.includes(r))));

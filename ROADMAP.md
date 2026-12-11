@@ -37,7 +37,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 
 ## Qualité
 
-- Étendre les E2E connectés aux ventes et échanges (faux marché avec annonces et doublons).
+- Étendre les E2E au marché réel : enchères, ordres d'achat, renaissance, jeux.
 - Un seul moteur TypeScript partagé par le bureau et le mobile, au lieu du moteur Kotlin dupliqué (`NativeKyaraEngine`).
 - Découper `App.tsx` et `DashboardScreen.kt`, réduire les 580 `any` restants.
 - Signature de code Windows (Azure Trusted Signing ou certificat).

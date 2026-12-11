@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
-import { startFakeKyara, type FakeKyara } from './fake-kyara';
+import { startFakeKyara, type FakeKyara, type FakeScenario } from './fake-kyara';
 
 export interface KyaraPalRun {
   app: ElectronApplication;
@@ -16,9 +16,15 @@ export const isShell = (u: string) => u.startsWith('file:');
 export const isKyara = (u: string) => u.startsWith('https://kyara.games/');
 export const desktopState = (shell: Page) => shell.evaluate(() => (window as any).kyaraDesktop.getState());
 
+/** Logs a kyara view in the way kyara.games does: the session token lives in the page's localStorage. */
+export async function loginView(kyara: Page, token: string): Promise<void> {
+  await kyara.evaluate((t) => localStorage.setItem('kyara_token', t), token);
+  await kyara.reload();
+}
+
 /** Launches the built app on a throwaway profile, with kyara.games served by a local fake. */
-export async function launchKyaraPal(): Promise<KyaraPalRun> {
-  const fake = await startFakeKyara();
+export async function launchKyaraPal(scenario?: FakeScenario): Promise<KyaraPalRun> {
+  const fake = await startFakeKyara(scenario);
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kyarapal-e2e-'));
   const app = await electron.launch({
     args: ['.'],

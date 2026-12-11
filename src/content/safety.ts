@@ -107,8 +107,11 @@ export function buildCardLedger(collection: any[], marketListings: any[], pinned
   };
 }
 
-/** Never authorize a destructive action from a cached dashboard. */
-export async function loadCardLedger(): Promise<CardLedger> {
+/**
+ * Never authorize a destructive action from a cached dashboard.
+ * `ignoreSisterShield`: copies reserved for sister accounts stay available, for transfers to those sisters.
+ */
+export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}): Promise<CardLedger> {
   const [collection, market, stored] = await Promise.all([
     kyaraApi('/me/collection?lean=1'),
     kyaraApi('/me/market'),
@@ -118,11 +121,17 @@ export async function loadCardLedger(): Promise<CardLedger> {
     throw new Error('Collection ou annonces indisponibles. Action annulée.');
   }
   const pinnedIds = Array.isArray(stored.kmPinnedCards) ? stored.kmPinnedCards.map(Number).filter(Number.isFinite) : [];
-  const sisterIds = Array.isArray(stored.kmSisterNeededIds) ? stored.kmSisterNeededIds.map(Number).filter(Number.isFinite) : [];
+  const sisterIds =
+    !opts.ignoreSisterShield && Array.isArray(stored.kmSisterNeededIds)
+      ? stored.kmSisterNeededIds.map(Number).filter(Number.isFinite)
+      : [];
   return buildCardLedger(collection, market.listings, Array.from(new Set([...pinnedIds, ...sisterIds])));
 }
 
 /** Single-card check used by manual commands. */
-export async function getCardAvailability(characterId: number): Promise<CardAvailability> {
-  return (await loadCardLedger()).get(characterId);
+export async function getCardAvailability(
+  characterId: number,
+  opts: { ignoreSisterShield?: boolean } = {}
+): Promise<CardAvailability> {
+  return (await loadCardLedger(opts)).get(characterId);
 }

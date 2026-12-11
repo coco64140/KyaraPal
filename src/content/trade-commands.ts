@@ -48,8 +48,10 @@ export async function handleTradeCommand(
       throw new Error('Contre-offre obligatoire d’au moins 1 ◆ sur un don.');
     }
 
+    // Direct trades only move cards between the user's own accounts (desktop auto-trader), so the
+    // sister-account shield must not block giving a card to the very sister it was reserved for.
     for (const item of give.cards) {
-      const available = await getCardAvailability(item.characterId);
+      const available = await getCardAvailability(item.characterId, { ignoreSisterShield: true });
       if (available.spare < item.qty) {
         throw new Error(`Aucun doublon libre pour la carte #${item.characterId} (protégée ou exemplaire unique).`);
       }

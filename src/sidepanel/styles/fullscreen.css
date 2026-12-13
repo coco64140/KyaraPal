@@ -33,17 +33,16 @@
   font-size: 11px;
   font-weight: 700;
   color: var(--fg2);
-  letter-spacing: 0.02em;
 }
 
 .presets-bar__badge {
   font-size: 9.5px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--acc-soft);
   color: var(--acc2);
-  border: 1px solid rgba(255, 77, 46, 0.38);
+  border: 1px solid rgb(from var(--acc) r g b / 0.19);
 }
 
 .presets-bar__pills {
@@ -61,7 +60,7 @@
   font-size: 10.5px;
   font-weight: 600;
   padding: 5px 6px;
-  border-radius: 999px;
+  border-radius: 6px;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
@@ -77,7 +76,7 @@
 }
 
 .presets-bar__pill.is-active {
-  border-color: rgba(255, 77, 46, 0.5);
+  border-color: rgb(from var(--acc) r g b / 0.25);
   background: var(--acc-soft);
   color: var(--fg);
   font-weight: 700;
@@ -110,7 +109,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: 6px;
   font-family: var(--body);
   font-size: 10.5px;
   font-weight: 600;
@@ -128,25 +127,25 @@
 
 .checklist-pill--acc {
   background: var(--acc-soft);
-  border-color: rgba(255, 77, 46, 0.45);
-  color: #ff8c75;
+  border-color: rgb(from var(--acc) r g b / 0.225);
+  color: var(--fg);
 }
 
 .checklist-pill--gold {
   background: var(--gold-soft);
-  border-color: rgba(245, 197, 24, 0.45);
+  border-color: rgb(from var(--gold) r g b / 0.45);
   color: var(--gold);
 }
 
 .checklist-pill--purple {
-  background: rgba(176, 114, 255, 0.12);
-  border-color: rgba(176, 114, 255, 0.45);
+  background: rgb(from var(--purple) r g b / 0.06);
+  border-color: rgb(from var(--purple) r g b / 0.225);
   color: var(--purple);
 }
 
 .checklist-pill--warn {
-  background: rgba(255, 179, 71, 0.12);
-  border-color: rgba(255, 179, 71, 0.45);
+  background: rgb(from var(--warn) r g b / 0.12);
+  border-color: rgb(from var(--warn) r g b / 0.45);
   color: var(--warn);
 }
 
@@ -229,7 +228,7 @@
 }
 
 .module-card__toggle-btn.is-open {
-  border-color: rgba(255, 77, 46, 0.45);
+  border-color: rgb(from var(--acc) r g b / 0.225);
   color: var(--fg);
   background: var(--acc-soft);
 }
@@ -247,15 +246,15 @@
 }
 
 .icon-btn--close {
-  border-color: rgba(255, 77, 46, 0.42);
-  background: rgba(255, 77, 46, 0.12);
-  color: #ff8c75;
+  border-color: rgb(from var(--acc) r g b / 0.21);
+  background: rgb(from var(--acc) r g b / 0.06);
+  color: var(--fg);
 }
 
 .icon-btn--close:hover {
-  background: rgba(255, 77, 46, 0.22);
+  background: rgb(from var(--acc) r g b / 0.11);
   border-color: var(--acc);
-  color: #ffffff;
+  color: var(--fg);
 }
 
 /* ==========================================================================
@@ -263,7 +262,7 @@
    ========================================================================== */
 @media (max-width: 859px) {
   :is(html.km-mode-full, html.km-mode-overlay) body {
-    background-color: #0c0b10;
+    background-color: var(--bg);
   }
 }
 
@@ -278,7 +277,7 @@
     height: 100dvh;
     overflow: hidden;
     font-size: 13px;
-    background-color: #0c0b10;
+    background-color: var(--bg);
   }
 
   :is(html.km-mode-full, html.km-mode-overlay) #root {
@@ -304,7 +303,7 @@
     border-right: 1px solid var(--line);
     border-bottom: none;
     padding: 14px 12px;
-    background: #100f15;
+    background: var(--bg2);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -351,7 +350,6 @@
 
   :is(html.km-mode-full, html.km-mode-overlay) .tab-btn .tab-label {
     font-size: 12px;
-    letter-spacing: 0;
   }
 
   :is(html.km-mode-full, html.km-mode-overlay) .tab-btn .tab-badge {

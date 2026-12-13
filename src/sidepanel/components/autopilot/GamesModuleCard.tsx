@@ -72,7 +72,7 @@ export const GamesModuleCard: React.FC<GamesModuleCardProps> = ({
 
   return (
     <CollapsibleModuleCard
-      id="games" variant="games" kanji="遊" kanjiTone="purple"
+      id="games" variant="games"
       title="Salle de Jeux & Lot" summary={summary} switchId="sw-autogames"
       checked={Boolean(settings.autoGamesEnabled)} expanded={expanded}
       onToggleExpand={onToggleExpand} onToggleSwitch={(v) => onUpdateSettings({ autoGamesEnabled: v })}

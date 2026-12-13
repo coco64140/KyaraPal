@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -47,30 +47,4 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(onClose: (
   }, [active]);
 
   return containerRef;
-}
-
-/** Measures active tab and updates CSS vars (--ind-x, --ind-w, --ind-opacity) for the GPU vernier bar. */
-export function useSlidingTabIndicator<T extends string>(activeKey: T) {
-  const navRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const update = () => {
-      const btn = nav.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      if (!btn) {
-        nav.style.setProperty('--ind-opacity', '0');
-        return;
-      }
-      nav.style.setProperty('--ind-x', `${btn.offsetLeft}px`);
-      nav.style.setProperty('--ind-w', `${btn.offsetWidth}`);
-      nav.style.setProperty('--ind-opacity', '1');
-    };
-    update();
-    const obs = new ResizeObserver(update);
-    obs.observe(nav);
-    return () => obs.disconnect();
-  }, [activeKey]);
-
-  return navRef;
 }

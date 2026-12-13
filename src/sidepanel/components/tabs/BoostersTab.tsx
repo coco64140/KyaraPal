@@ -49,7 +49,6 @@ export const BoostersTab: React.FC<BoostersTabProps> = ({ boosters, settings, re
       {/* Golden Pack Sniper Banner */}
       {isGoldenNext && recGolden && (
         <div className="golden-banner" role="status">
-          <span className="kanji-box kanji-box--gold" aria-hidden="true">金</span>
           <div className="golden-banner__content">
             <strong className="golden-banner__title">Pack Doré Prêt !</strong>
             <p className="golden-banner__desc">
@@ -71,7 +70,6 @@ export const BoostersTab: React.FC<BoostersTabProps> = ({ boosters, settings, re
       {isPityNear && (
         <div className="pity-banner">
           <div className="pity-banner__icon">
-            <span className="kanji-box kanji-box--gold" aria-hidden="true">神</span>
           </div>
           <div className="pity-banner__content">
             <strong className="pity-banner__title">Pitié Mythique imminente !</strong>
@@ -87,7 +85,6 @@ export const BoostersTab: React.FC<BoostersTabProps> = ({ boosters, settings, re
         <div className="card card--renaissance-pack" style={{ marginBottom: '12px' }}>
           <div className="card__header">
             <div className="tile-head">
-              <span className="kanji-box kanji-box--acc" aria-hidden="true">転</span>
               <div>
                 <span className="renaissance-badge">FOCUS RENAISSANCE</span>
                 <h3 className="card__title" style={{ marginTop: '4px' }}>
@@ -162,7 +159,6 @@ export const BoostersTab: React.FC<BoostersTabProps> = ({ boosters, settings, re
       {recEv && (
         <div className="card card--sub" style={{ marginTop: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span className="kanji-box kanji-box--sm kanji-box--gold" aria-hidden="true">金</span>
             <span className="badge">RECOMMANDÉ CHAKRA</span>
           </div>
           <h3 className="card__title" style={{ marginTop: '6px' }}>

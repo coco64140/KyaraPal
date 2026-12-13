@@ -152,7 +152,6 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
         <div className="cockpit-col cockpit-col--main">
           {isPityNear && (
             <div className="pity-banner">
-              <span className="kanji-box kanji-box--acc" aria-hidden="true">神</span>
               <div className="pity-banner__content">
                 <strong className="pity-banner__title">Pitié Mythique imminente ({pity}/250) !</strong>
                 <p className="pity-banner__desc">Cible prioritaire : <strong style={{ color: 'var(--gold)' }}>{pityTargetPack}</strong></p>
@@ -171,7 +170,6 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
           <div className="card card--hero">
             <div className="hero-top">
               <div className="hero-identity">
-                <span className="kanji-box kanji-box--acc" aria-hidden="true">操</span>
                 <div className="hero-status">
                   <span className={`status-beacon ${settings.masterEnabled ? 'is-active' : ''}`} aria-hidden="true" />
                   <span className="hero-status-text">{settings.masterEnabled ? t('statusActive') : t('statusIdle')}</span>
@@ -204,7 +202,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
 
           <div className="module-grid">
             <CollapsibleModuleCard
-              id="sell" variant="sell" kanji="売" kanjiTone="gold"
+              id="sell" variant="sell"
               title={t('modSellTitle')} summary={sellSummary} switchId="sw-autosell"
               checked={settings.autoSellEnabled} expanded={expandedModule === 'sell'}
               onToggleExpand={toggleModule} onToggleSwitch={(v) => onUpdateSettings({ autoSellEnabled: v })}
@@ -269,7 +267,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
             </CollapsibleModuleCard>
 
             <CollapsibleModuleCard
-              id="recycle" variant="recycle" kanji="転" kanjiTone="ok"
+              id="recycle" variant="recycle"
               title={t('modRecycleTitle')} summary={recycleSummary} switchId="sw-autorecycle"
               checked={settings.autoRecycleEnabled} expanded={expandedModule === 'recycle'}
               onToggleExpand={toggleModule} onToggleSwitch={(v) => onUpdateSettings({ autoRecycleEnabled: v })}
@@ -284,7 +282,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
             </CollapsibleModuleCard>
 
             <CollapsibleModuleCard
-              id="boosters" variant="boosters" kanji="札" kanjiTone="acc"
+              id="boosters" variant="boosters"
               title={t('modBoostersTitle')} summary={boostersSummary} switchId="sw-autobooster"
               checked={settings.autoBoosterEnabled} expanded={expandedModule === 'boosters'}
               onToggleExpand={toggleModule} onToggleSwitch={(v) => onUpdateSettings({ autoBoosterEnabled: v })}
@@ -304,7 +302,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
             </CollapsibleModuleCard>
 
             <CollapsibleModuleCard
-              id="market" variant="market" kanji="市" kanjiTone="cyan"
+              id="market" variant="market"
               title={t('modMarketTitle')} summary={marketSummary} switchId="sw-automarket"
               checked={Boolean(
                 settings.autoMarketEnabled ||
@@ -380,7 +378,6 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
               <div className="module-card module-card--compact">
                 <div className="switch-row">
                   <div className="tile-head tile-head--sm">
-                    <span className="kanji-box kanji-box--sm kanji-box--purple" aria-hidden="true">務</span>
                     <label htmlFor="sw-autoclaim" className="module-card__title">{t('modMissionsTitle')}</label>
                   </div>
                   <input type="checkbox" role="switch" id="sw-autoclaim" className="switch switch--sm" checked={settings.autoClaimMissionsEnabled} onChange={(e) => onUpdateSettings({ autoClaimMissionsEnabled: e.target.checked })} />
@@ -389,9 +386,6 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
               <div className="module-card module-card--compact">
                 <div className="switch-row">
                   <div className="tile-head tile-head--sm">
-                    <span className="kanji-box kanji-box--sm kanji-box--gold" aria-hidden="true" title="Anti-AFK">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
-                    </span>
                     <label htmlFor="sw-antiafk" className="module-card__title">{t('modAntiAfkTitle')}</label>
                   </div>
                   <input type="checkbox" role="switch" id="sw-antiafk" className="switch switch--sm" checked={settings.antiAfkEnabled} onChange={(e) => onUpdateSettings({ antiAfkEnabled: e.target.checked })} />
@@ -403,9 +397,6 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
               <div className="module-card module-card--compact">
                 <div className="switch-row">
                   <div className="tile-head tile-head--sm">
-                    <span className="kanji-box kanji-box--sm kanji-box--gold" aria-hidden="true" title="Calendrier de l'Avent">
-                      祭
-                    </span>
                     <label htmlFor="sw-autoadvent" className="module-card__title">
                       Calendrier de l&apos;Avent (Noël)
                     </label>

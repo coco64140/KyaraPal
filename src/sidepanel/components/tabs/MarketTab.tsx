@@ -217,7 +217,6 @@ export const MarketTab: React.FC<MarketTabProps> = ({
               <div className="card card--compact">
             <div className="card__header">
               <div className="tile-head tile-head--sm">
-                <span className="kanji-box kanji-box--sm kanji-box--acc" aria-hidden="true">市</span>
                 <div>
                   <h2 className="card__title">Scanner d'Opportunités</h2>
                   <p className="card__desc">Annonces sous la médiane live &amp; cartes manquantes ciblées.</p>
@@ -366,7 +365,6 @@ export const MarketTab: React.FC<MarketTabProps> = ({
             <div className="card card--compact">
               <div className="card__header">
                 <div className="tile-head tile-head--sm">
-                  <span className="kanji-box kanji-box--sm kanji-box--cyan" aria-hidden="true">換</span>
                   <div>
                     <h3 className="card__title">Échanges Rentables</h3>
                     <p className="card__desc">Propositions d&apos;échange du marché où vous gagnez de la valeur.</p>

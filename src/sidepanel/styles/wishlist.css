@@ -31,7 +31,6 @@
   margin-top: 4px;
   max-height: 220px;
   overflow-y: auto;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 
 .wishlist-autocomplete[hidden] {
@@ -77,7 +76,7 @@
 }
 
 .wishlist-suggestion-card:hover {
-  border-color: rgba(245, 197, 24, 0.4);
+  border-color: rgb(from var(--gold) r g b / 0.4);
 }
 
 .wishlist-suggestion-card__header {
@@ -146,7 +145,7 @@
 
 .wishlist-budget-bar__track {
   height: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(from var(--fg) r g b / 0.08);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -159,10 +158,8 @@
 
 .wishlist-budget-bar__fill.is-ok {
   background: var(--ok);
-  box-shadow: 0 0 6px rgba(63, 191, 127, 0.4);
 }
 
 .wishlist-budget-bar__fill.is-over {
   background: var(--acc);
-  box-shadow: 0 0 6px rgba(255, 77, 46, 0.4);
 }

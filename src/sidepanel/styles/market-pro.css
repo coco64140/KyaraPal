@@ -15,7 +15,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
-.market-subtab:hover { color: var(--fg); background: rgba(255, 255, 255, 0.04); }
+.market-subtab:hover { color: var(--fg); background: rgb(from var(--fg) r g b / 0.04); }
 .market-subtab[aria-selected="true"], .market-subtab.is-active {
   background: var(--raise); color: var(--fg); border-color: var(--line2);
 }
@@ -26,9 +26,9 @@
 /* Renaissance Focus Panel */
 .renaissance-panel {
   container-type: inline-size; container-name: ren-panel; border-color: var(--line2);
-  background: linear-gradient(155deg, rgba(255, 77, 46, 0.05) 0%, var(--panel) 55%);
+  background: var(--panel);
 }
-.renaissance-panel.is-enabled { border-color: rgba(255, 77, 46, 0.42); }
+.renaissance-panel.is-enabled { border-color: rgb(from var(--acc) r g b / 0.21); }
 .ren-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ren-header__left { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .ren-header__titles { min-width: 0; }
@@ -59,7 +59,6 @@
 .ren-cell[data-rarity="M"] { --ren-color: var(--rarity-M); }
 .ren-cell.is-focused {
   border-color: color-mix(in srgb, var(--ren-color) 48%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--ren-color) 16%, transparent);
 }
 .ren-cell__top { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
 .ren-cell__left { display: flex; align-items: center; gap: 3px; min-width: 0; }
@@ -83,7 +82,7 @@
   outline-offset: 2px;
 }
 .ren-cell__ratio { font-size: 10px; color: var(--fg2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ren-progress-track { height: 3px; width: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.ren-progress-track { height: 3px; width: 100%; border-radius: 999px; background: rgb(from var(--fg) r g b / 0.08); overflow: hidden; }
 .ren-progress-fill { height: 100%; border-radius: 999px; background: var(--ren-color); transition: width 0.25s ease; }
 .ren-cell__bottom { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 19px; }
 .ren-cell__rem { font-size: 10px; color: var(--mut); }
@@ -122,7 +121,7 @@
 .renaissance-badge {
   display: inline-flex; align-items: center; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
   padding: 2px 6px; border-radius: 6px; background: var(--acc-soft); color: var(--acc2);
-  border: 1px solid rgba(255, 77, 46, 0.45); white-space: nowrap;
+  border: 1px solid rgb(from var(--acc) r g b / 0.225); white-space: nowrap;
 }
 
 /* Batch Buy Panel */
@@ -165,8 +164,8 @@
 
 /* Boosters Renaissance Priority Card */
 .card--renaissance-pack {
-  border-color: rgba(255, 77, 46, 0.45);
-  background: linear-gradient(145deg, rgba(255, 77, 46, 0.08), var(--panel));
+  border-color: rgb(from var(--acc) r g b / 0.225);
+  background: var(--panel);
 }
 
 /* Rebirth Telemetry Strip */
@@ -177,7 +176,7 @@
 .ren-telemetry__row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .ren-telemetry__label { font-size: 10px; color: var(--mut); }
 .ren-telemetry__val { font-size: 10.5px; font-weight: 700; color: var(--fg2); }
-.ren-progress-fill--gold { background: linear-gradient(90deg, var(--gold), var(--acc)); }
+.ren-progress-fill--gold { background: var(--fg2); }
 .ren-telemetry__metrics {
   display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
 }
@@ -188,15 +187,15 @@
   font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
   background: var(--raise); border: 1px solid var(--line2); color: var(--fg2); white-space: nowrap;
 }
-.ren-cond-pill.is-ready { background: rgba(63, 191, 127, 0.14); border-color: rgba(63, 191, 127, 0.45); color: var(--ok); }
+.ren-cond-pill.is-ready { background: rgb(from var(--ok) r g b / 0.14); border-color: rgb(from var(--ok) r g b / 0.45); color: var(--ok); }
 .ren-blocking-alert {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 5px 7px; border-radius: 6px; background: rgba(255, 179, 71, 0.11);
-  border: 1px solid rgba(255, 179, 71, 0.4); font-size: 10.5px; color: var(--warn);
+  padding: 5px 7px; border-radius: 6px; background: rgb(from var(--warn) r g b / 0.11);
+  border: 1px solid rgb(from var(--warn) r g b / 0.4); font-size: 10.5px; color: var(--warn);
 }
 .ren-blocking-alert__text { min-width: 0; }
 .ren-blocking-btn {
-  flex-shrink: 0; background: rgba(255, 179, 71, 0.18); border-color: rgba(255, 179, 71, 0.5); color: var(--warn);
+  flex-shrink: 0; background: rgb(from var(--warn) r g b / 0.18); border-color: rgb(from var(--warn) r g b / 0.5); color: var(--warn);
 }
 .ren-telemetry__actions { display: flex; justify-content: flex-end; }
 .ren-open-btn { font-size: 10.5px; padding: 3px 8px; }
@@ -223,7 +222,7 @@
 .batch-series-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 9px; border-radius: 7px; font-size: 11px; color: var(--cyan);
-  background: rgba(77, 214, 255, 0.1); border: 1px solid rgba(77, 214, 255, 0.35);
+  background: rgb(from var(--cyan) r g b / 0.05); border: 1px solid rgb(from var(--cyan) r g b / 0.175);
 }
 .batch-series-banner__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .batch-series-banner__close {
@@ -250,8 +249,8 @@
 .series-card__stats { font-size: 10px; color: var(--mut); }
 .series-card__right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; color: var(--fg2); }
 .series-card__cost { font-size: 10.5px; font-weight: 700; color: var(--gold); }
-.series-progress-track { height: 3px; width: 100%; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.series-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--ok)); }
+.series-progress-track { height: 3px; width: 100%; border-radius: 999px; background: rgb(from var(--fg) r g b / 0.08); overflow: hidden; }
+.series-progress-fill { height: 100%; border-radius: 999px; background: var(--fg2); }
 .series-missing-list {
   display: flex; flex-direction: column; gap: 4px; padding: 6px 7px;
   background: var(--bg2); border: 1px solid var(--line); border-radius: 6px;
@@ -272,7 +271,7 @@
 .bo-pills { margin-top: 0; flex-wrap: nowrap; }
 .bo-scan-btn { flex-shrink: 0; white-space: nowrap; }
 .bo-slider-label { font-size: 10.5px; color: var(--mut); flex-shrink: 0; }
-.bo-slider { flex: 1 1 auto; min-width: 0; accent-color: var(--purple); cursor: pointer; }
+.bo-slider { flex: 1 1 auto; min-width: 0; accent-color: var(--acc); cursor: pointer; }
 .bo-discount-val { font-size: 10.5px; font-weight: 700; color: var(--purple); flex-shrink: 0; min-width: 32px; text-align: right; }
 .bo-list { display: flex; flex-direction: column; gap: 6px; }
 .bo-row {
@@ -287,9 +286,9 @@
   font-family: var(--mono); font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
   border: 1px solid var(--line2); background: var(--raise); color: var(--fg2);
 }
-.bo-source-pill--wishlist { color: var(--gold); border-color: rgba(245, 197, 24, 0.4); background: rgba(245, 197, 24, 0.12); }
-.bo-source-pill--renaissance { color: var(--acc2); border-color: rgba(255, 77, 46, 0.4); background: var(--acc-soft); }
-.bo-source-pill--series { color: var(--cyan); border-color: rgba(77, 214, 255, 0.4); background: rgba(77, 214, 255, 0.12); }
+.bo-source-pill--wishlist { color: var(--gold); border-color: rgb(from var(--gold) r g b / 0.4); background: rgb(from var(--gold) r g b / 0.12); }
+.bo-source-pill--renaissance { color: var(--acc2); border-color: rgb(from var(--acc) r g b / 0.2); background: var(--acc-soft); }
+.bo-source-pill--series { color: var(--cyan); border-color: rgb(from var(--cyan) r g b / 0.2); background: rgb(from var(--cyan) r g b / 0.06); }
 .bo-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 10px; color: var(--mut); }
 .bo-metrics__bid { color: var(--ok); font-weight: 700; }
 .bo-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }

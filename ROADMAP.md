@@ -25,6 +25,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Plus aucun `any` dans l'extension et le moteur (`src/`) : 439 ramenés à 0, et `no-explicit-any` passe en erreur sur `src/` pour empêcher leur retour. `kyaraApi` renvoie `unknown` par défaut, chaque appel déclare la forme attendue (`ApiListing`, `CollectionEntry`, `ChakraBootstrap`, `WalletResponse`...).
 - Plus aucun `any` dans l'application desktop (`desktop/src`) : 112 ramenés à 0, puis les 55 des tests du desktop (`desktop/tests`, `desktop/e2e`). L'état d'un compte (`AccountSnapshot`) et le stockage lu par le desktop (`StoredData`) reprennent les types de l'extension. Corrige au passage l'estimation de valeur des échanges automatiques, qui lisait des champs de prix absents (`median7d`, `fairPrice`) au lieu de `referenceMedian`.
 - Plus aucun `any` dans les tests de l'extension (`tests/`, 180 ramenés à 0) : le faux `chrome` de test type son stockage (`TestStorage`) et ses onglets (`FakeTab`). `no-explicit-any` est désormais une erreur dans tout le dépôt, sans exception.
+- Interface du bureau refaite : trois écrans (Comptes, Collection, Activité), fiche de compte à droite, palette de recherche, thème sombre ou clair. Les 12 feuilles de style sont remplacées par 3, sans dégradés, halos ni polices distantes. Les réglages complets et les barres affichées dans la page Kyara, partagés avec l'extension, suivent le même style.
 
 ## Avant la première release
 

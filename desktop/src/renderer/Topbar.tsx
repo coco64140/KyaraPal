@@ -1,136 +1,93 @@
 import React from 'react';
-import { HelpCircle, Pause, PictureInPicture2, Play, Plus, Search, Settings, Volume2, VolumeX } from 'lucide-react';
 import type { UpdaterStatus } from '../shared/types';
 import { UpdateTopbarPill } from './UpdateOverlay';
+import { Menu, type MenuItem } from './ui';
+
+export type MainTab = 'accounts' | 'collections' | 'activity';
+export const MAIN_TABS: Array<[MainTab, string]> = [
+  ['accounts', 'Comptes'],
+  ['collections', 'Collection'],
+  ['activity', 'Activité']
+];
 
 interface TopbarProps {
+  activeTab: MainTab;
   accountsCount: number;
   activeCount: number;
   isOnboarding: boolean;
-  discordEnabled: boolean;
-  soundEnabled: boolean;
   updater: UpdaterStatus;
-  onAddAccount: () => void;
-  onResumeAll: () => void;
-  onPauseAll: () => void;
-  onToggleMiniMode: () => void;
-  onToggleSound: () => void;
+  menuItems: MenuItem[];
+  onTabChange: (tab: MainTab) => void;
+  onToggleAll: () => void;
   onOpenCommandPalette: () => void;
-  onOpenGuide: () => void;
-  onOpenPreferences: () => void;
+  onMenuOpenChange: (open: boolean) => void;
   onClickUpdater: () => void;
 }
 
-/** Calm native desktop command bar adapting to single-account vs multi-account workspaces. */
+/** The single navigation bar: tabs, search, global pause, and everything rarely used behind one menu. */
 export const Topbar: React.FC<TopbarProps> = ({
+  activeTab,
   accountsCount,
   activeCount,
   isOnboarding,
-  discordEnabled,
-  soundEnabled,
   updater,
-  onAddAccount,
-  onResumeAll,
-  onPauseAll,
-  onToggleMiniMode,
-  onToggleSound,
+  menuItems,
+  onTabChange,
+  onToggleAll,
   onOpenCommandPalette,
-  onOpenGuide,
-  onOpenPreferences,
+  onMenuOpenChange,
   onClickUpdater
 }) => {
-  const isMulti = accountsCount >= 2;
-  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent);
+  const isMac = /mac/i.test(navigator.userAgent);
+
+  const onTabsKeyDown = (e: React.KeyboardEvent) => {
+    const idx = MAIN_TABS.findIndex(([id]) => id === activeTab);
+    const last = MAIN_TABS.length - 1;
+    const next =
+      e.key === 'ArrowRight' ? (idx + 1) % (last + 1)
+      : e.key === 'ArrowLeft' ? (idx + last) % (last + 1)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? last
+      : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    onTabChange(MAIN_TABS[next][0]);
+    document.getElementById(`tab-${MAIN_TABS[next][0]}`)?.focus();
+  };
 
   return (
-    <header className="topbar">
-      <div className="topbar__brand">
-        <span className="brand-mark" aria-hidden="true" />
-        <span className="topbar__title">KyaraPal</span>
-        <span className="topbar__sub">Desktop</span>
-        {isMulti && (
-          <span className="topbar__badge mono-num">
-            {activeCount}/{accountsCount} actif(s)
-          </span>
-        )}
+    <header className="bar">
+      <span className="bar__brand">KyaraPal</span>
+      <div className="bar__tabs" role="tablist" aria-label="Sections" onKeyDown={onTabsKeyDown}>
+        {!isOnboarding && MAIN_TABS.map(([id, label]) => (
+          <button
+            key={id}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={activeTab === id}
+            aria-controls="main-panel"
+            tabIndex={activeTab === id ? 0 : -1}
+            onClick={() => onTabChange(id)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-
-      <div className="topbar__controls">
-        {isMulti && (
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            onClick={activeCount > 0 ? onPauseAll : onResumeAll}
-          >
-            {activeCount > 0 ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
-            <span>{activeCount > 0 ? 'Tout pauser' : 'Tout activer'}</span>
-          </button>
-        )}
-
-        {accountsCount === 1 && !isOnboarding && (
-          <button type="button" className="btn btn--sm btn--ghost" onClick={onAddAccount}>
-            <Plus size={12} aria-hidden="true" /> Ajouter un compte
-          </button>
-        )}
-
-        {!isOnboarding && (
-          <button
-            type="button"
-            className="topbar-cmd-btn"
-            onClick={onOpenCommandPalette}
-            title="Ouvrir la palette de commandes (⌘K / Ctrl+K)"
-          >
-            <Search size={12} aria-hidden="true" />
-            <span>Rechercher</span>
-            <kbd className="cmd-kbd">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-          </button>
-        )}
-
-        {!isOnboarding && (
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            onClick={onToggleMiniMode}
-            title="Basculer en widget compact toujours visible (⌘M / Ctrl+M)"
-          >
-            <PictureInPicture2 size={12} aria-hidden="true" /> Mini
-          </button>
-        )}
-
-        {!isOnboarding && (
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            onClick={onToggleSound}
-            aria-label={soundEnabled ? 'Couper le carillon des drops rares' : 'Activer le carillon des drops rares'}
-            title={soundEnabled ? 'Son des drops rares activé' : 'Son des drops rares coupé'}
-          >
-            {soundEnabled ? <Volume2 size={13} aria-hidden="true" /> : <VolumeX size={13} aria-hidden="true" />}
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="btn btn--sm btn--ghost"
-          onClick={onOpenGuide}
-          title="Comprendre le fonctionnement en 30 secondes"
-        >
-          <HelpCircle size={13} aria-hidden="true" /> Aide
+      {updater.status !== 'idle' && <UpdateTopbarPill updater={updater} onClick={onClickUpdater} />}
+      {!isOnboarding && (
+        <button type="button" className="bar__search" onClick={onOpenCommandPalette}>
+          <span>Rechercher</span>
+          <span>{isMac ? '⌘K' : 'Ctrl K'}</span>
         </button>
-
-        <button
-          type="button"
-          className="btn btn--sm btn--ghost"
-          onClick={onOpenPreferences}
-          title="Anti-veille, partage Discord et mises à jour"
-        >
-          <Settings size={13} aria-hidden="true" />
-          <span>Préférences</span>
-          {discordEnabled && <span className="dot-badge" title="Discord actif" />}
+      )}
+      {!isOnboarding && accountsCount >= 2 && (
+        <button type="button" className="btn" onClick={onToggleAll}>
+          {activeCount > 0 ? 'Tout mettre en pause' : 'Tout relancer'}
         </button>
-
-        {updater.status !== 'idle' && <UpdateTopbarPill updater={updater} onClick={onClickUpdater} />}
-      </div>
+      )}
+      <Menu label="Plus d'options" items={menuItems} onOpenChange={onMenuOpenChange} />
     </header>
   );
 };

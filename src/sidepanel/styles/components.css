@@ -55,26 +55,19 @@
 }
 
 .switch:checked {
-  background-color: rgba(63, 191, 127, 0.22);
+  background-color: var(--ok);
   border-color: var(--ok);
 }
 
-.switch--lg:checked {
-  background-color: var(--acc-soft);
-  border-color: var(--acc);
-}
 
 .switch:checked::before {
-  background-color: var(--ok);
+  background-color: #fff;
   transform: translate(
     calc(var(--switch-width) - var(--thumb-size) - (var(--thumb-offset) * 2) - 2px),
     -50%
   );
 }
 
-.switch--lg:checked::before {
-  background-color: var(--acc);
-}
 
 .switch:focus-visible {
   outline: 2px solid var(--acc);
@@ -144,7 +137,7 @@
 .btn--primary {
   background: var(--acc);
   border-color: var(--acc2);
-  color: #0e0d12;
+  color: var(--acc-ink);
   font-weight: 700;
 }
 
@@ -154,8 +147,8 @@
 }
 
 .btn--secondary {
-  background: rgba(63, 191, 127, 0.14);
-  border-color: rgba(63, 191, 127, 0.5);
+  background: rgb(from var(--ok) r g b / 0.14);
+  border-color: rgb(from var(--ok) r g b / 0.5);
   color: var(--ok);
 }
 
@@ -233,7 +226,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   margin-right: 5px;
-  color: #0e0d12;
+  color: var(--acc-ink);
 }
 
 .rarity-pill--C { background: var(--rarity-C); }
@@ -241,7 +234,7 @@
 .rarity-pill--R { background: var(--rarity-R); }
 .rarity-pill--E { background: var(--rarity-E); }
 .rarity-pill--L { background: var(--rarity-L); }
-.rarity-pill--M { background: var(--rarity-M); color: #0e0d12; font-weight: 800; }
+.rarity-pill--M { background: var(--rarity-M); font-weight: 800; }
 
 .verdict-badge {
   display: inline-block;
@@ -254,33 +247,33 @@
 }
 
 .verdict-badge--sell {
-  background: rgba(63, 191, 127, 0.14);
+  background: rgb(from var(--ok) r g b / 0.14);
   color: var(--ok);
-  border: 1px solid rgba(63, 191, 127, 0.4);
+  border: 1px solid rgb(from var(--ok) r g b / 0.4);
 }
 
 .verdict-badge--recycle {
-  background: rgba(77, 214, 255, 0.12);
+  background: rgb(from var(--cyan) r g b / 0.06);
   color: var(--cyan);
-  border: 1px solid rgba(77, 214, 255, 0.35);
+  border: 1px solid rgb(from var(--cyan) r g b / 0.175);
 }
 
 .verdict-badge--new {
   background: var(--gold-soft);
   color: var(--gold);
-  border: 1px solid rgba(245, 197, 24, 0.4);
+  border: 1px solid rgb(from var(--gold) r g b / 0.4);
 }
 
 .verdict-badge--hold {
-  background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: var(--raise);
+  color: var(--fg2);
+  border: 1px solid var(--line3);
 }
 
 .verdict-badge--pinned {
-  background: rgba(168, 85, 247, 0.14);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.45);
+  background: rgb(from var(--purple) r g b / 0.07);
+  color: var(--fg2);
+  border: 1px solid rgb(from var(--purple) r g b / 0.225);
 }
 
 .badge-surge {
@@ -290,8 +283,8 @@
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(245, 197, 24, 0.14);
-  border: 1px solid rgba(245, 197, 24, 0.45);
+  background: rgb(from var(--gold) r g b / 0.14);
+  border: 1px solid rgb(from var(--gold) r g b / 0.45);
   color: var(--gold);
   margin-left: 4px;
 }
@@ -324,9 +317,8 @@
 .btn-pin.is-pinned,
 .btn-pin.is-active {
   color: var(--gold);
-  background: rgba(245, 197, 24, 0.14);
-  border-color: rgba(245, 197, 24, 0.5);
-  box-shadow: 0 0 8px rgba(245, 197, 24, 0.22);
+  background: rgb(from var(--gold) r g b / 0.14);
+  border-color: rgb(from var(--gold) r g b / 0.5);
 }
 
 .btn-pin svg { width: 13px; height: 13px; }
@@ -366,13 +358,6 @@
   color: var(--fg);
 }
 
-.summary-pill--sell {
-  border-left: 2px solid var(--ok);
-}
-
-.summary-pill--recycle {
-  border-left: 2px solid var(--cyan);
-}
 
 
 /* Settings Form */
@@ -462,7 +447,6 @@
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
 }
 
 
@@ -475,7 +459,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(0, 0, 0, 0.18);
+  background: var(--panel2);
   border: 1px dashed var(--line);
   border-radius: 12px;
   margin: 6px 0;

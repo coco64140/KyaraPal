@@ -107,7 +107,6 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
     <div className="card card--compact buy-orders-panel">
       <div className="card__header">
         <div className="tile-head tile-head--sm">
-          <span className="kanji-box kanji-box--sm kanji-box--purple" aria-hidden="true">註</span>
           <div>
             <h2 className="card__title">Ordres d&apos;Achat Passifs</h2>
             <p className="card__desc">Pose tes offres sous la médiane sans ouvrir chaque fiche /wiki.</p>

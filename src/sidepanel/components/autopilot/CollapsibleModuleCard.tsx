@@ -9,8 +9,6 @@ const ChevronIcon: React.FC = () => (
 export interface CollapsibleModuleProps {
   id: string;
   variant: string;
-  kanji: string;
-  kanjiTone: string;
   title: string;
   summary: string;
   switchId: string;
@@ -23,13 +21,12 @@ export interface CollapsibleModuleProps {
 
 /** Shared accordion module card used across the Autopilot cockpit. */
 export const CollapsibleModuleCard: React.FC<CollapsibleModuleProps> = ({
-  id, variant, kanji, kanjiTone, title, summary, switchId,
+  id, variant, title, summary, switchId,
   checked, expanded, onToggleExpand, onToggleSwitch, children
 }) => (
   <div className={`module-card module-card--${variant} ${expanded ? 'is-expanded' : ''}`}>
     <div className="switch-row module-card__head">
       <button type="button" className="module-card__toggle" aria-expanded={expanded} onClick={() => onToggleExpand(id)}>
-        <span className={`kanji-box kanji-box--${kanjiTone}`} aria-hidden="true">{kanji}</span>
         <span className="module-card__titles">
           <span className="module-card__title">{title}</span>
           <span className="module-card__summary mono-stat">{summary}</span>

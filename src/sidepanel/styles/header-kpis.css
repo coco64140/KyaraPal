@@ -5,9 +5,7 @@
   z-index: 40;
   container-type: scroll-state;
   container-name: app-header;
-  background: rgba(14, 13, 18, 0.96);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
   padding: 8px 12px 0;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -19,19 +17,14 @@
 
 @container app-header scroll-state(stuck: top) {
   .app-header {
-    background: rgba(14, 13, 18, 0.98);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(255, 77, 46, 0.3);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+    background: var(--panel);
+    border-bottom: 1px solid rgb(from var(--acc) r g b / 0.15);
   }
 }
 
 @supports not (container-type: scroll-state) {
   .app-header {
-    background: rgba(14, 13, 18, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
 }
@@ -51,21 +44,6 @@
   min-width: 0;
 }
 
-.brand__seal {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: rgba(255, 77, 46, 0.14);
-  border: 1px solid rgba(255, 77, 46, 0.45);
-  color: var(--acc);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 15px;
-  flex-shrink: 0;
-}
-
 .brand__text {
   min-width: 0;
 }
@@ -81,7 +59,6 @@
   font-family: var(--disp);
   font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.04em;
   color: var(--fg);
   white-space: nowrap;
 }
@@ -153,21 +130,14 @@
 .kpi-card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--line2);
   border-radius: 9px;
   padding: 7px 9px;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
-
-.kpi-card--chakra { border-left-color: var(--gold); }
-.kpi-card--packs { border-left-color: var(--ok); }
-.kpi-card--listings { border-left-color: var(--cyan); }
-.kpi-card--pity { border-left-color: var(--purple); }
 
 .kpi-card:hover {
   border-color: var(--line2);
@@ -185,14 +155,7 @@
   font-family: var(--mono);
   font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   color: var(--mut);
-  text-transform: uppercase;
-}
-
-.kpi-card__icon {
-  font-size: 11px;
-  opacity: 0.65;
 }
 
 .kpi-card__value {
@@ -208,7 +171,6 @@
 
 .kpi-card__value--chakra {
   color: var(--gold);
-  text-shadow: 0 0 10px rgba(245, 197, 24, 0.22);
 }
 
 .kpi-card__sub {
@@ -224,37 +186,37 @@
 .kpi-progress {
   height: 3px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(from var(--fg) r g b / 0.08);
   overflow: hidden;
   margin-top: 3px;
 }
 
 .kpi-progress__bar {
   height: 100%;
-  background: linear-gradient(90deg, #ff4d2e, #ff7a45);
+  background: var(--fg2);
   border-radius: 9999px;
   transition: width 0.3s ease;
 }
 
 .kpi-progress__bar--chakra {
-  background: linear-gradient(90deg, #f5c518, #f59e0b);
+  background: var(--fg2);
 }
 
 .kpi-progress__bar--packs {
-  background: linear-gradient(90deg, #3fbf7f, #34d399);
+  background: var(--fg2);
 }
 
 .kpi-progress__bar--listings {
-  background: linear-gradient(90deg, #4dd6ff, #ff6a4d);
+  background: var(--fg2);
 }
 
 .kpi-progress__bar--pity {
-  background: linear-gradient(90deg, #ff4d2e, #b072ff);
+  background: var(--fg2);
 }
 
 .alert-banner {
-  background: rgba(255, 77, 46, 0.1);
-  border: 1px solid rgba(255, 77, 46, 0.35);
+  background: rgb(from var(--acc) r g b / 0.05);
+  border: 1px solid rgb(from var(--acc) r g b / 0.175);
   border-radius: 9px;
   padding: 8px 10px;
   margin-bottom: 8px;
@@ -274,8 +236,6 @@
   color: var(--fg2);
 }
 
-
-/* Kanji Seal Boxes */
 .tile-head {
   display: flex;
   align-items: flex-start;
@@ -288,61 +248,3 @@
   gap: 8px;
 }
 
-.kanji-box {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--raise);
-  border: 1px solid var(--line2);
-  color: var(--fg2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-
-.kanji-box--acc {
-  background: var(--acc-soft);
-  border-color: rgba(255, 77, 46, 0.45);
-  color: var(--acc);
-}
-
-.kanji-box--gold {
-  background: rgba(245, 197, 24, 0.12);
-  border-color: rgba(245, 197, 24, 0.45);
-  color: var(--gold);
-}
-
-.kanji-box--ok {
-  background: rgba(63, 191, 127, 0.12);
-  border-color: rgba(63, 191, 127, 0.45);
-  color: var(--ok);
-}
-
-.kanji-box--cyan {
-  background: rgba(77, 214, 255, 0.12);
-  border-color: rgba(77, 214, 255, 0.45);
-  color: var(--cyan);
-}
-
-.kanji-box--purple {
-  background: rgba(176, 114, 255, 0.12);
-  border-color: rgba(176, 114, 255, 0.45);
-  color: var(--purple);
-}
-
-.kanji-box--green {
-  background: rgba(63, 191, 127, 0.12);
-  border-color: rgba(63, 191, 127, 0.45);
-  color: var(--ok);
-}
-
-.kanji-box--sm {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
-  border-radius: 6px;
-}

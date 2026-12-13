@@ -1,46 +1,48 @@
 /* KyaraPal — Side Panel Stylesheet (Native Kyara.games Design System) */
 :root {
   color-scheme: dark;
-  --bg: #0b0a0f;
-  --bg2: #100f16;
-  --panel: #13121a;
-  --panel2: #171620;
-  --raise: #1e1c28;
-  --line: #262430;
-  --line2: #322f3e;
-  --line3: #423e50;
-  --fg: #edeae4;
-  --fg2: #b7b2bd;
-  --fg3: #c9c5ce;
-  --mut: #9d98a5;
-  --dim: #5a5662;
-  --acc: #ff4d2e;
-  --acc2: #ff6a4d;
-  --acc-soft: rgba(255, 77, 46, 0.12);
-  --cyan: #4dd6ff;
-  --gold: #f5c518;
-  --gold-soft: rgba(245, 197, 24, 0.12);
-  --ok: #3fbf7f;
-  --warn: #ffb347;
-  --danger: #ff5c5c;
-  --purple: #b072ff;
-  --tier-fast: #22d3ee;
-  --tier-normal: #a78bfa;
-  --tier-patient: #fbbf24;
+  accent-color: var(--acc);
+  --bg: #1b1c1f;
+  --bg2: #212226;
+  --panel: #212226;
+  --panel2: #26272c;
+  --raise: #303238;
+  --line: #313339;
+  --line2: #3b3e45;
+  --line3: #454850;
+  --fg: #ececee;
+  --fg2: #b3b5bc;
+  --fg3: #c9cbd1;
+  --mut: #8f929b;
+  --dim: #6f727b;
+  /* Neutral interface: the accent is the ink itself. Colour is kept for states and rarities. */
+  --acc: #ececee;
+  --acc2: #ececee;
+  --acc-ink: #1b1c1f;
+  --acc-soft: rgb(236 236 238 / 0.08);
+  --cyan: #b3b5bc;
+  --purple: #b3b5bc;
+  --gold: #e0a64a;
+  --gold-soft: rgb(224 166 74 / 0.12);
+  --ok: #5cb87f;
+  --warn: #e0a64a;
+  --danger: #e8756a;
+  --tier-fast: #b3b5bc;
+  --tier-normal: #b3b5bc;
+  --tier-patient: #b3b5bc;
 
-  /* Official Kyara rarity palette */
-  --rarity-C: #b5b1bb;
-  --rarity-U: #3fbf7f;
-  --rarity-R: #4d9bff;
-  --rarity-E: #b072ff;
-  --rarity-L: #f5c518;
-  --rarity-M: #ff4d2e;
+  --rarity-C: #9a9da6;
+  --rarity-U: #62b583;
+  --rarity-R: #5f9fe0;
+  --rarity-E: #a887e0;
+  --rarity-L: #dba945;
+  --rarity-M: #e2665a;
 
-  --disp: "Unbounded", system-ui, -apple-system, sans-serif;
-  --body: "Zen Kaku Gothic New", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --disp: var(--body);
+  --mono: var(--body);
 
-  --scrollbar-thumb: #2e2b36;
+  --scrollbar-thumb: #454850;
   --scrollbar-track: transparent;
 
   /* Responsive table column labels (modern-web-guidance: responsive-table) */
@@ -53,6 +55,44 @@
 
   /* Baseline scrollbar styling (modern-web-guidance: customize-scrollbar-color-and-thickness) */
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fbfbfc;
+  --bg2: #f3f4f6;
+  --panel: #f3f4f6;
+  --panel2: #eeeff2;
+  --raise: #e4e6ea;
+  --line: #e0e2e6;
+  --line2: #d2d5da;
+  --line3: #c3c6cd;
+  --fg: #1c1d21;
+  --fg2: #4c4f58;
+  --fg3: #35373e;
+  --mut: #656973;
+  --dim: #8a8e98;
+  --acc: #1c1d21;
+  --acc2: #1c1d21;
+  --acc-ink: #fbfbfc;
+  --acc-soft: rgb(28 29 33 / 0.06);
+  --cyan: #4c4f58;
+  --purple: #4c4f58;
+  --gold: #95600a;
+  --gold-soft: rgb(149 96 10 / 0.1);
+  --ok: #2a8450;
+  --warn: #95600a;
+  --danger: #bd3a2b;
+  --tier-fast: #4c4f58;
+  --tier-normal: #4c4f58;
+  --tier-patient: #4c4f58;
+  --rarity-C: #6f737d;
+  --rarity-U: #2a8450;
+  --rarity-R: #2d70b8;
+  --rarity-E: #7a53bd;
+  --rarity-L: #95690a;
+  --rarity-M: #bd3a2b;
+  --scrollbar-thumb: #c3c6cd;
 }
 
 *,
@@ -68,6 +108,7 @@ body {
   color: var(--fg);
   font-family: var(--body);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   line-height: 1.42;
   min-height: 100vh;
   display: flex;

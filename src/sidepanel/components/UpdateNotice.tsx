@@ -218,12 +218,6 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
           tabIndex={-1}
         >
           <div className="km-update-modal__seal-wrap">
-            <span
-              className={`kanji-box kanji-box--acc km-update-modal__seal${showProgress ? ' is-pulsing' : ''}`}
-              aria-hidden="true"
-            >
-              新
-            </span>
             {versionBadge && <span className="km-update-modal__version">v{versionBadge}</span>}
           </div>
 
@@ -314,9 +308,6 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
       aria-live="polite"
     >
       <div className="km-update-banner__head">
-        <span className="kanji-box kanji-box--acc km-update-banner__seal" aria-hidden="true">
-          新
-        </span>
         <div className="km-update-banner__copy">
           <strong className="km-update-banner__title">{titleByStatus[status]}</strong>
           <span className="km-update-banner__desc">{descByStatus[status]}</span>

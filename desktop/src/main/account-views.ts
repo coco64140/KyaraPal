@@ -111,6 +111,7 @@ export class AccountViewsManager {
   private cockpitView: WebContentsView | null = null;
   private cockpitAccountId: string | null = null;
   private cockpitTab: string | null = null;
+  private cockpitTheme: string | null = null;
   private win: BrowserWindow | null = null;
   private windowVisible = true;
   private cachedAssets: { pageHook: string; contentCss: string; inPageCss: string } | null = null;
@@ -121,7 +122,8 @@ export class AccountViewsManager {
     private readonly cockpitPreloadPath: string,
     private readonly onOpenExternal: (url: string) => void,
     private readonly onViewUpdated: () => void,
-    private readonly isLightBackground: () => boolean = () => false
+    private readonly isLightBackground: () => boolean = () => false,
+    private readonly getTheme: () => 'dark' | 'light' = () => 'dark'
   ) {}
 
   attachWindow(win: BrowserWindow): void {
@@ -337,16 +339,17 @@ export class AccountViewsManager {
   }
 
   private buildCockpitUrl(accountId: string, tab?: string): string {
-    return `km-ext://bundle/sidepanel/index.html?acc=${encodeURIComponent(accountId)}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`;
+    return `km-ext://bundle/sidepanel/index.html?acc=${encodeURIComponent(accountId)}&theme=${this.getTheme()}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`;
   }
 
   private ensureCockpitView(accountId: string, tab?: string): WebContentsView {
     const resolvedTab = tab || null;
     const url = this.buildCockpitUrl(accountId, tab);
     if (this.cockpitView && !this.cockpitView.webContents.isDestroyed()) {
-      if (this.cockpitAccountId !== accountId || (resolvedTab && this.cockpitTab !== resolvedTab)) {
+      if (this.cockpitAccountId !== accountId || (resolvedTab && this.cockpitTab !== resolvedTab) || this.cockpitTheme !== this.getTheme()) {
         this.cockpitAccountId = accountId;
         this.cockpitTab = resolvedTab;
+        this.cockpitTheme = this.getTheme();
         this.contextByWcId.set(this.cockpitView.webContents.id, { accountId, role: 'cockpit' });
         void this.cockpitView.webContents.loadURL(url).catch(() => {});
       }
@@ -364,6 +367,7 @@ export class AccountViewsManager {
     this.cockpitView = cv;
     this.cockpitAccountId = accountId;
     this.cockpitTab = resolvedTab;
+    this.cockpitTheme = this.getTheme();
     this.contextByWcId.set(wcId, { accountId, role: 'cockpit' });
     cv.webContents.setWindowOpenHandler(({ url: openUrl }) => {
       if (/^https?:/i.test(openUrl)) this.onOpenExternal(openUrl);

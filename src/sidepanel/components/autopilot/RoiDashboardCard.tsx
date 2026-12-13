@@ -36,7 +36,6 @@ export const RoiDashboardCard: React.FC<RoiDashboardCardProps> = ({ stats, onRes
     <div className="card card--roi">
       <div className="card__header">
         <div className="roi-title-wrap">
-          <span className="kanji-box kanji-box--gold" aria-hidden="true">益</span>
           <div>
             <h3 className="card__title">{t('roiTitle')}</h3>
             <p className="card__subtitle">{t('roiSubtitle')}</p>

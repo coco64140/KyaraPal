@@ -126,7 +126,8 @@ async function boot(): Promise<void> {
     path.join(preloadDir, 'cockpit-preload.cjs'),
     (url) => void shell.openExternal(url),
     () => schedulePushState(),
-    () => store.getConfig().lightBackgroundViews !== false
+    () => store.getConfig().lightBackgroundViews !== false,
+    () => (store.getConfig().theme === 'light' ? 'light' : 'dark')
   );
 
   const buildSnapshot = (accountId: string): AccountSnapshot | null => {
@@ -345,7 +346,8 @@ async function boot(): Promise<void> {
     minWidth: 1020,
     minHeight: 680,
     title: 'KyaraPal',
-    backgroundColor: '#050507',
+    backgroundColor: store.getConfig().theme === 'light' ? '#fbfbfc' : '#1b1c1f',
+    autoHideMenuBar: true,
     icon: iconFile,
     webPreferences: {
       preload: path.join(preloadDir, 'shell-preload.cjs'),
@@ -365,16 +367,10 @@ async function boot(): Promise<void> {
     return { action: 'deny' };
   });
 
-  const notifyWindowVisibility = (visible: boolean) => {
-    views.setWindowVisible(visible);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('km:desktop:window-visibility', visible);
-    }
-  };
-  mainWindow.on('hide', () => notifyWindowVisibility(false));
-  mainWindow.on('minimize', () => notifyWindowVisibility(false));
-  mainWindow.on('show', () => notifyWindowVisibility(true));
-  mainWindow.on('restore', () => notifyWindowVisibility(true));
+  mainWindow.on('hide', () => views.setWindowVisible(false));
+  mainWindow.on('minimize', () => views.setWindowVisible(false));
+  mainWindow.on('show', () => views.setWindowVisible(true));
+  mainWindow.on('restore', () => views.setWindowVisible(true));
 
   applyMiniMode = (enabled: boolean) => {
     miniMode = Boolean(enabled);
@@ -423,7 +419,7 @@ async function boot(): Promise<void> {
     }
   });
 
-  await mainWindow.loadFile(rendererHtml);
+  await mainWindow.loadFile(rendererHtml, { hash: store.getConfig().theme });
   bridge.startScheduler();
   autoTrader.start();
   updater.start();

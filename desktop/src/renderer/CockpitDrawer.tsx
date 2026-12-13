@@ -1,37 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, SlidersHorizontal, X } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 import type { AccountSnapshot, CockpitDrawerBounds } from '../shared/types';
 
 interface CockpitDrawerProps {
   account: AccountSnapshot;
-  accounts: AccountSnapshot[];
   modalOpen: boolean;
-  onSelectAccount: (accountId: string) => void;
-  onOpenHybrid: (accountId: string) => void;
   onClose: () => void;
   onDrawerBounds: (drawer: CockpitDrawerBounds | null) => void;
 }
 
-/** Docked right-hand full settings drawer with Electron-safe entrance gating to prevent native WebContentsView flash. */
-export const CockpitDrawer: React.FC<CockpitDrawerProps> = ({
-  account,
-  accounts,
-  modalOpen,
-  onSelectAccount,
-  onOpenHybrid,
-  onClose,
-  onDrawerBounds
-}) => {
+/** Full account settings. The host area is covered by a native view positioned by the main process. */
+export const CockpitDrawer: React.FC<CockpitDrawerProps> = ({ account, modalOpen, onClose, onDrawerBounds }) => {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [drawerReady, setDrawerReady] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  );
-
-  useEffect(() => {
-    if (drawerReady) return;
-    const t = window.setTimeout(() => setDrawerReady(true), 220);
-    return () => window.clearTimeout(t);
-  }, [drawerReady]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +23,7 @@ export const CockpitDrawer: React.FC<CockpitDrawerProps> = ({
 
   useEffect(() => {
     const el = hostRef.current;
-    if (!el || modalOpen || !drawerReady) {
+    if (!el || modalOpen) {
       onDrawerBounds(null);
       return;
     }
@@ -68,62 +48,17 @@ export const CockpitDrawer: React.FC<CockpitDrawerProps> = ({
       window.removeEventListener('resize', pushBounds);
       onDrawerBounds(null);
     };
-  }, [account.account.id, drawerReady, modalOpen, onDrawerBounds]);
+  }, [account.account.id, modalOpen, onDrawerBounds]);
 
   return (
-    <aside
-      className="cockpit-drawer"
-      aria-label="Réglages complets du compte"
-      onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget) setDrawerReady(true);
-      }}
-    >
-      <div className="cockpit-drawer__head">
-        <div className="cockpit-drawer__title-row">
-          <SlidersHorizontal size={14} color="var(--acc)" aria-hidden="true" />
-          <b>Réglages — {account.account.name}</b>
-        </div>
-        <div className="cockpit-drawer__controls">
-          {accounts.length > 1 && (
-            <select
-              className="cockpit-drawer__select"
-              style={{ flex: 1, minWidth: 110 }}
-              value={account.account.id}
-              onChange={(e) => onSelectAccount(e.target.value)}
-              aria-label="Choisir le compte à configurer"
-            >
-              {accounts.map((a) => (
-                <option key={a.account.id} value={a.account.id}>{a.account.name}</option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => onOpenHybrid(account.account.id)}
-            title="Ouvrir le site Kyara + le panneau d'outils"
-          >
-            <ExternalLink size={11} aria-hidden="true" /> Ouvrir Kyara
-          </button>
-          <button type="button" className="btn btn--sm" onClick={onClose} title="Fermer le panneau (Échap)">
-            <X size={12} aria-hidden="true" /> Fermer
-          </button>
-        </div>
+    <aside className="settings" aria-label={`Réglages de ${account.account.name}`}>
+      <div className="settings__head">
+        <h2 className="grow cut">Réglages de {account.account.name}</h2>
+        <button type="button" className="icon" onClick={onClose} aria-label="Fermer les réglages" title="Fermer (Échap)">
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
-
-      <div ref={hostRef} className="cockpit-drawer__host">
-        {modalOpen ? (
-          <div style={{ padding: 20, color: 'var(--mut)', fontSize: 12 }}>
-            Réglages temporairement masqués pendant la boîte de dialogue…
-          </div>
-        ) : !drawerReady ? (
-          <div className="cockpit-drawer__skeleton" aria-hidden="true">
-            <div className="cockpit-drawer__sk-line" style={{ width: '58%' }} />
-            <div className="cockpit-drawer__sk-line" style={{ width: '88%' }} />
-            <div className="cockpit-drawer__sk-line" style={{ width: '74%' }} />
-          </div>
-        ) : null}
-      </div>
+      <div ref={hostRef} className="settings__host" />
     </aside>
   );
 };

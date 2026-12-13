@@ -7,7 +7,6 @@
   border-radius: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -90,7 +89,7 @@
 
 .desktop-promo-card__close:hover {
   color: var(--fg);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(from var(--fg) r g b / 0.06);
 }
 
 .desktop-promo-card__copy {
@@ -218,7 +217,7 @@
   border-radius: 7px;
   border: 1px solid var(--acc);
   background: var(--acc);
-  color: #0e0d12;
+  color: var(--acc-ink);
   font-family: var(--body);
   font-size: 11.5px;
   font-weight: 800;
@@ -252,9 +251,9 @@
 }
 
 .desktop-promo-export.is-copied {
-  border-color: rgba(63, 191, 127, 0.5);
-  color: #84dfb1;
-  background: rgba(63, 191, 127, 0.12);
+  border-color: rgb(from var(--ok) r g b / 0.5);
+  color: var(--ok);
+  background: rgb(from var(--ok) r g b / 0.12);
 }
 
 /* Minimized quiet bar when user dismisses the card */

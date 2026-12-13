@@ -43,10 +43,9 @@ export const Header: React.FC<HeaderProps> = ({ dashboard, loading, onRefresh })
     <div className="app-header__inner">
       <div className="brand-row">
         <div className="brand">
-          <span className="brand__seal" aria-hidden="true">キ</span>
           <div className="brand__text">
             <div className="brand__title-row">
-              <h1 className="brand__title">KYARA MANAGER</h1>
+              <h1 className="brand__title">KyaraPal</h1>
               <span className="brand__version">v{chrome.runtime.getManifest().version}</span>
             </div>
             <p className="brand__subtitle">{statusText}</p>

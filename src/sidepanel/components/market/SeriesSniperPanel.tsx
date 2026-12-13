@@ -53,7 +53,6 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
     <div className="card card--compact series-sniper-panel">
       <div className="card__header">
         <div className="tile-head tile-head--sm">
-          <span className="kanji-box kanji-box--sm kanji-box--cyan" aria-hidden="true">系</span>
           <div>
             <h2 className="card__title">Radar de Séries</h2>
             <p className="card__desc">Séries presque complètes prêtes à être terminées.</p>

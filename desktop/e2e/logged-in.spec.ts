@@ -49,3 +49,13 @@ test('pilote actif avec 0 ◆ : aucun achat, vente ni échange', async () => {
     expect(Number((w.body as { qty?: number } | null)?.qty ?? 1)).toBeLessThan(owned); // always keeps at least one copy
   }
 });
+
+test('les réglages complets suivent le thème de la fenêtre', async () => {
+  const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? 'dark');
+  await shell.getByRole('button', { name: 'Tous les réglages' }).click();
+  expect(await theme(await run.pageWhere((url) => url.includes('/sidepanel/') && url.includes('theme=dark')))).toBe('dark');
+  await shell.evaluate(() => window.kyaraDesktop.updateConfig({ theme: 'light' }));
+  await expect.poll(() => theme(shell)).toBe('light');
+  const panel = await run.pageWhere((url) => url.includes('/sidepanel/') && url.includes('theme=light'));
+  await expect.poll(() => theme(panel)).toBe('light');
+});

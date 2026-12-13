@@ -150,7 +150,6 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
       {showTurbo && (
         <div className="turbo-banner">
           <div className="turbo-banner__main">
-            <span className="kanji-box kanji-box--acc" aria-hidden="true">速</span>
             <div className="turbo-banner__text">
               <strong className="turbo-banner__title">{t('turboBannerTitle')}</strong>
               <p className="turbo-banner__desc">{t('turboBannerDesc', { n: turboCopies })}</p>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 
 export interface PricePointView {
   at: number;
@@ -74,40 +75,38 @@ export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; on
   const last = points[points.length - 1];
 
   return (
-    <div className="card card--compact" aria-label={`Historique des prix de ${name}`}>
-      <div className="panel__head">
-        <b>Prix de {name} (30 j)</b>
-        <button type="button" className="btn btn--sm" onClick={onClose} aria-label="Fermer l'historique des prix">×</button>
+    <section className="price" aria-label={`Historique des prix de ${name}`}>
+      <div className="trade__main">
+        <h2 className="grow cut">Prix de {name} sur 30 jours</h2>
+        <button type="button" className="icon" onClick={onClose} aria-label="Fermer l'historique des prix">
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
       {!data ? (
-        <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>Chargement…</span>
+        <p className="sub">Chargement…</p>
       ) : !data.available ? (
-        <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>Historique indisponible sur cette installation.</span>
+        <p className="sub">Historique indisponible sur cette installation.</p>
       ) : points.length === 0 ? (
-        <span style={{ fontSize: 11.5, color: 'var(--mut)' }}>Pas encore de relevé : les prix sont enregistrés à chaque cycle du pilote.</span>
+        <p className="sub">Pas encore de relevé : les prix sont enregistrés à chaque passage du pilote.</p>
       ) : (
         <>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label="Courbe de la médiane 7 j et de l'offre la plus basse">
-            <polyline fill="none" stroke="var(--gold)" strokeWidth="2" points={linePath(points, (p) => p.median7d, t0, t1, max)} />
-            <polyline fill="none" stroke="var(--mut)" strokeWidth="1.5" strokeDasharray="4 3" points={linePath(points, (p) => p.lowestFixed, t0, t1, max)} />
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label="Courbe de la médiane sur 7 jours et de l'offre la plus basse">
+            <polyline fill="none" stroke="var(--ink)" strokeWidth="2" vectorEffect="non-scaling-stroke" points={linePath(points, (p) => p.median7d, t0, t1, max)} />
+            <polyline fill="none" stroke="var(--ink-3)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" points={linePath(points, (p) => p.lowestFixed, t0, t1, max)} />
           </svg>
-          <span style={{ fontSize: 11, color: 'var(--mut)' }}>
-            Trait plein : médiane 7 j ({last?.median7d ?? '?'} ◆). Pointillés : offre la plus basse ({last?.lowestFixed ?? '?'} ◆). {points.length} relevé(s).
-          </span>
+          <p className="sub">
+            Trait plein : médiane sur 7 jours ({last?.median7d ?? '?'} ◆). Pointillés : offre la plus basse ({last?.lowestFixed ?? '?'} ◆).
+          </p>
         </>
       )}
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-        <label style={{ fontSize: 11.5 }}>
-          Alerte si ≤{' '}
-          <input className="input input--num" type="number" min={1} value={below} onChange={(e) => setBelow(e.target.value)} aria-label="Seuil bas en chakra" style={{ width: 80 }} />
-        </label>
-        <label style={{ fontSize: 11.5 }}>
-          ou ≥{' '}
-          <input className="input input--num" type="number" min={1} value={above} onChange={(e) => setAbove(e.target.value)} aria-label="Seuil haut en chakra" style={{ width: 80 }} />
-        </label>
-        <button type="button" className="btn btn--sm btn--primary" onClick={() => void save()}>Enregistrer</button>
-        {status && <span role="status" style={{ fontSize: 11 }}>{status}</span>}
+      <div className="price__alert">
+        <span>M'avertir sous</span>
+        <input className="input input--num" type="number" min={1} value={below} onChange={(e) => setBelow(e.target.value)} aria-label="Seuil bas en chakra" />
+        <span>ou au-dessus de</span>
+        <input className="input input--num" type="number" min={1} value={above} onChange={(e) => setAbove(e.target.value)} aria-label="Seuil haut en chakra" />
+        <button type="button" className="btn" onClick={() => void save()}>Enregistrer</button>
+        {status && <span role="status" className="sub">{status}</span>}
       </div>
-    </div>
+    </section>
   );
 };

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, LogIn, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import type { AccountMode, AccountSnapshot, ViewportBounds } from '../shared/types';
 import { extractAccountMetrics } from './dashboard-metrics';
+import { Seg } from './ui';
 
 interface Props {
   snapshot: AccountSnapshot;
@@ -13,7 +14,7 @@ interface Props {
   onBounds: (bounds: ViewportBounds | null) => void;
 }
 
-/** Live embedded Kyara webview bar with guided login progression and return to Arrière-plan mode. */
+/** Toolbar above the embedded Kyara site, with the guided login steps. The host area is covered by a native view. */
 export const HybridViewport: React.FC<Props> = ({
   snapshot,
   modalOpen,
@@ -25,13 +26,11 @@ export const HybridViewport: React.FC<Props> = ({
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const { account, settings } = snapshot;
-  const [loginBannerAccountId, setLoginBannerAccountId] = useState<string | null>(
-    snapshot.needsLogin ? account.id : null
-  );
+  const [justLoggedInId, setJustLoggedInId] = useState<string | null>(snapshot.needsLogin ? account.id : null);
   const metrics = extractAccountMetrics(snapshot);
 
   useEffect(() => {
-    if (snapshot.needsLogin) setLoginBannerAccountId(account.id);
+    if (snapshot.needsLogin) setJustLoggedInId(account.id);
   }, [account.id, snapshot.needsLogin]);
 
   useEffect(() => {
@@ -59,122 +58,69 @@ export const HybridViewport: React.FC<Props> = ({
     };
   }, [account.id, account.mode, modalOpen, onBounds]);
 
+  const backToAccounts = () => {
+    setJustLoggedInId(null);
+    onChangeMode(account.id, 'silent');
+  };
+
   return (
     <>
-      <div className="hybrid-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" className="btn btn--sm" onClick={() => onChangeMode(account.id, 'silent')}>
-            <ArrowLeft size={12} aria-hidden="true" /> Retour au tableau de bord
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => onReload(account.id)}
-            title="Recharger la page"
-            aria-label="Recharger la page Kyara"
-          >
-            <RefreshCw size={12} aria-hidden="true" />
-          </button>
-          <b>{account.name}</b>
-          <span className={`tag tag--${account.mode}`}>
-            {account.mode === 'hybrid' ? 'Avec outils' : 'Jeu libre (bot en pause)'}
-          </span>
-          {account.mode === 'hybrid' && settings.autoBoosterEnabled === false && (
-            <span className="tag" style={{ color: '#ffd699' }}>Boosters manuels activés</span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            type="button"
-            aria-pressed={account.mode === 'hybrid'}
-            className={`btn btn--sm ${account.mode === 'hybrid' ? 'btn--primary' : ''}`}
-            onClick={() => onChangeMode(account.id, 'hybrid')}
-          >
-            Avec outils
-          </button>
-          <button
-            type="button"
-            aria-pressed={account.mode === 'manual'}
-            className={`btn btn--sm ${account.mode === 'manual' ? 'btn--primary' : ''}`}
-            onClick={() => onChangeMode(account.id, 'manual')}
-          >
-            Jeu libre
-          </button>
-        </div>
+      <div className="site">
+        <button type="button" className="icon" onClick={() => onChangeMode(account.id, 'silent')} aria-label="Retour aux comptes" title="Retour aux comptes">
+          <ArrowLeft size={18} aria-hidden="true" />
+        </button>
+        <button type="button" className="icon" onClick={() => onReload(account.id)} aria-label="Recharger la page Kyara" title="Recharger la page">
+          <RefreshCw size={16} aria-hidden="true" />
+        </button>
+        <b className="cut">{account.name}</b>
+        <span className="sub grow cut">
+          {account.mode === 'manual'
+            ? 'Le pilote est en pause pendant que tu joues'
+            : settings.autoBoosterEnabled === false && 'Tu ouvres les boosters toi-même'}
+        </span>
+        <Seg
+          label="Façon de jouer"
+          value={account.mode}
+          options={[['hybrid', 'Avec les outils'], ['manual', 'Jeu libre']]}
+          onChange={(mode) => onChangeMode(account.id, mode)}
+        />
       </div>
 
       {snapshot.needsLogin ? (
-        <div className="login-helper-bar">
-          <span>
-            <LogIn size={13} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            {snapshot.isGuest ? (
-              <>
-                <b>Session invité détectée</b> — Connecte-toi à ton vrai compte Kyara (Discord) ci-dessous. Le pilote reste en pause tant que tu es en invité.
-              </>
-            ) : (
-              <>
-                <b>Étape 1/2 — Connecte-toi à ton compte Kyara (Discord) ci-dessous.</b> Le pilote reste en pause jusqu'à la connexion.
-              </>
-            )}
+        <div className="site__help">
+          <span className="grow">
+            {snapshot.isGuest
+              ? 'Tu es en session invité. Connecte-toi à ton vrai compte Kyara ci-dessous, le pilote attend.'
+              : 'Connecte-toi à ton compte Kyara ci-dessous. Le pilote attend que ce soit fait.'}
           </span>
-          <button type="button" className="btn btn--sm" onClick={() => onRefresh(account.id)}>
-            <RefreshCw size={11} aria-hidden="true" /> Vérifier la connexion
-          </button>
+          <button type="button" className="btn" onClick={() => onRefresh(account.id)}>Vérifier la connexion</button>
         </div>
-      ) : loginBannerAccountId === account.id && metrics.synced ? (
-        <div className="login-helper-bar login-helper-bar--ok">
-          <span>
-            <CheckCircle2 size={13} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            <b>Connecté en tant que {metrics.pseudo || account.name} !</b> Ton compte est synchronisé et prêt.
+      ) : justLoggedInId === account.id && metrics.synced ? (
+        <div className="site__help">
+          <span className="grow">
+            <span className="ok">Connecté</span> en tant que {metrics.pseudo || account.name}.
           </span>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {!settings.masterEnabled ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn--sm btn--primary"
-                  onClick={() => {
-                    setLoginBannerAccountId(null);
-                    onPatchSettings(account.id, { masterEnabled: true });
-                    onChangeMode(account.id, 'silent');
-                  }}
-                >
-                  Activer le pilote &amp; passer en Arrière-plan
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  onClick={() => {
-                    setLoginBannerAccountId(null);
-                    onChangeMode(account.id, 'silent');
-                  }}
-                >
-                  Passer en pause
-                </button>
-              </>
-            ) : (
+          {settings.masterEnabled ? (
+            <button type="button" className="btn btn--primary" onClick={backToAccounts}>Retour aux comptes</button>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={backToAccounts}>Laisser en pause</button>
               <button
                 type="button"
-                className="btn btn--sm btn--primary"
+                className="btn btn--primary"
                 onClick={() => {
-                  setLoginBannerAccountId(null);
-                  onChangeMode(account.id, 'silent');
+                  onPatchSettings(account.id, { masterEnabled: true });
+                  backToAccounts();
                 }}
               >
-                Passer en Arrière-plan
+                Lancer le pilote
               </button>
-            )}
-          </div>
+            </>
+          )}
         </div>
       ) : null}
 
-      <div ref={hostRef} className="viewport-host">
-        {modalOpen && (
-          <div style={{ padding: 24, color: 'var(--mut)' }}>
-            Vue Kyara temporairement masquée pendant la boîte de dialogue…
-          </div>
-        )}
-      </div>
+      <div ref={hostRef} className="site__host" />
     </>
   );
 };

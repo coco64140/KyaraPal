@@ -1,243 +1,205 @@
 import React, { useMemo, useState } from 'react';
-import { History, Sparkles } from 'lucide-react';
-import type { AccountSnapshot, StoredBestPull } from '../shared/types';
+import type { AccountSnapshot, SharedHubStats, StoredBestPull } from '../shared/types';
 import type { JournalItem } from '../../../src/types/journal';
-import { classifyActivityHighlight, type ActivityHighlight, type ActivityHighlightTier } from './activity-highlights';
+import { classifyActivityHighlight, type ActivityHighlight } from './activity-highlights';
 import type { InspectableCard } from './CardFoilModal';
-import { useFoilTilt } from './useGameFeel';
+import { buildEconomyReport } from './economy-analytics';
+import { CardTile, chakra, clock, num, pct, plural, Seg, toInspectable } from './ui';
+
+export type ActivityView = 'journal' | 'cards';
+type JournalFilter = 'ALL' | 'drop' | 'sale';
+type RarityFilter = 'ALL' | 'M' | 'L' | 'E';
 
 interface ActivityPanelProps {
   accounts: AccountSnapshot[];
-  onInspectCard?: (card: InspectableCard) => void;
+  sharedHub?: SharedHubStats;
+  view: ActivityView;
+  onChangeView: (view: ActivityView) => void;
+  onInspectCard: (card: InspectableCard) => void;
 }
 
-type RarityFilter = 'ALL' | 'M' | 'L' | 'E';
-type LogFilter = 'ALL' | 'IMPORTANT';
+const RARITY_RANK: Record<string, number> = { M: 6, L: 5, E: 4, R: 3, U: 2, C: 1 };
+const RARITY_WORDS = /([Mm]ythiques?|[Ll]égendaires?|[ÉéE]piques?|\b[CUREML]×\d+)/;
 
-const RAR_RANK: Record<string, number> = { M: 6, L: 5, E: 4, R: 3, U: 2, C: 1 };
-const RAR_FILTERS: Array<{ id: RarityFilter; label: string }> = [
-  { id: 'ALL', label: 'Toutes' },
-  { id: 'M', label: 'Mythique' },
-  { id: 'L', label: 'Légendaire' },
-  { id: 'E', label: 'Épique' }
-];
+/** Colours only the rarity words of a journal line; the rest stays neutral. */
+const Message: React.FC<{ text: string }> = ({ text }) => (
+  <>
+    {text.split(RARITY_WORDS).map((part, i) =>
+      i % 2 === 0 ? part : (
+        <span key={i} className="rarity" data-rarity={part[0].toUpperCase().replace('É', 'E')}>{part}</span>
+      )
+    )}
+  </>
+);
 
-const TIER_ROW_CLASS: Record<ActivityHighlightTier, string> = {
-  none: '',
-  mythic: 'journal-row--mythic',
-  legendary: 'journal-row--legendary',
-  'big-chakra': 'journal-row--chakra',
-  'mega-chakra': 'journal-row--chakra-mega'
-};
+const Journal: React.FC<{ accounts: AccountSnapshot[]; accountId: string; filter: JournalFilter }> = ({ accounts, accountId, filter }) => {
+  const isMulti = accounts.length >= 2;
+  const rows = useMemo(() => {
+    const out: Array<JournalItem & { accountName: string; highlight: ActivityHighlight }> = [];
+    for (const snap of accounts) {
+      if (accountId !== 'ALL' && snap.account.id !== accountId) continue;
+      for (const entry of snap.journal || []) {
+        const highlight = classifyActivityHighlight(entry);
+        if (filter === 'ALL' || highlight.kind === filter) out.push({ ...entry, accountName: snap.account.name, highlight });
+      }
+    }
+    return out.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0)).slice(0, 70);
+  }, [accounts, accountId, filter]);
 
-const TIER_PILL_CLASS: Record<ActivityHighlightTier, string> = {
-  none: '',
-  mythic: 'shiny-pill--mythic',
-  legendary: 'shiny-pill--legendary',
-  'big-chakra': 'shiny-pill--chakra',
-  'mega-chakra': 'shiny-pill--mega-chakra'
-};
-
-const PullCardItem: React.FC<{
-  pull: StoredBestPull & { accountName: string };
-  idx: number;
-  isMulti: boolean;
-  onInspectCard?: (card: InspectableCard) => void;
-}> = ({ pull: p, idx, isMulti, onInspectCard }) => {
-  const rareRarity = p.rarity === 'M' || p.rarity === 'L' ? p.rarity : null;
-  const isRare = rareRarity !== null;
-  const tilt = useFoilTilt<HTMLDivElement>({ maxDeg: 5, enabled: isRare });
-  const pullMod = p.rarity === 'M' ? 'pull-card--mythic km-foil-card' : p.rarity === 'L' ? 'pull-card--legendary km-foil-card km-foil-card--legendary' : '';
-  const pullStyle = p.rarity === 'M' ? ({ '--shiny-delay': `${(idx % 5) * 1.15}s` } as React.CSSProperties) : undefined;
-
+  if (rows.length === 0) return <p className="sub">Rien à afficher pour le moment.</p>;
   return (
-    <div
-      ref={tilt.ref}
-      className={`pull-card ${pullMod}`}
-      style={pullStyle}
-      role={isRare && onInspectCard ? 'button' : undefined}
-      tabIndex={isRare && onInspectCard ? 0 : undefined}
-      onPointerMove={tilt.onPointerMove}
-      onPointerLeave={tilt.onPointerLeave}
-      onClick={() => {
-        if (rareRarity && onInspectCard) {
-          onInspectCard({
-            name: String(p.name || 'Carte'),
-            rarity: rareRarity,
-            image: p.image || null,
-            medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
-            packName: p.packName || null,
-            accountName: isMulti ? p.accountName : null
-          });
-        }
-      }}
-      onKeyDown={(e) => {
-        if (rareRarity && onInspectCard && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onInspectCard({
-            name: String(p.name || 'Carte'),
-            rarity: rareRarity,
-            image: p.image || null,
-            medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
-            packName: p.packName || null,
-            accountName: isMulti ? p.accountName : null
-          });
-        }
-      }}
-    >
-      {p.image ? (
-        <img src={p.image} alt={p.name} width={38} height={52} loading="lazy" decoding="async" />
-      ) : (
-        <div className="collection-card-tile__placeholder">{p.rarity}</div>
-      )}
-      <div className="pull-card__info">
-        <div className="pull-card__name">
-          <span className={`rarity-dot rarity-dot--${p.rarity}`} aria-hidden="true" />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-          {p.rarity === 'M' && <span className="shiny-tag shiny-tag--mythic">Mythique</span>}
+    <div role="log" aria-live="polite" aria-relevant="additions">
+      {rows.map((entry, idx) => (
+        <div key={`${entry.ts}-${idx}`} className={`log ${isMulti ? '' : 'log--single'}`}>
+          <span className="mut">{entry.ts ? clock(entry.ts) : ''}</span>
+          {isMulti && <span className="mut cut">{entry.accountName}</span>}
+          <span className={entry.highlight.kind === 'err' ? 'warn' : undefined}><Message text={String(entry.message || '')} /></span>
+          <span className="log__end ok">{entry.highlight.chakraGain !== null && `+${chakra(entry.highlight.chakraGain)}`}</span>
         </div>
-        <div className="pull-card__sub">
-          {p.medianPrice ? `${p.medianPrice} ◆` : 'Prix N/A'} · {p.packName || 'Booster'}
-          {isMulti ? ` · ${p.accountName}` : ''}
-        </div>
-      </div>
+      ))}
     </div>
   );
 };
 
-/** Clean drops gallery and readable recent player activity list. */
-export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, onInspectCard }) => {
-  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('ALL');
-  const [journalAccountId, setJournalAccountId] = useState<string>('ALL');
-  const [logFilter, setLogFilter] = useState<LogFilter>('ALL');
+const PulledCards: React.FC<{
+  accounts: AccountSnapshot[];
+  accountId: string;
+  rarity: RarityFilter;
+  onInspectCard: (card: InspectableCard) => void;
+}> = ({ accounts, accountId, rarity, onInspectCard }) => {
   const isMulti = accounts.length >= 2;
-
-  const bestPulls = useMemo(() => {
-    const merged: Array<StoredBestPull & { accountName: string }> = [];
-    for (const s of accounts) {
-      const pulls = s.bestPulls.length ? s.bestPulls : s.dashboard?.bestPulls || [];
-      for (const p of pulls) merged.push({ ...p, accountName: s.account.name });
-    }
-    return merged
-      .filter((p) => rarityFilter === 'ALL' || p.rarity === rarityFilter)
-      .sort((a, b) => (RAR_RANK[b.rarity ?? ''] || 0) - (RAR_RANK[a.rarity ?? ''] || 0) || Number(b.pulledAt || 0) - Number(a.pulledAt || 0))
-      .slice(0, 40);
-  }, [accounts, rarityFilter]);
-
-  const journal = useMemo(() => {
-    const rows: Array<JournalItem & { accountName: string; highlight: ActivityHighlight }> = [];
-    for (const s of accounts) {
-      if (journalAccountId !== 'ALL' && s.account.id !== journalAccountId) continue;
-      for (const entry of s.journal || []) {
-        const highlight = classifyActivityHighlight(entry);
-        if (logFilter === 'IMPORTANT' && highlight.kind !== 'drop' && highlight.kind !== 'sale' && highlight.tier === 'none') {
-          continue;
-        }
-        rows.push({ ...entry, accountName: s.account.name, highlight });
+  const pulls = useMemo(() => {
+    const out: Array<StoredBestPull & { accountName: string }> = [];
+    for (const snap of accounts) {
+      if (accountId !== 'ALL' && snap.account.id !== accountId) continue;
+      for (const p of snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || []) {
+        if (rarity === 'ALL' || p.rarity === rarity) out.push({ ...p, accountName: snap.account.name });
       }
     }
-    return rows.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0)).slice(0, 70);
-  }, [accounts, journalAccountId, logFilter]);
+    return out
+      .sort((a, b) => (RARITY_RANK[b.rarity ?? ''] || 0) - (RARITY_RANK[a.rarity ?? ''] || 0) || Number(b.pulledAt || 0) - Number(a.pulledAt || 0))
+      .slice(0, 40);
+  }, [accounts, accountId, rarity]);
+
+  if (pulls.length === 0) return <p className="sub">Aucune carte rare tirée pour le moment.</p>;
+  return (
+    <div className="cards">
+      {pulls.map((p, idx) => {
+        const card = toInspectable(p, isMulti ? p.accountName : null);
+        const price = p.medianPrice ? chakra(p.medianPrice) : 'Prix inconnu';
+        return (
+          <CardTile
+            key={`${p.characterId}-${p.pulledAt}-${idx}`}
+            name={String(p.name || 'Carte')}
+            rarity={p.rarity ?? 'C'}
+            image={p.image}
+            sub={isMulti ? `${price}, ${p.accountName}` : price}
+            title={[p.name, p.packName || 'Booster', price].join(', ')}
+            onClick={card ? () => onInspectCard(card) : undefined}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+/** What happened (journal, pulled cards) on the left, what it earned on the right. */
+export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHub, view, onChangeView, onInspectCard }) => {
+  const [filter, setFilter] = useState<JournalFilter>('ALL');
+  const [rarity, setRarity] = useState<RarityFilter>('ALL');
+  const [accountId, setAccountId] = useState('ALL');
+  const report = useMemo(() => buildEconomyReport(accounts), [accounts]);
+  const isMulti = accounts.length >= 2;
+  const buckets = report.hourlyBuckets;
 
   return (
-    <div className="split-2">
-      <section className="panel activity-panel-col">
-        <div className="panel__head">
-          <h2 className="panel__title"><Sparkles size={14} color="var(--gold)" aria-hidden="true" /> Meilleurs Drops</h2>
-          <div className="segmented-control">
-            {RAR_FILTERS.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                aria-pressed={rarityFilter === r.id}
-                className={`seg-btn ${rarityFilter === r.id ? 'is-active' : ''}`}
-                onClick={() => setRarityFilter(r.id)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {bestPulls.length === 0 ? (
-          <div style={{ color: 'var(--mut)', padding: '14px 0', fontSize: 12.5 }}>
-            Aucun drop rare enregistré pour l'instant.
-          </div>
-        ) : (
-          <div className="pulls-grid">
-            {bestPulls.map((p, idx) => (
-              <PullCardItem
-                key={`${p.characterId}-${p.pulledAt}-${idx}`}
-                pull={p}
-                idx={idx}
-                isMulti={isMulti}
-                onInspectCard={onInspectCard}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="panel activity-panel-col">
-        <div className="panel__head">
-          <h2 className="panel__title"><History size={14} color="var(--cyan)" aria-hidden="true" /> Activité récente</h2>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="segmented-control">
-              <button type="button" aria-pressed={logFilter === 'ALL'} className={`seg-btn ${logFilter === 'ALL' ? 'is-active' : ''}`} onClick={() => setLogFilter('ALL')}>
-                Tout
-              </button>
-              <button type="button" aria-pressed={logFilter === 'IMPORTANT'} className={`seg-btn ${logFilter === 'IMPORTANT' ? 'is-active' : ''}`} onClick={() => setLogFilter('IMPORTANT')}>
-                Ventes &amp; Drops
-              </button>
-            </div>
+    <div className="view view--side">
+      <div className="pane scroll">
+        <div className="sechead">
+          <Seg label="Vue" value={view} options={[['journal', 'Journal'], ['cards', 'Cartes tirées']]} onChange={onChangeView} />
+          <div className="tools">
             {isMulti && (
-              <select
-                className="cockpit-drawer__select"
-                value={journalAccountId}
-                onChange={(e) => setJournalAccountId(e.target.value)}
-                aria-label="Filtrer l'activité par compte"
-              >
+              <select className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Filtrer par compte">
                 <option value="ALL">Tous les comptes</option>
-                {accounts.map((a) => (
-                  <option key={a.account.id} value={a.account.id}>{a.account.name}</option>
-                ))}
+                {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}
+              </select>
+            )}
+            {view === 'journal' ? (
+              <select className="select" value={filter} onChange={(e) => setFilter(e.target.value as JournalFilter)} aria-label="Filtrer le journal">
+                <option value="ALL">Tout</option>
+                <option value="drop">Tirages</option>
+                <option value="sale">Ventes et achats</option>
+              </select>
+            ) : (
+              <select className="select" value={rarity} onChange={(e) => setRarity(e.target.value as RarityFilter)} aria-label="Filtrer par rareté">
+                <option value="ALL">Toutes les raretés</option>
+                <option value="M">Mythiques</option>
+                <option value="L">Légendaires</option>
+                <option value="E">Épiques</option>
               </select>
             )}
           </div>
         </div>
-        {journal.length === 0 ? (
-          <div style={{ color: 'var(--mut)', padding: '14px 0', fontSize: 12.5 }}>En attente d'événements…</div>
-        ) : (
-          <div className="journal-list" role="log" aria-live="polite" aria-relevant="additions">
-            {journal.map((entry, idx) => {
-              const { highlight } = entry;
-              const rowClass = TIER_ROW_CLASS[highlight.tier];
-              const pillClass = TIER_PILL_CLASS[highlight.tier];
-              const rowStyle =
-                highlight.tier === 'mythic' || highlight.tier === 'mega-chakra'
-                  ? ({ '--shiny-delay': `${(idx % 4) * 1.35}s` } as React.CSSProperties)
-                  : undefined;
+        {view === 'journal'
+          ? <Journal accounts={accounts} accountId={accountId} filter={filter} />
+          : <PulledCards accounts={accounts} accountId={accountId} rarity={rarity} onInspectCard={onInspectCard} />}
+      </div>
 
-              return (
-                <div key={`${entry.ts}-${idx}`} className={`journal-row ${rowClass}`} style={rowStyle}>
-                  <span className="journal-row__msg">
-                    <span className={`journal-dot journal-dot--${highlight.kind}`} aria-hidden="true" />
-                    <span>
-                      {isMulti && <b style={{ color: 'var(--fg)', marginRight: 5 }}>[{entry.accountName}]</b>}
-                      {entry.message}
-                    </span>
-                  </span>
-                  <span className="journal-row__right">
-                    {highlight.badge && pillClass && <span className={`shiny-pill ${pillClass}`}>{highlight.badge}</span>}
-                    <span className="journal-row__time">
-                      {entry.ts ? new Date(entry.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
+      <aside className="detail scroll" aria-label="Gains">
+        <section>
+          <h2>Dernières 24 heures</h2>
+          <p className="total">{chakra(report.last24hTotal)}</p>
+          <p>{report.chakraPerHour > 0 ? `${chakra(report.chakraPerHour)} par heure active` : 'Aucun gain enregistré'}</p>
+        </section>
+        <div>
+          <div className="chart" role="img" aria-label={`Gains par heure, au plus ${num(report.maxHourlyTotal)} chakra`}>
+            {buckets.map((b) => (
+              <div key={b.hourTs} title={`${b.label} : ${chakra(b.totalChakra)} (ventes ${num(b.salesChakra)}, recyclage ${num(b.recycleChakra)})`}>
+                <i
+                  className={b.totalChakra > 0 && b.totalChakra === report.maxHourlyTotal ? 'is-max' : undefined}
+                  style={{ height: `${(b.totalChakra / Math.max(1, report.maxHourlyTotal)) * 100}%` }}
+                />
+              </div>
+            ))}
           </div>
+          <div className="chart__axis sub"><span>{buckets[0].label}</span><span>{buckets[12].label}</span><span>maintenant</span></div>
+        </div>
+        <section>
+          <h2>Depuis le début</h2>
+          <dl className="facts">
+            <dt>Ventes</dt><dd>{chakra(report.totalSalesChakra)}</dd>
+            <dt>Recyclage</dt><dd>{chakra(report.totalRecycleChakra)}</dd>
+            <dt>Cartes vendues</dt><dd>{num(report.totalCardsSold)}</dd>
+            <dt>Cartes recyclées</dt><dd>{num(report.totalCardsRecycled)}</dd>
+            <dt>Boosters ouverts</dt><dd>{num(report.totalBoostersOpened)}</dd>
+            <dt>Mythiques tirées</dt><dd>{num(report.totalMythics)}</dd>
+            <dt>Légendaires tirées</dt><dd>{num(report.totalLegendaries)}</dd>
+            <dt>Album{isMulti && ', en moyenne'}</dt><dd>{pct(report.avgAlbumPct)}</dd>
+            {report.bestRenaissancePct > 0 && <><dt>Renaissance</dt><dd>{pct(report.bestRenaissancePct)}</dd></>}
+          </dl>
+        </section>
+        {isMulti && (
+          <section>
+            <h2>Gains par compte</h2>
+            <dl className="facts">
+              {report.perAccount.map((row) => (
+                <React.Fragment key={row.accountId}>
+                  <dt className="cut">{row.accountName}</dt>
+                  <dd title={`Ventes ${num(row.salesChakra)}, recyclage ${num(row.recycleChakra)}, ${num(row.boostersOpened)} boosters`}>
+                    {chakra(row.totalGenerated)}
+                  </dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            {sharedHub && (
+              <p className="sub shared">
+                Entre tes comptes, {plural(sharedHub.hits, 'lecture du marché partagée', 'lectures du marché partagées')} et{' '}
+                {plural(sharedHub.selfUndercutPrevented, 'annonce protégée', 'annonces protégées')} de ta propre concurrence.
+              </p>
+            )}
+          </section>
         )}
-      </section>
+      </aside>
     </div>
   );
 };

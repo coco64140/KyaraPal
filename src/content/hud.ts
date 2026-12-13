@@ -121,7 +121,7 @@ export function mountFloatingHud(): () => void {
   seal.type = 'button';
   seal.className = 'km-hud__seal';
   seal.id = 'km-hud-dot';
-  seal.textContent = '操';
+  seal.textContent = 'K';
   seal.title = 'KyaraPal (clique pour réduire/agrandir)';
   seal.addEventListener('click', () => {
     hud.classList.toggle('is-collapsed');
@@ -138,7 +138,7 @@ export function mountFloatingHud(): () => void {
 
   const title = document.createElement('strong');
   title.className = 'km-hud__title';
-  title.textContent = 'KYARA MANAGER';
+  title.textContent = 'KyaraPal';
 
   const pill = document.createElement('span');
   pill.className = 'km-hud__status-pill';
@@ -254,14 +254,10 @@ export function mountFloatingHud(): () => void {
 
   const toastSealWrap = document.createElement('div');
   toastSealWrap.className = 'km-update-toast__seal-wrap';
-  const toastSeal = document.createElement('span');
-  toastSeal.className = 'km-update-toast__seal';
-  toastSeal.setAttribute('aria-hidden', 'true');
-  toastSeal.textContent = '新';
   const toastVersion = document.createElement('span');
   toastVersion.id = 'km-update-toast-version';
   toastVersion.className = 'km-update-toast__version';
-  toastSealWrap.append(toastSeal, toastVersion);
+  toastSealWrap.append(toastVersion);
 
   const toastCopy = document.createElement('div');
   toastCopy.className = 'km-update-toast__copy';
@@ -381,11 +377,11 @@ export function updateFloatingHud(dashboard: DashboardInput | null = null): void
     const chakra = new Intl.NumberFormat('fr-FR').format(dashboard.me.chakra ?? 0);
     let telemetry = '';
     if (dashboard.me.goldenIn !== undefined && dashboard.me.goldenIn !== null && dashboard.me.goldenIn <= 1) {
-      telemetry = ' · 金 Doré';
+      telemetry = ' · pack doré prêt';
     } else if (state.currentSettings.renaissanceFocusEnabled && dashboard.renaissance) {
-      telemetry = ` · 転 ${Math.round(Number(dashboard.renaissance.overallPct))}%`;
+      telemetry = ` · renaissance ${Math.round(Number(dashboard.renaissance.overallPct))} %`;
     }
-    meta.textContent = `${dashboard.me.pseudo} · ${chakra} ◆ · ${freePacks}/10 札 · ${listingsCount}/${maxSlots} 市${telemetry}`;
+    meta.textContent = `${dashboard.me.pseudo} · ${chakra} ◆ · ${freePacks}/10 boosters · ${listingsCount}/${maxSlots} ventes${telemetry}`;
   } else if (dashboard && !dashboard.authenticated) {
     meta.textContent = 'Non connecté';
   }

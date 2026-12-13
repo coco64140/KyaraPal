@@ -163,6 +163,8 @@ export interface DesktopConfig {
   /** Price thresholds that trigger a notification (desktop/src/main/price-history.ts). */
   priceAlerts?: Array<{ characterId: number; name: string; below?: number | null; above?: number | null }>;
   selectedAccountId: string | null;
+  /** Interface theme, dark unless the user picked light. */
+  theme?: 'dark' | 'light';
   discord?: DiscordConfig;
   autoTrade?: AutoTradeConfig;
 }

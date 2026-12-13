@@ -1,18 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
-import './styles/tokens.css';
-import './styles/shell.css';
-import './styles/account-card.css';
-import './styles/collections.css';
-import './styles/activity.css';
-import './styles/overlays.css';
-import './styles/shiny.css';
-import './styles/foil-modal.css';
-import './styles/mini-companion.css';
-import './styles/economy.css';
-import './styles/spells.css';
-import './styles/desktop-polish.css';
+import './styles/base.css';
+import './styles/screens.css';
+import './styles/dialogs.css';
+
+// The main process passes the stored theme in the hash, so the first paint already has it.
+if (window.location.hash === '#light') document.documentElement.dataset.theme = 'light';
 
 async function bootstrap(): Promise<void> {
   if (import.meta.env.DEV) {

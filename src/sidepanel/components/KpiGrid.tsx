@@ -33,7 +33,6 @@ export const KpiGrid: React.FC<KpiGridProps> = ({ dashboard, maxListings }) => {
       <div className="kpi-card kpi-card--chakra">
         <div className="kpi-card__head">
           <span className="kpi-card__label">{t('kpiChakra')}</span>
-          <span className="kpi-card__icon" aria-hidden="true">◆</span>
         </div>
         <strong className="kpi-card__value kpi-card__value--chakra">{chakraFmt} ◆</strong>
         <span className="kpi-card__sub">
@@ -47,7 +46,6 @@ export const KpiGrid: React.FC<KpiGridProps> = ({ dashboard, maxListings }) => {
       <div className="kpi-card kpi-card--packs">
         <div className="kpi-card__head">
           <span className="kpi-card__label">{t('kpiBoosters')}</span>
-          <span className="kpi-card__icon" aria-hidden="true">札</span>
         </div>
         <strong className="kpi-card__value">{freePacks} / {freeMax}{bonus}</strong>
         <span className={`kpi-card__sub ${me?.goldenIn !== null && me?.goldenIn !== undefined && me.goldenIn <= 1 ? 'kpi-card__sub--gold' : ''}`}>
@@ -63,7 +61,6 @@ export const KpiGrid: React.FC<KpiGridProps> = ({ dashboard, maxListings }) => {
       <div className="kpi-card kpi-card--listings">
         <div className="kpi-card__head">
           <span className="kpi-card__label">{t('kpiMarket')}</span>
-          <span className="kpi-card__icon" aria-hidden="true">市</span>
         </div>
         <strong className="kpi-card__value">{listingsCount} / {listingsMax}</strong>
         <span className="kpi-card__sub">
@@ -77,7 +74,6 @@ export const KpiGrid: React.FC<KpiGridProps> = ({ dashboard, maxListings }) => {
       <div className="kpi-card kpi-card--pity">
         <div className="kpi-card__head">
           <span className="kpi-card__label">{t('kpiPity')}</span>
-          <span className="kpi-card__icon" aria-hidden="true">神</span>
         </div>
         <strong className="kpi-card__value">{pity} / 250</strong>
         <span className="kpi-card__sub">

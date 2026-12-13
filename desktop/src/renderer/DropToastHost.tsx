@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { AccountSnapshot, StoredBestPull } from '../shared/types';
 import type { InspectableCard } from './CardFoilModal';
 import { playDropChime } from './sound-fx';
@@ -135,54 +135,31 @@ export const DropToastHost: React.FC<DropToastHostProps> = ({
   if (toasts.length === 0) return null;
 
   return (
-    <div className="drop-toast-stack" role="region" aria-live="polite" aria-label="Nouveaux drops rares">
-      {toasts.map((drop) => {
-        const isMythic = drop.rarity === 'M';
-        return (
-          <div
-            key={drop.key}
-            className={`drop-toast ${isMythic ? 'drop-toast--mythic' : 'drop-toast--legendary'}`}
+    <div className="toasts" role="region" aria-live="polite" aria-label="Nouveaux tirages rares">
+      {toasts.map((drop) => (
+        <div key={drop.key} className="toast" data-rarity={drop.rarity}>
+          <button
+            type="button"
+            className="toast__main"
+            onClick={() => {
+              onInspectCard(drop.card);
+              dismiss(drop.key);
+            }}
           >
-            <button
-              type="button"
-              className="drop-toast__main"
-              onClick={() => {
-                onInspectCard(drop.card);
-                dismiss(drop.key);
-              }}
-            >
-              {drop.card.image ? (
-                <img className="drop-toast__img" src={drop.card.image} alt={drop.card.name} width={38} height={52} />
-              ) : (
-                <div className="drop-toast__placeholder">{drop.rarity}</div>
-              )}
-              <div className="drop-toast__body">
-                <div className="drop-toast__top">
-                  <span className={`shiny-pill ${isMythic ? 'shiny-pill--mythic' : 'shiny-pill--legendary'}`}>
-                    <Sparkles size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} aria-hidden="true" />
-                    {isMythic ? 'MYTHIQUE' : 'LÉGENDAIRE'}
-                  </span>
-                  {drop.card.medianPrice ? (
-                    <span className="drop-toast__price mono-num">{drop.card.medianPrice.toLocaleString('fr-FR')} ◆</span>
-                  ) : null}
-                </div>
-                <div className="drop-toast__name">{drop.card.name}</div>
-                <div className="drop-toast__sub">
-                  {drop.card.packName || 'Booster'} · {drop.accountName}
-                </div>
-              </div>
-            </button>
-            <button
-              type="button"
-              className="drop-toast__close"
-              aria-label="Fermer la notification de drop"
-              onClick={() => dismiss(drop.key)}
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          </div>
-        );
-      })}
+            <span className="thumb">{drop.card.image ? <img src={drop.card.image} alt="" /> : drop.rarity}</span>
+            <span className="grow">
+              <span className="row__name cut">{drop.card.name}</span>
+              <span className="sub">
+                <span className="rarity">{drop.rarity === 'M' ? 'Mythique' : 'Légendaire'}</span>
+                {drop.card.medianPrice ? `, ${drop.card.medianPrice.toLocaleString('fr-FR')} ◆` : ''}, {drop.accountName}
+              </span>
+            </span>
+          </button>
+          <button type="button" className="icon" aria-label="Fermer la notification" onClick={() => dismiss(drop.key)}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
     </div>
   );
 };

@@ -1,27 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  BarChart3,
-  ExternalLink,
-  Layers,
-  LayoutDashboard,
-  Pause,
-  PictureInPicture2,
-  Play,
-  Plus,
-  RefreshCw,
-  Repeat,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Sparkles,
-  Volume2,
-  VolumeX
-} from 'lucide-react';
 import type { AccountSnapshot } from '../shared/types';
 import type { InspectableCard } from './CardFoilModal';
+import type { MainTab } from './Topbar';
 
-export type PaletteGroup = 'Navigation' | 'Actions rapides' | 'Comptes' | 'Trophées rares';
+export type PaletteGroup = 'Écrans' | 'Actions' | 'Comptes' | 'Cartes rares';
 
 export interface CommandItem {
   id: string;
@@ -31,24 +13,6 @@ export interface CommandItem {
   shortcut?: string;
   rarity?: 'M' | 'L';
   keywords?: string;
-  icon:
-    | 'accounts'
-    | 'collections'
-    | 'activity'
-    | 'economy'
-    | 'mini'
-    | 'play'
-    | 'pause'
-    | 'trade'
-    | 'prefs'
-    | 'discord'
-    | 'add'
-    | 'update'
-    | 'sound'
-    | 'open'
-    | 'settings'
-    | 'refresh'
-    | 'card';
   run: () => void;
 }
 
@@ -78,7 +42,7 @@ export interface BuildCommandItemsParams {
   rareGallery: InspectableCard[];
   activeCount: number;
   soundEnabled: boolean;
-  onNavigateTab: (tab: 'accounts' | 'collections' | 'activity' | 'economy') => void;
+  onNavigateTab: (tab: MainTab) => void;
   onToggleMiniMode: () => void;
   onToggleAllActive: () => void;
   onRunAutoTrades: () => void;
@@ -100,93 +64,79 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   const items: CommandItem[] = [
     {
       id: 'nav-accounts',
-      group: 'Navigation',
-      title: isMulti ? `Mes comptes (${params.accounts.length})` : 'Mon compte',
-      subtitle: 'Vue principale et contrôle du pilote auto',
-      icon: 'accounts',
+      group: 'Écrans',
+      title: 'Comptes',
+      subtitle: 'Pilotes et chakra',
       keywords: 'accueil dashboard pilotes',
       run: () => params.onNavigateTab('accounts')
     },
     {
       id: 'nav-collections',
-      group: 'Navigation',
-      title: isMulti ? 'Collections' : 'Ma collection',
-      subtitle: 'Album global, doublons et échanges multi-comptes',
-      icon: 'collections',
+      group: 'Écrans',
+      title: 'Collection',
+      subtitle: 'Séries, cartes manquantes et échanges',
       keywords: 'cartes album doublons echanges',
       run: () => params.onNavigateTab('collections')
     },
     {
       id: 'nav-activity',
-      group: 'Navigation',
-      title: 'Drops & Activité',
-      subtitle: 'Meilleurs tirages et journal en direct',
-      icon: 'activity',
+      group: 'Écrans',
+      title: 'Activité',
+      subtitle: 'Journal et cartes tirées',
       keywords: 'journal logs tirages drops',
       run: () => params.onNavigateTab('activity')
     },
     {
       id: 'nav-economy',
-      group: 'Navigation',
-      title: 'Économie 24h',
-      subtitle: 'Gains Chakra par heure et Hall of Fame',
-      icon: 'economy',
+      group: 'Écrans',
+      title: 'Économie des dernières 24 heures',
+      subtitle: 'Gains par heure et par compte',
       keywords: 'stats rentabilite ventes recyclage chakra',
-      run: () => params.onNavigateTab('economy')
+      run: () => params.onNavigateTab('activity')
     },
     {
       id: 'act-mini',
-      group: 'Actions rapides',
-      title: 'Passer en mode Mini (Always-on-Top)',
-      subtitle: 'Widget compact flottant pendant que tu joues',
-      shortcut: '⌘M',
-      icon: 'mini',
+      group: 'Actions',
+      title: 'Fenêtre compacte',
+      subtitle: 'Reste au-dessus pendant que tu joues',
+      shortcut: 'Ctrl M',
       keywords: 'widget compact fenetre mini pip',
       run: params.onToggleMiniMode
     },
     {
       id: 'act-sound',
-      group: 'Actions rapides',
-      title: params.soundEnabled ? 'Couper le carillon des drops rares' : 'Activer le carillon des drops rares',
-      subtitle: 'Son discret lors d’une nouvelle Mythique ou Légendaire',
-      icon: 'sound',
+      group: 'Actions',
+      title: params.soundEnabled ? 'Couper le son des tirages rares' : 'Activer le son des tirages rares',
       keywords: 'audio son notif mute',
       run: params.onToggleSound
     },
     {
       id: 'act-prefs',
-      group: 'Actions rapides',
-      title: 'Préférences Desktop',
-      subtitle: 'Anti-veille, lancement au démarrage, import Chrome',
-      icon: 'prefs',
+      group: 'Actions',
+      title: 'Préférences',
+      subtitle: 'Veille, démarrage, sauvegarde, import',
       keywords: 'reglages config veille import',
       run: params.onOpenPreferences
     },
     {
       id: 'act-discord',
-      group: 'Actions rapides',
-      title: 'Configurer Discord #drop',
-      subtitle: 'Webhook personnel ou relais communautaire',
-      icon: 'discord',
+      group: 'Actions',
+      title: 'Configurer le partage Discord',
       keywords: 'webhook partage salon notif',
       run: params.onOpenDiscord
     },
     {
       id: 'act-add',
-      group: 'Actions rapides',
-      title: 'Ajouter un compte Kyara',
-      subtitle: 'Ouvre une session navigateur isolée',
-      icon: 'add',
+      group: 'Actions',
+      title: 'Ajouter un compte',
       keywords: 'nouveau smurf compte',
       run: params.onAddAccount
     },
     ...(params.onOpenAdvent && Date.now() < Date.UTC(2026, 11, 31, 23, 0, 0) && new Date().getUTCMonth() === 11
       ? [{
           id: 'act-advent',
-          group: 'Actions rapides' as PaletteGroup,
-          title: 'Ouvrir le Calendrier de l’Avent',
-          subtitle: 'Bonus et cadeaux quotidiens de Noël sur Kyara',
-          icon: 'card' as CommandItem['icon'],
+          group: 'Actions' as PaletteGroup,
+          title: "Ouvrir le calendrier de l'Avent",
           rarity: 'L' as const,
           keywords: 'noel avent calendrier cadeau',
           run: params.onOpenAdvent
@@ -194,9 +144,8 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
       : []),
     {
       id: 'act-update',
-      group: 'Actions rapides',
-      title: 'Vérifier les mises à jour Desktop',
-      icon: 'update',
+      group: 'Actions',
+      title: 'Vérifier les mises à jour',
       keywords: 'version release maj',
       run: params.onCheckUpdates
     }
@@ -205,18 +154,15 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   if (isMulti) {
     items.splice(5, 0, {
       id: 'act-toggle-all',
-      group: 'Actions rapides',
-      title: params.activeCount > 0 ? 'Mettre tous les comptes en pause' : 'Activer tous les comptes',
-      icon: params.activeCount > 0 ? 'pause' : 'play',
+      group: 'Actions',
+      title: params.activeCount > 0 ? 'Tout mettre en pause' : 'Tout relancer',
       keywords: 'pause start resume tout',
       run: params.onToggleAllActive
     });
     items.splice(6, 0, {
       id: 'act-trades',
-      group: 'Actions rapides',
-      title: 'Lancer un cycle d’échanges inter-comptes',
-      subtitle: 'Transfère les cartes manquantes entre tes comptes',
-      icon: 'trade',
+      group: 'Actions',
+      title: 'Échanger maintenant entre mes comptes',
       keywords: 'trade transfert synchro',
       run: params.onRunAutoTrades
     });
@@ -227,25 +173,22 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
     items.push({
       id: `acc-open-${acc.account.id}`,
       group: 'Comptes',
-      title: `Ouvrir Kyara — ${label}`,
-      subtitle: acc.dashboard?.me?.pseudo ? `@${acc.dashboard.me.pseudo}` : 'Vue Hybride',
-      icon: 'open',
+      title: `Ouvrir Kyara avec ${label}`,
+      subtitle: acc.dashboard?.me?.pseudo ? `@${acc.dashboard.me.pseudo}` : undefined,
       keywords: `${label} ${acc.dashboard?.me?.pseudo || ''} hybride`,
       run: () => params.onConnectAccount(acc.account.id)
     });
     items.push({
       id: `acc-cfg-${acc.account.id}`,
       group: 'Comptes',
-      title: `Réglages — ${label}`,
-      icon: 'settings',
+      title: `Réglages de ${label}`,
       keywords: `${label} cockpit parametres`,
       run: () => params.onOpenAccountSettings(acc.account.id)
     });
     items.push({
       id: `acc-sync-${acc.account.id}`,
       group: 'Comptes',
-      title: `Actualiser — ${label}`,
-      icon: 'refresh',
+      title: `Actualiser ${label}`,
       keywords: `${label} sync refresh`,
       run: () => params.onRefreshAccount(acc.account.id)
     });
@@ -254,13 +197,12 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   for (const card of params.rareGallery.slice(0, 30)) {
     items.push({
       id: `card-${card.rarity}-${card.name}-${card.accountName || ''}`,
-      group: 'Trophées rares',
+      group: 'Cartes rares',
       title: card.name,
       subtitle: [card.rarity === 'M' ? 'Mythique' : 'Légendaire', card.medianPrice ? `${card.medianPrice.toLocaleString('fr-FR')} ◆` : null, card.accountName]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
       rarity: card.rarity,
-      icon: 'card',
       keywords: `${card.series || ''} ${card.packName || ''} ${card.rarity === 'M' ? 'mythique' : 'legendaire'}`,
       run: () => params.onInspectCard(card)
     });
@@ -269,36 +211,13 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   return items;
 }
 
-const ItemIcon: React.FC<{ icon: CommandItem['icon']; rarity?: 'M' | 'L' }> = ({ icon, rarity }) => {
-  switch (icon) {
-    case 'accounts': return <LayoutDashboard size={14} aria-hidden="true" />;
-    case 'collections': return <Layers size={14} aria-hidden="true" />;
-    case 'activity': return <Activity size={14} aria-hidden="true" />;
-    case 'economy': return <BarChart3 size={14} aria-hidden="true" />;
-    case 'mini': return <PictureInPicture2 size={14} aria-hidden="true" />;
-    case 'play': return <Play size={14} aria-hidden="true" />;
-    case 'pause': return <Pause size={14} aria-hidden="true" />;
-    case 'trade': return <Repeat size={14} aria-hidden="true" />;
-    case 'prefs': return <Settings size={14} aria-hidden="true" />;
-    case 'discord':
-    case 'card': return <Sparkles size={14} color={rarity === 'M' ? 'var(--acc2)' : 'var(--gold)'} aria-hidden="true" />;
-    case 'add': return <Plus size={14} aria-hidden="true" />;
-    case 'open': return <ExternalLink size={14} aria-hidden="true" />;
-    case 'settings': return <SlidersHorizontal size={14} aria-hidden="true" />;
-    case 'refresh':
-    case 'update': return <RefreshCw size={14} aria-hidden="true" />;
-    case 'sound': return <Volume2 size={14} aria-hidden="true" />;
-    default: return <VolumeX size={14} aria-hidden="true" />;
-  }
-};
-
 interface CommandPaletteProps {
   open: boolean;
   items: CommandItem[];
   onClose: () => void;
 }
 
-/** Raycast-style keyboard command palette (`⌘K` / `Ctrl+K`) for tabs, accounts, and 3D card inspection. */
+/** Keyboard search (Ctrl K) across screens, accounts, actions and rare cards. */
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, items, onClose }) => {
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -348,65 +267,52 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, items, onC
   let lastGroup: string | null = null;
 
   return (
-    <div className="cmd-backdrop modal-backdrop" onClick={onClose}>
-      <div
-        className="cmd-palette modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Palette de commandes"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="cmd-input-row">
-          <Search size={15} className="cmd-input-row__icon" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="text"
-            className="cmd-input"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIdx(0);
-            }}
-            placeholder="Aller à un onglet, un compte, une action ou une Mythique…"
-            aria-label="Rechercher une commande ou une carte rare"
-          />
-          <kbd className="cmd-kbd">Échap</kbd>
-        </div>
-
-        <div className="cmd-list" role="listbox" aria-label="Résultats">
-          {visible.length === 0 ? (
-            <div className="cmd-empty">Aucune commande ou carte correspondante.</div>
-          ) : (
-            visible.map((item, idx) => {
-              const showGroup = item.group !== lastGroup;
-              lastGroup = item.group;
-              return (
-                <React.Fragment key={item.id}>
-                  {showGroup && <div className="cmd-group-label">{item.group}</div>}
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={idx === selectedIdx}
-                    className={`cmd-item ${idx === selectedIdx ? 'is-selected' : ''}`}
-                    onMouseEnter={() => setSelectedIdx(idx)}
-                    onClick={() => {
-                      onClose();
-                      item.run();
-                    }}
-                  >
-                    <span className="cmd-item__icon">
-                      <ItemIcon icon={item.icon} rarity={item.rarity} />
-                    </span>
-                    <span className="cmd-item__text">
-                      <span className="cmd-item__title">{item.title}</span>
-                      {item.subtitle && <span className="cmd-item__sub">{item.subtitle}</span>}
-                    </span>
-                    {item.shortcut && <kbd className="cmd-kbd">{item.shortcut}</kbd>}
-                  </button>
-                </React.Fragment>
-              );
-            })
-          )}
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal palette" role="dialog" aria-modal="true" aria-label="Rechercher" onClick={(e) => e.stopPropagation()}>
+        <input
+          ref={inputRef}
+          type="text"
+          className="palette__input"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelectedIdx(0);
+          }}
+          placeholder="Un écran, un compte, une action, une carte rare"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={visible[selectedIdx] ? `palette-${selectedIdx}` : undefined}
+          aria-label="Rechercher"
+        />
+        <div className="palette__list scroll" id="palette-list" role="listbox" aria-label="Résultats">
+          {visible.length === 0 && <div className="palette__group">Aucun résultat.</div>}
+          {visible.map((item, idx) => {
+            const showGroup = item.group !== lastGroup;
+            lastGroup = item.group;
+            return (
+              <React.Fragment key={item.id}>
+                {showGroup && <div className="palette__group">{item.group}</div>}
+                <button
+                  id={`palette-${idx}`}
+                  ref={idx === selectedIdx ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                  type="button"
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={idx === selectedIdx}
+                  className="palette__item"
+                  onMouseMove={() => setSelectedIdx(idx)}
+                  onClick={() => {
+                    onClose();
+                    item.run();
+                  }}
+                >
+                  <span className="cut">{item.title}</span>
+                  <span className="sub cut">{item.shortcut || item.subtitle}</span>
+                </button>
+              </React.Fragment>
+            );
+          })}
         </div>
       </div>
     </div>

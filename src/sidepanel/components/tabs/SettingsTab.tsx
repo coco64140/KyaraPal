@@ -311,7 +311,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ settings, onUpdateSett
         {/* Turbo Liquidity */}
         <div className="card card--compact">
           <h3 className="card__title" style={{ display: 'flex', alignItems: 'center' }}>
-            <span className="kanji-box kanji-box--sm kanji-box--acc" style={{ marginRight: '6px' }} aria-hidden="true">速</span>
             Mode Turbo Liquidité
           </h3>
           <p className="form-hint">

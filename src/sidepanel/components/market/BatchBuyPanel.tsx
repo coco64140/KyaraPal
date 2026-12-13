@@ -159,7 +159,6 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
     <div className="card card--compact batch-buy-panel">
       <div className="card__header">
         <div className="tile-head">
-          <span className="kanji-box kanji-box--gold" aria-hidden="true">買</span>
           <div>
             <h2 className="card__title">Achat par Lot (Manquantes)</h2>
             <p className="card__desc">Achète uniquement des cartes que tu ne possèdes pas (0 doublon).</p>

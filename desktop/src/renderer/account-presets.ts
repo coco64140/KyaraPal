@@ -1,6 +1,16 @@
 export type AccountPresetId = 'prudent' | 'complet' | 'observation' | 'custom';
 export type SelectablePresetId = 'prudent' | 'complet' | 'observation';
 
+export const PRESETS: Array<{ id: SelectablePresetId; label: string; hint: string }> = [
+  { id: 'prudent', label: 'Prudent', hint: 'Ouvre, vend et joue sans jamais dépenser de chakra.' },
+  { id: 'complet', label: 'Complet', hint: 'Achète aussi les bonnes affaires pour les revendre.' },
+  { id: 'observation', label: 'Simulation', hint: "Note dans le journal ce qu'il ferait, sans rien faire." }
+];
+
+export function describeProfile(settings: Record<string, unknown>): string {
+  return PRESETS.find((p) => p.id === detectAccountPreset(settings))?.label || 'Personnalisé';
+}
+
 /** Detects which beginner-safe behavior preset matches the current per-account settings. */
 export function detectAccountPreset(settings: Record<string, unknown> = {}): AccountPresetId {
   if (settings.dryRun) return 'observation';

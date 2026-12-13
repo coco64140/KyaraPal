@@ -2,8 +2,8 @@
    Autopilot Best Pulls / Hall of Fame Showcase
    ========================================================================== */
 .card--best-pulls {
-  border-color: rgba(245, 197, 24, 0.28);
-  background: linear-gradient(135deg, rgba(245, 197, 24, 0.05), rgba(20, 18, 27, 0.96));
+  border-color: rgb(from var(--gold) r g b / 0.28);
+  background: var(--panel);
 }
 
 .best-pulls-title-wrap {
@@ -18,7 +18,7 @@
   justify-content: center;
   margin-left: 6px;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: var(--raise);
   color: var(--gold);
   border: 1px solid var(--line2);
@@ -63,19 +63,19 @@
 .chip-filter--M.is-active {
   border-color: var(--rarity-M);
   color: var(--rarity-M);
-  background: rgba(255, 77, 46, 0.12);
+  background: rgb(from var(--acc) r g b / 0.06);
 }
 
 .chip-filter--L.is-active {
   border-color: var(--rarity-L);
   color: var(--rarity-L);
-  background: rgba(245, 197, 24, 0.12);
+  background: rgb(from var(--gold) r g b / 0.12);
 }
 
 .chip-filter--E.is-active {
   border-color: var(--rarity-E);
   color: var(--rarity-E);
-  background: rgba(176, 114, 255, 0.12);
+  background: rgb(from var(--purple) r g b / 0.06);
 }
 
 .best-pulls-grid {
@@ -104,29 +104,26 @@
 }
 
 .pull-card--M {
-  border-color: rgba(255, 77, 46, 0.75);
-  box-shadow: 0 0 14px rgba(255, 77, 46, 0.24);
+  border-color: rgb(from var(--acc) r g b / 0.375);
 }
 
 .pull-card--L {
-  border-color: rgba(245, 197, 24, 0.75);
-  box-shadow: 0 0 14px rgba(245, 197, 24, 0.24);
+  border-color: rgb(from var(--gold) r g b / 0.75);
 }
 
 .pull-card--E {
-  border-color: rgba(176, 114, 255, 0.6);
-  box-shadow: 0 0 10px rgba(176, 114, 255, 0.15);
+  border-color: rgb(from var(--purple) r g b / 0.3);
 }
 
 .pull-card--R {
-  border-color: rgba(77, 155, 255, 0.5);
+  border-color: rgb(from var(--cyan) r g b / 0.25);
 }
 
 .pull-card__img-wrap {
   position: relative;
   width: 100%;
   height: 82px;
-  background: #111016;
+  background: var(--bg2);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -156,15 +153,13 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  background: linear-gradient(135deg, #ff4d2e, #ff7a45);
-  color: #fff;
+  background: var(--acc);
+  color: var(--acc-ink);
   font-size: 8px;
   font-weight: 800;
   font-family: var(--mono);
   padding: 1px 5px;
   border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-  letter-spacing: 0.04em;
 }
 
 .pull-card__info {

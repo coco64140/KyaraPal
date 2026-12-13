@@ -57,8 +57,6 @@
   color: var(--mut);
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .data-table tbody tr {
@@ -68,7 +66,7 @@
 }
 
 .data-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(from var(--fg) r g b / 0.02);
 }
 
 .data-table .num {

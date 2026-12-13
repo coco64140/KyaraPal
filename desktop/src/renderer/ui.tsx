@@ -1,0 +1,167 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { MoreHorizontal, X } from 'lucide-react';
+import type { StoredBestPull } from '../shared/types';
+import type { InspectableCard } from './CardFoilModal';
+import { useDialogA11y } from './useUiPolish';
+
+export const num = (n: number): string => n.toLocaleString('fr-FR');
+export const chakra = (n: number): string => `${num(n)} ◆`;
+export const plural = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n > 1 ? many : one}`;
+export const pct = (n: number): string => `${num(n)} %`;
+export const clock = (ts: number): string =>
+  new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+/** Mythic and Legendary cards are the only ones that open in the full-size viewer. */
+export function toInspectable(p: StoredBestPull, accountName: string | null): InspectableCard | null {
+  if (p.rarity !== 'M' && p.rarity !== 'L') return null;
+  return {
+    name: String(p.name || 'Carte rare'),
+    rarity: p.rarity,
+    image: p.image || null,
+    medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
+    packName: p.packName || null,
+    series: p.series || null,
+    accountName
+  };
+}
+
+export const Switch: React.FC<{ on: boolean; label: string; onToggle: (next: boolean) => void }> = ({ on, label, onToggle }) => (
+  <button type="button" className="sw" role="switch" aria-checked={on} aria-label={label} title={label} onClick={() => onToggle(!on)} />
+);
+
+export function Seg<T extends string>({ value, options, label, onChange }: {
+  value: T | null;
+  options: Array<[T, string]>;
+  label: string;
+  onChange: (next: T) => void;
+}): React.ReactElement {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([id, text]) => (
+        <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  hint?: string;
+  danger?: boolean;
+  run: () => void;
+}
+
+/** Overflow menu. `onOpenChange` lets the shell hide native views, which always paint above the page. */
+export const Menu: React.FC<{ label: string; items: MenuItem[]; onOpenChange?: (open: boolean) => void }> = ({ label, items, onOpenChange }) => {
+  const [open, setOpen] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const notifyRef = useRef(onOpenChange);
+  notifyRef.current = onOpenChange;
+
+  useEffect(() => {
+    if (!open) return;
+    notifyRef.current?.(true);
+    const items = () => Array.from(hostRef.current?.querySelectorAll<HTMLElement>('.menu button') || []);
+    items()[0]?.focus({ preventScroll: true });
+    const onPointer = (e: PointerEvent) => {
+      if (!hostRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        hostRef.current?.querySelector('button')?.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const all = items();
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        all[(at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+      }
+    };
+    const close = () => setOpen(false);
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', close);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', close);
+      notifyRef.current?.(false);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu-host" ref={hostRef}>
+      <button type="button" className="icon" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              className={item.danger ? 'err' : undefined}
+              onClick={() => { setOpen(false); item.run(); }}
+            >
+              <span>{item.label}</span>
+              {item.hint && <span className="mut">{item.hint}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const CardTile: React.FC<{
+  name: string;
+  rarity: string;
+  image?: string | null;
+  sub: string;
+  missing?: boolean;
+  title?: string;
+  onClick?: () => void;
+}> = ({ name, rarity, image, sub, missing, title, onClick }) => {
+  const body = (
+    <>
+      <span className="card__art">
+        {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <span className="card__letter">{rarity}</span>}
+      </span>
+      <span className="card__name cut">{name}</span>
+      <span className="sub cut">{sub}</span>
+    </>
+  );
+  const props = { className: `card ${missing ? 'is-missing' : ''}`, 'data-rarity': rarity, title: title || `${name}, ${sub}` };
+  return onClick ? <button type="button" {...props} onClick={onClick}>{body}</button> : <div {...props}>{body}</div>;
+};
+
+/** Modal frame shared by every dialog: backdrop, focus trap, Escape, title and close button. */
+export const Dialog: React.FC<{
+  title: string;
+  size?: 'wide' | 'xl';
+  onClose: () => void;
+  children: React.ReactNode;
+}> = ({ title, size, onClose, children }) => {
+  const ref = useDialogA11y(onClose);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        ref={ref}
+        className={`modal ${size ? `modal--${size}` : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal__head">
+          <h3>{title}</h3>
+          <button type="button" className="icon" onClick={onClose} aria-label="Fermer">
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+};

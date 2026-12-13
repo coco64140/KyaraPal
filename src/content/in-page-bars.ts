@@ -123,7 +123,7 @@ function mountBarInMain(bar: HTMLElement, sig: string, entityKey?: string): void
   main.prepend(bar);
 }
 
-function createBar(id: string, kanji: string, titleText: string): {
+function createBar(id: string, titleText: string): {
   bar: HTMLElement;
   left: HTMLElement;
   actions: HTMLElement;
@@ -135,13 +135,10 @@ function createBar(id: string, kanji: string, titleText: string): {
 
   const left = document.createElement('div');
   left.className = 'km-inpage-bar__left';
-  const seal = document.createElement('span');
-  seal.className = 'km-inpage-bar__seal';
-  seal.textContent = kanji;
   const title = document.createElement('strong');
   title.className = 'km-inpage-bar__title';
   title.textContent = titleText;
-  left.append(seal, title);
+  left.append(title);
 
   const actions = document.createElement('div');
   actions.className = 'km-inpage-bar__actions';
@@ -150,7 +147,7 @@ function createBar(id: string, kanji: string, titleText: string): {
 }
 
 function renderWikiBar(charId: number, ctx: EnhancerContext): void {
-  const { bar, left, actions } = createBar('km-inpage-wiki-bar', '評', `Carte #${charId}`);
+  const { bar, left, actions } = createBar('km-inpage-wiki-bar', `Carte #${charId}`);
   const isOwned = ctx.ownedIds.has(charId);
   const isWish = ctx.wishlistIds.has(charId);
   const isPinned = ctx.pinnedIds.has(charId);
@@ -226,7 +223,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
   }
 
   if (path.startsWith('/marche')) {
-    const { bar, left, actions } = createBar('km-inpage-market-bar', '市', 'Filtres & Radar Marché');
+    const { bar, left, actions } = createBar('km-inpage-market-bar', 'Filtres & Radar Marché');
     const dealsCount = ctx.dashboard?.deals?.length ?? 0;
     left.appendChild(pill(`${dealsCount} deal(s)`, 'gold'));
 
@@ -256,7 +253,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
 
   if (path.startsWith('/collection') && ctx.dashboard?.collectionStats) {
     const cs = ctx.dashboard.collectionStats;
-    const { bar, left, actions } = createBar('km-inpage-collection-bar', '集', 'Gestion Doublons');
+    const { bar, left, actions } = createBar('km-inpage-collection-bar', 'Gestion Doublons');
     const activeCount = ctx.dashboard?.activeListings?.length ?? 0;
     const maxSlots = ctx.settings?.autoSellMaxListings ?? 10;
     left.append(
@@ -279,7 +276,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
 
   if (path.startsWith('/renaissance') && ctx.dashboard?.renaissance) {
     const ren = ctx.dashboard.renaissance;
-    const { bar, left, actions } = createBar('km-inpage-rebirth-bar', '転', 'Pré-Vol Renaissance');
+    const { bar, left, actions } = createBar('km-inpage-rebirth-bar', 'Pré-Vol Renaissance');
     left.append(
       pill(`Cycle : ${Math.round(ren.overallPct ?? 0)}%`, 'gold'),
       pill(`Payout C/U/R/E : +${ren.rebirthPayoutChakra ?? 0} ◆`, 'owned')
@@ -304,11 +301,11 @@ export function renderInPageBars(ctx: EnhancerContext): void {
   if (path === '/' && ctx.dashboard?.boosters?.recommendedNew) {
     const rec = ctx.dashboard.boosters.recommendedNew;
     const me: NonNullable<DashboardInput['me']> = ctx.dashboard.me || {};
-    const { bar, left, actions } = createBar('km-inpage-boosters-bar', '札', 'Booster Sniper');
+    const { bar, left, actions } = createBar('km-inpage-boosters-bar', 'Booster Sniper');
     left.append(
       pill(`#1 : ${rec.name} (EV ~${rec.expectedChakraValue} ◆ · Nouv. ${rec.probAtLeastOneNewPct}%)`, 'gold'),
       pill(`Pitié : ${me.pity ?? 0}/250`),
-      pill(me.goldenIn !== null && me.goldenIn !== undefined && me.goldenIn <= 1 ? '金 Pack Doré Prêt' : `Doré : ${me.goldenIn ?? '?'}`)
+      pill(me.goldenIn !== null && me.goldenIn !== undefined && me.goldenIn <= 1 ? 'Pack doré prêt' : `Doré : ${me.goldenIn ?? '?'}`)
     );
     actions.append(
       actionBtn(`Ouvrir ${rec.name}`, true, (b) => sendBgCmd(b, { type: 'km:cmd:open-recommended' }, 'Ouvert')),

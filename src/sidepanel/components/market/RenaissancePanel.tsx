@@ -173,7 +173,6 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
         style={{ cursor: 'pointer' }}
       >
         <div className="ren-header__left">
-          <span className="kanji-box kanji-box--acc" aria-hidden="true">転</span>
           <div className="ren-header__titles">
             <h2 className="card__title">Focus Renaissance</h2>
             <p className="ren-header__sub font-mono">

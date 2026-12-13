@@ -198,7 +198,6 @@ export const AutopilotJournal: React.FC<AutopilotJournalProps> = ({ journal, buy
     <div className="card card--journal card--compact">
       <div className="card__header">
         <div className="journal-title-wrap">
-          <span className="kanji-box kanji-box--sm kanji-box--acc" aria-hidden="true">誌</span>
           <h3 className="card__title">
             {t('journalTitle')}
             {journal.length > 0 && <span className="counter-pill">{journal.length}</span>}

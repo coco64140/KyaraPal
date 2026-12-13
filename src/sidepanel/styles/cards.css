@@ -28,7 +28,6 @@
 .view-toggle__btn.is-active {
   background: var(--panel);
   color: var(--fg);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Container Query Lists (modern-web-guidance: size-aware-styling) */
@@ -51,13 +50,11 @@
   gap: 8px;
   position: relative;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 .inventory-card:hover, .deal-card:hover, .wishlist-card:hover {
   border-color: var(--line2);
   background: var(--panel2);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 @container card-list (min-width: 390px) {
@@ -69,18 +66,15 @@
 
 /* Rarity Accents & Border Glow (synced with tokens.css) */
 .rarity-m { border-left: 3px solid var(--rarity-M); }
-.rarity-m:hover { box-shadow: 0 6px 20px rgba(255, 77, 46, 0.22); }
 .rarity-l { border-left: 3px solid var(--rarity-L); }
-.rarity-l:hover { box-shadow: 0 6px 20px rgba(245, 197, 24, 0.22); }
 .rarity-e { border-left: 3px solid var(--rarity-E); }
-.rarity-e:hover { box-shadow: 0 6px 20px rgba(176, 114, 255, 0.22); }
 .rarity-r { border-left: 3px solid var(--rarity-R); }
 .rarity-u { border-left: 3px solid var(--rarity-U); }
 .rarity-c { border-left: 3px solid var(--rarity-C); }
 
 .inventory-card.is-pinned {
-  border-color: rgba(245, 197, 24, 0.4);
-  background: rgba(245, 197, 24, 0.03);
+  border-color: rgb(from var(--gold) r g b / 0.4);
+  background: rgb(from var(--gold) r g b / 0.03);
 }
 
 .inventory-card__header, .deal-card__header, .wishlist-card__header {
@@ -109,6 +103,7 @@
   text-overflow: ellipsis;
 }
 .inventory-card__series, .deal-card__series, .wishlist-card__series {
+  display: block;
   font-size: 10.5px;
   color: var(--mut);
   white-space: nowrap;
@@ -128,7 +123,7 @@
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(from var(--fg) r g b / 0.06);
   border: 1px solid var(--line);
   color: var(--fg2);
 }
@@ -138,10 +133,10 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--panel2);
   padding: 6px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(from var(--fg) r g b / 0.03);
 }
 .wishlist-card__metrics { grid-template-columns: repeat(2, 1fr); }
 
@@ -156,8 +151,6 @@
 .metric-cell__label {
   font-size: 8.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--mut);
 }
 .metric-cell__val {
@@ -191,15 +184,14 @@
   font-weight: 700;
   padding: 1.5px 6px;
   border-radius: 4px;
-  letter-spacing: 0.02em;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
-.sell-tier-pill--fast { background: rgba(34, 211, 238, 0.12); color: var(--tier-fast); border: 1px solid rgba(34, 211, 238, 0.35); }
-.sell-tier-pill--normal { background: rgba(167, 139, 250, 0.12); color: var(--tier-normal); border: 1px solid rgba(167, 139, 250, 0.35); }
-.sell-tier-pill--patient { background: rgba(251, 191, 36, 0.12); color: var(--tier-patient); border: 1px solid rgba(251, 191, 36, 0.35); }
+.sell-tier-pill--fast { background: rgb(from var(--cyan) r g b / 0.06); color: var(--tier-fast); border: 1px solid rgb(from var(--cyan) r g b / 0.175); }
+.sell-tier-pill--normal { background: rgb(from var(--purple) r g b / 0.06); color: var(--tier-normal); border: 1px solid rgb(from var(--purple) r g b / 0.175); }
+.sell-tier-pill--patient { background: rgb(from var(--gold) r g b / 0.12); color: var(--tier-patient); border: 1px solid rgb(from var(--gold) r g b / 0.35); }
 
 /* Capsule Filter Pills */
 .capsule-pills { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
@@ -212,7 +204,7 @@
   font-size: 10.5px;
   font-weight: 600;
   padding: 3px 9px;
-  border-radius: 9999px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
@@ -222,8 +214,7 @@
 .capsule-pill.is-active {
   background: var(--panel2);
   color: var(--gold);
-  border-color: rgba(245, 197, 24, 0.45);
-  box-shadow: 0 1px 6px rgba(245, 197, 24, 0.15);
+  border-color: rgb(from var(--gold) r g b / 0.45);
 }
 
 /* Turbo Liquidity Banner */
@@ -232,8 +223,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(255, 77, 46, 0.08);
-  border: 1px solid rgba(255, 77, 46, 0.28);
+  background: rgb(from var(--acc) r g b / 0.04);
+  border: 1px solid rgb(from var(--acc) r g b / 0.14);
   border-radius: 10px;
   padding: 9px 12px;
   margin-bottom: 8px;
@@ -254,13 +245,11 @@
 }
 .slot-rack__seg.is-filled {
   background: var(--acc);
-  border-color: rgba(255, 77, 46, 0.6);
-  box-shadow: 0 0 6px rgba(255, 77, 46, 0.35);
+  border-color: rgb(from var(--acc) r g b / 0.3);
 }
 .slot-rack__seg.is-filled-ok {
   background: var(--ok);
-  border-color: rgba(63, 191, 127, 0.6);
-  box-shadow: 0 0 6px rgba(63, 191, 127, 0.35);
+  border-color: rgb(from var(--ok) r g b / 0.6);
 }
 
 .active-listings-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
@@ -284,9 +273,9 @@
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(255, 179, 71, 0.15);
+  background: rgb(from var(--warn) r g b / 0.15);
   color: var(--warn);
-  border: 1px solid rgba(255, 179, 71, 0.35);
+  border: 1px solid rgb(from var(--warn) r g b / 0.35);
 }
 
 /* Discount Pill & Missing Badge */
@@ -296,18 +285,18 @@
   font-weight: 800;
   padding: 2px 6px;
   border-radius: 6px;
-  background: rgba(63, 191, 127, 0.18);
+  background: rgb(from var(--ok) r g b / 0.18);
   color: var(--ok);
-  border: 1px solid rgba(63, 191, 127, 0.45);
+  border: 1px solid rgb(from var(--ok) r g b / 0.45);
 }
 .missing-badge {
   font-size: 9.5px;
   font-weight: 700;
   padding: 2px 5px;
   border-radius: 6px;
-  background: rgba(245, 197, 24, 0.18);
+  background: rgb(from var(--gold) r g b / 0.18);
   color: var(--gold);
-  border: 1px solid rgba(245, 197, 24, 0.45);
+  border: 1px solid rgb(from var(--gold) r g b / 0.45);
 }
 .deal-card__roi { font-family: var(--mono); font-size: 10px; color: var(--fg2); }
 
@@ -325,7 +314,7 @@
   font-size: 11px;
 }
 .trade-item__col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.trade-item__label { font-size: 9px; color: var(--mut); text-transform: uppercase; }
+.trade-item__label { font-size: 9px; color: var(--mut); }
 .trade-item__arrow { color: var(--mut); display: inline-flex; align-items: center; }
 .trade-item__gain { font-weight: 700; color: var(--ok); flex-shrink: 0; }
 
@@ -333,14 +322,14 @@
 .booster-progress-track {
   height: 3px;
   width: 100%;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(from var(--fg) r g b / 0.08);
   border-radius: 2px;
   overflow: hidden;
   margin-top: 6px;
 }
 .booster-progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--gold), var(--acc));
+  background: var(--fg2);
   border-radius: 2px;
   transition: width 0.3s ease;
 }

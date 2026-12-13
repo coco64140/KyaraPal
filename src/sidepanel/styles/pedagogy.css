@@ -28,9 +28,9 @@
 }
 
 .badge-crash {
-  background: rgba(239, 68, 68, 0.18);
-  color: #ff6b6b;
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgb(from var(--danger) r g b / 0.14);
+  color: var(--danger);
+  border: 1px solid rgb(from var(--danger) r g b / 0.4);
   border-radius: 4px;
   padding: 1px 6px;
   font-size: 10px;
@@ -42,11 +42,11 @@
 
 .badge-crash svg {
   flex-shrink: 0;
-  color: #ff6b6b;
+  color: var(--danger);
 }
 
 .pedagogy-card {
-  background: rgba(20, 18, 28, 0.95);
+  background: var(--panel);
   border: 1px solid var(--line2);
   border-radius: 8px;
   padding: 9px 12px;
@@ -54,7 +54,6 @@
   font-size: 11px;
   line-height: 1.45;
   color: var(--fg2);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 .pedagogy-card__title {

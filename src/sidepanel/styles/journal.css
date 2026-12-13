@@ -42,7 +42,7 @@
 
 .journal-filter-pill.is-active {
   background: var(--raise);
-  border-color: rgba(255, 77, 46, 0.5);
+  border-color: rgb(from var(--acc) r g b / 0.25);
   color: var(--acc);
 }
 
@@ -64,7 +64,6 @@
   border-radius: 6px;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-left: 2.5px solid var(--dim);
   font-size: 11.5px;
   display: flex;
   justify-content: space-between;
@@ -77,14 +76,6 @@
   background: var(--panel2);
 }
 
-.journal-item--sell { border-left-color: var(--gold); }
-.journal-item--sold { border-left-color: var(--ok); }
-.journal-item--recycle { border-left-color: var(--ok); }
-.journal-item--booster { border-left-color: var(--purple); }
-.journal-item--market { border-left-color: var(--cyan); }
-.journal-item--mission { border-left-color: var(--purple); }
-.journal-item--afk { border-left-color: var(--warn); }
-.journal-item--error { border-left-color: var(--danger); }
 
 .journal-item__lead {
   display: flex;
@@ -103,7 +94,6 @@
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
   background: var(--raise);
   border: 1px solid var(--line2);
   color: var(--fg2);
@@ -117,44 +107,44 @@
 }
 
 .journal-badge--sell {
-  background: rgba(245, 197, 24, 0.12);
-  border-color: rgba(245, 197, 24, 0.35);
+  background: rgb(from var(--gold) r g b / 0.12);
+  border-color: rgb(from var(--gold) r g b / 0.35);
   color: var(--gold);
 }
 
 .journal-badge--recycle {
-  background: rgba(63, 191, 127, 0.12);
-  border-color: rgba(63, 191, 127, 0.35);
+  background: rgb(from var(--ok) r g b / 0.12);
+  border-color: rgb(from var(--ok) r g b / 0.35);
   color: var(--ok);
 }
 
 .journal-badge--booster {
-  background: rgba(176, 114, 255, 0.12);
-  border-color: rgba(176, 114, 255, 0.35);
+  background: rgb(from var(--purple) r g b / 0.06);
+  border-color: rgb(from var(--purple) r g b / 0.175);
   color: var(--purple);
 }
 
 .journal-badge--market {
-  background: rgba(77, 214, 255, 0.12);
-  border-color: rgba(77, 214, 255, 0.35);
+  background: rgb(from var(--cyan) r g b / 0.06);
+  border-color: rgb(from var(--cyan) r g b / 0.175);
   color: var(--cyan);
 }
 
 .journal-badge--mission {
-  background: rgba(176, 114, 255, 0.12);
-  border-color: rgba(176, 114, 255, 0.35);
+  background: rgb(from var(--purple) r g b / 0.06);
+  border-color: rgb(from var(--purple) r g b / 0.175);
   color: var(--purple);
 }
 
 .journal-badge--afk {
-  background: rgba(255, 179, 71, 0.12);
-  border-color: rgba(255, 179, 71, 0.35);
+  background: rgb(from var(--warn) r g b / 0.12);
+  border-color: rgb(from var(--warn) r g b / 0.35);
   color: var(--warn);
 }
 
 .journal-badge--error {
-  background: rgba(255, 92, 92, 0.12);
-  border-color: rgba(255, 92, 92, 0.35);
+  background: rgb(from var(--danger) r g b / 0.12);
+  border-color: rgb(from var(--danger) r g b / 0.35);
   color: var(--danger);
 }
 

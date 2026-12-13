@@ -306,7 +306,6 @@ export function installDevPreviewIfNeeded(): void {
       summary: { accounts: state.accounts.length, pinned: 2, wishlist: 3, includesDiscord: true, bytes: 42 }
     }),
     onStateChanged: (cb: (p: DesktopStatePayload) => void) => { listeners.add(cb); return () => listeners.delete(cb); },
-    onUpdaterChanged: () => () => {},
-    onWindowVisibilityChanged: () => () => {}
+    onUpdaterChanged: () => () => {}
   };
 }

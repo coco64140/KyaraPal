@@ -42,7 +42,6 @@ export const BestPullsShowcase: React.FC<BestPullsShowcaseProps> = ({ pulls, onC
     <div className="card card--best-pulls">
       <div className="card__header">
         <div className="best-pulls-title-wrap">
-          <span className="kanji-box kanji-box--gold" aria-hidden="true">神</span>
           <div>
             <h3 className="card__title">
               {t('bestPullsTitle')}

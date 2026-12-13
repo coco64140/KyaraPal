@@ -18,13 +18,13 @@ export const Navigation: React.FC<NavigationProps> = ({
   dealsCount,
   wishlistCount
 }) => {
-  const tabs: Array<{ id: TabId; glyph: string; labelKey: string; badge?: number }> = [
-    { id: 'autopilot', glyph: '操', labelKey: 'tabAutopilot' },
-    { id: 'duplicates', glyph: '集', labelKey: 'tabDuplicates', badge: duplicatesCount },
-    { id: 'market', glyph: '市', labelKey: 'tabMarket', badge: dealsCount },
-    { id: 'wishlist', glyph: '★', labelKey: 'tabWishlist', badge: wishlistCount },
-    { id: 'boosters', glyph: '札', labelKey: 'tabBoosters' },
-    { id: 'settings', glyph: '設', labelKey: 'tabSettings' }
+  const tabs: Array<{ id: TabId; labelKey: string; badge?: number }> = [
+    { id: 'autopilot', labelKey: 'tabAutopilot' },
+    { id: 'duplicates', labelKey: 'tabDuplicates', badge: duplicatesCount },
+    { id: 'market', labelKey: 'tabMarket', badge: dealsCount },
+    { id: 'wishlist', labelKey: 'tabWishlist', badge: wishlistCount },
+    { id: 'boosters', labelKey: 'tabBoosters' },
+    { id: 'settings', labelKey: 'tabSettings' }
   ];
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -54,7 +54,6 @@ export const Navigation: React.FC<NavigationProps> = ({
             className={`tab-btn ${isActive ? 'is-active' : ''}`}
             onClick={() => onTabChange(tab.id)}
           >
-            <span className="k-glyph" aria-hidden="true">{tab.glyph}</span>
             <span className="tab-label">{t(tab.labelKey)}</span>
             {tab.badge !== undefined && tab.badge > 0 && (
               <span className="tab-badge">{tab.badge > 99 ? '99+' : tab.badge}</span>

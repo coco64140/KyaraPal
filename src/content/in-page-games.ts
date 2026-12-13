@@ -91,13 +91,10 @@ export function renderGamesBar(ctx: EnhancerContext): void {
 
   const left = document.createElement('div');
   left.className = 'km-inpage-bar__left';
-  const seal = document.createElement('span');
-  seal.className = 'km-inpage-bar__seal';
-  seal.textContent = '遊';
   const title = document.createElement('strong');
   title.className = 'km-inpage-bar__title';
   title.textContent = 'Salle de Jeux & Lot';
-  left.append(seal, title);
+  left.append(title);
 
   if (arcade) {
     left.append(

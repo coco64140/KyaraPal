@@ -1,4 +1,4 @@
-import type { AutopilotPullRecord, DashboardInput, WishlistItem } from '../../../src/types/kyara';
+import type { AutopilotPullRecord, DashboardInput, ResaleDeal, WishlistItem } from '../../../src/types/kyara';
 import type { CumulativeStats, JournalItem } from '../../../src/types/journal';
 import type { KyaraSettings } from '../../../src/types/settings';
 
@@ -51,6 +51,7 @@ export interface StoredData {
   kmBestPulls?: StoredBestPull[];
   kmJournal?: JournalItem[];
   kmCumulativeStats?: Partial<CumulativeStats> | null;
+  kmDeals?: ResaleDeal[];
   kmPinnedCards?: number[];
   kmWishlist?: Partial<WishlistItem>[];
   kmOwnedIds?: unknown[];
@@ -73,6 +74,7 @@ export interface AccountSnapshot {
   bestPulls: StoredBestPull[];
   journal: JournalItem[];
   cumulativeStats: Partial<CumulativeStats> | null;
+  deals?: ResaleDeal[];
   pinnedCards: number[];
   wishlist: Partial<WishlistItem>[];
   ownedIds?: number[];

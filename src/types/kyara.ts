@@ -18,6 +18,19 @@ export interface Flip {
   at: number;
 }
 
+/** Achat fait pour revendre, gardé avec sa vente dans `kmDeals` (le plus récent en premier). */
+export interface ResaleDeal {
+  id: string;
+  characterId: number;
+  name: string;
+  rarity?: Rarity;
+  paid: number;
+  target: number;
+  at: number;
+  soldAt?: number;
+  soldFor?: number;
+}
+
 /** Ligne de `/me/collection` (champs variables selon la route). */
 export interface CollectionEntry {
   [key: string]: unknown;

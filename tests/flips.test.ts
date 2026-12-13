@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome, mockLocks } from './chrome';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
-import type { DuplicateCard, Flip } from '../src/types/kyara';
+import type { DuplicateCard, Flip, ResaleDeal } from '../src/types/kyara';
 import { computeBreakEvenPrice, computeNetProceeds, computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 
@@ -10,6 +10,7 @@ vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
 vi.mock('../src/content/snapshot', () => ({ extractActiveListings: (m: { listings: unknown[] }) => m.listings }));
 vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric }));
 
+const bought = { characterId: 7, name: 'Card 7', rarity: 'E' as const, paid: 100, target: 180 };
 const flip: Flip = { qty: 1, paid: 100, target: 180, at: Date.now() };
 
 describe('copies available when one was bought for resale', () => {
@@ -48,7 +49,7 @@ describe('resale after a purchase', () => {
 
   it('records, sells the owned copy first and forgets the purchase once sold', async () => {
     const { loadFlips, recordFlip, settleFlip } = await import('../src/content/automation/flips');
-    await recordFlip(7, 100, 180);
+    await recordFlip(bought);
     mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
       if (path.startsWith('/me/collection')) return [{ characterId: 7, qty: 2, resaleLocked: true }, { characterId: 8, qty: 3 }];
       if (path === '/me/market') return { listings: [] };
@@ -68,13 +69,32 @@ describe('resale after a purchase', () => {
     const sales = mocks.api.mock.calls.filter(([p, o]) => p === '/market/listings' && o?.method === 'POST');
     expect(sales.map(([, o]) => [o.body.characterId, o.body.price])).toEqual([[7, 180]]);
 
-    await settleFlip(7);
+    await settleFlip(7, 180);
     expect((await loadFlips()).size).toBe(0);
+  });
+
+  it('keeps each purchase with its own sale, oldest first, including those saved by the previous version', async () => {
+    const { chrome, data } = mockChrome({ kmFlips: { 7: { ...flip, paid: 90 } } });
+    const { loadFlips, recordFlip, settleFlip } = await import('../src/content/automation/flips');
+    await recordFlip(bought);
+    expect((await loadFlips()).get(7)).toMatchObject({ qty: 2, paid: 100 });
+    await settleFlip(7, 200);
+    expect(data.kmDeals).toEqual([
+      expect.objectContaining({ ...bought }),
+      expect.objectContaining({ paid: 90, soldFor: 200, soldAt: expect.any(Number) })
+    ]);
+    expect((data.kmDeals as ResaleDeal[])[0].soldAt).toBeUndefined();
+    expect((await loadFlips()).get(7)?.qty).toBe(1);
+    await settleFlip(99, 10);
+    expect(data.kmDeals).toHaveLength(2);
+    // A card that never sells stops being reserved after 30 days, but stays in the history.
+    expect((await loadFlips(Date.now() + 31 * 86_400_000)).size).toBe(0);
+    expect(chrome.storage.local.set).toHaveBeenCalled();
   });
 
   it('waits before trying again when Kyara refuses the sale', async () => {
     const { recordFlip } = await import('../src/content/automation/flips');
-    await recordFlip(7, 100, 180);
+    await recordFlip(bought);
     mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
       if (path.startsWith('/me/collection')) return [{ characterId: 7, qty: 2 }];
       if (path === '/me/market') return { listings: [] };

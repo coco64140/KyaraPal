@@ -29,6 +29,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Menu de droite et fenêtre Kyara repensés (desktop) : chaque réglage n'existe plus qu'à un endroit, dans une page par thème (Boosters, Vente, Recyclage, Achats, Jeux et récompenses, Général), enregistré aussitôt. Le site s'affiche en pleine largeur, avec un bouton Outils (doublons, marché, envies, boosters) et l'interrupteur du pilote dans le bandeau. Les profils Prudent et Complet et le mode Jeu libre disparaissent au profit des interrupteurs.
 - Couleurs porteuses de sens : bleu pour l'endroit où l'on est et l'action principale, vert pour ce qui tourne ou rapporte, orange pour ce qui demande une action. Bandeau « À regarder » sur l'écran Comptes (connexion à faire, réserve de boosters pleine). Contrastes calculés pour les deux thèmes : 4,5 pour les textes de couleur, 3 pour les interrupteurs et les bords de champs.
 - Bonnes affaires sur une carte déjà possédée : l'exemplaire acheté est verrouillé par Kyara, donc l'ancien est mis en vente aussitôt, au moins au prix de revente prévu à l'achat et jamais à perte. Les deux sont exclus du recyclage et des échanges jusqu'à la vente (30 jours au plus). À confirmer sur le vrai site : la façon dont Kyara signale le verrou.
+- Écran Affaires : chaque carte achetée pour être revendue, suivie jusqu'à sa vente, avec le gain réel, le chakra immobilisé et le gain par rareté. Les ventes faites pendant que l'appli est fermée sont retrouvées au démarrage.
 
 ## Avant la première release
 

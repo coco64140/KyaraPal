@@ -18,6 +18,7 @@ import { AccountSettings, type SettingsSection } from './AccountSettings';
 import { AccountsView } from './AccountsView';
 import { ActivityPanel, type ActivityView } from './ActivityPanel';
 import { CollectionsPanel } from './CollectionsPanel';
+import { DealsPanel } from './DealsPanel';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { UpdateOverlay } from './UpdateOverlay';
@@ -405,6 +406,8 @@ export const App: React.FC = () => {
             onRunAutoTrades={() => void window.kyaraDesktop.runAutoTrades()}
             onInspectCard={setInspectedCard}
           />
+        ) : activeTab === 'deals' ? (
+          <DealsPanel accounts={data.accounts} />
         ) : (
           <ActivityPanel
             accounts={data.accounts}

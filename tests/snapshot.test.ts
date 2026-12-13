@@ -61,6 +61,20 @@ describe('snapshot integrity', () => {
     expect(mocks.sale).toHaveBeenCalledWith('b', expect.objectContaining({ price: 100 }));
   });
 
+  it('finds at startup what sold while the app was closed, even once the listing has ended', async () => {
+    const { data } = mockChrome();
+    market = { listings: [{ id: 'a', characterId: 1, status: 'active', price: 100, endsAt: new Date(Date.now() + 60).toISOString() }] };
+    await (await import('../src/content/snapshot')).refreshDashboardSnapshot();
+    expect(data.kmLiveListings).toMatchObject({ accountId: '1' });
+    vi.resetModules();
+    await new Promise((resolve) => setTimeout(resolve, 70));
+    const original = mocks.api.getMockImplementation()!;
+    mocks.api.mockImplementation(async (path) => path === '/market/listings/a' ? { status: 'sold' } : original(path));
+    await (await import('../src/content/snapshot')).refreshDashboardSnapshot();
+    expect(mocks.sale).toHaveBeenCalledWith('a', expect.objectContaining({ price: 100 }));
+    expect(data.kmLiveListings).toMatchObject({ items: [] });
+  });
+
   it('treats an unlinked guest Kyara session as unauthenticated instead of activating autopilot', async () => {
     const { data } = mockChrome();
     mocks.api.mockImplementation(async (path) => {

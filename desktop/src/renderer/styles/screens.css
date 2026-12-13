@@ -133,6 +133,16 @@
 .shared { margin-top: 12px; }
 .chart__axis { display: flex; justify-content: space-between; margin-top: 6px; }
 
+/* Affaires */
+.deals { width: 100%; border-collapse: collapse; }
+.deals th, .deals td { padding: 10px 0 10px 16px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; font-weight: 400; }
+.deals th:first-child { padding-left: 0; }
+.deals th:nth-child(-n+2), .deals td:nth-child(2) { text-align: left; }
+.deals thead th { padding-block: 0 6px; color: var(--ink-3); font-size: 13px; }
+.deals td { white-space: nowrap; }
+.deals .sub { display: block; }
+.deals .sub.warn { color: var(--warn); }
+
 /* Site Kyara intégré */
 .site { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
 .site__help { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }

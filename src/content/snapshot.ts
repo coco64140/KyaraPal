@@ -20,7 +20,7 @@ import { yieldIfNeeded } from '../lib/analytics/fees';
 import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
-import type { CatalogItem, PriceInfo } from './types';
+import type { ActiveListingInfo, CatalogItem, PriceInfo } from './types';
 import type { ApiListing, CollectionEntry, DashboardState, DuplicateCard, MarketDeal, MarketListing, ProfitableTrade, WishlistItem } from '../types/kyara';
 import type { PackState, PackUser, RawPack } from '../lib/analytics/boosters';
 import type { ServerRebirth } from '../lib/analytics/renaissance';
@@ -162,6 +162,9 @@ export interface RefreshSnapshotOptions {
 let inFlight: Promise<DashboardState> | null = null;
 let inFlightOptions: RefreshSnapshotOptions = { forcePrices: false, scanMarketDeals: false };
 let accountId: string | null = null;
+let savedListings = '';
+/** Listings seen last time: what sold while the app was closed is found by comparing with them at startup. */
+const LISTINGS_KEY = 'kmLiveListings';
 
 export function refreshDashboardSnapshot(options: RefreshSnapshotOptions = {}): Promise<DashboardState> {
   if (inFlight) {
@@ -239,8 +242,13 @@ async function buildDashboardSnapshot({
     throw new Error('Synchronisation incomplète : collection ou annonces indisponibles.');
   }
   if (accountId !== String(me.id)) {
+    const isStartup = accountId === null;
     accountId = String(me.id);
-    state.previousActiveListings.clear();
+    if (!isStartup) state.previousActiveListings.clear();
+    const saved = (await chrome.storage.local.get(LISTINGS_KEY))[LISTINGS_KEY] as { accountId?: string; items?: Array<[string, ActiveListingInfo]> } | undefined;
+    if (saved?.accountId === accountId) {
+      for (const [id, info] of saved.items || []) if (!state.previousActiveListings.has(id)) state.previousActiveListings.set(id, info);
+    }
   }
 
   const packState = bootstrap?.packs || null;
@@ -255,8 +263,7 @@ async function buildDashboardSnapshot({
   // Listings that vanished are checked together: each one is either sold, cancelled or expired.
   const vanished = [...state.previousActiveListings.entries()].filter(([oldId]) => !currentIds.has(oldId));
   const verdicts = await mapLimit(vanished, 4, async ([oldId, oldInfo]) => {
-    const expired = oldInfo.endsAt && Date.parse(oldInfo.endsAt) <= now;
-    const listing = !expired ? await kyaraApi<{ status?: string } | null>(`/market/listings/${encodeURIComponent(oldId)}`).catch(() => null) : null;
+    const listing = await kyaraApi<{ status?: string } | null>(`/market/listings/${encodeURIComponent(oldId)}`).catch(() => null);
     return { oldId, oldInfo, sold: listing?.status === 'sold' };
   });
   for (const verdict of verdicts) {
@@ -265,7 +272,7 @@ async function buildDashboardSnapshot({
     const net = computeNetProceeds(oldInfo.price);
     if (await recordConfirmedSale(oldId, oldInfo)) {
       await clearRepriceHint(oldInfo.characterId).catch(() => {});
-      await settleFlip(oldInfo.characterId).catch(() => {});
+      await settleFlip(oldInfo.characterId, oldInfo.price).catch(() => {});
       notifyDesktop('Carte vendue sur Kyara !', `${oldInfo.name} vendue pour ${oldInfo.price} ◆ (+${net} ◆ net)`, 'km-sold');
     }
   }
@@ -281,6 +288,12 @@ async function buildDashboardSnapshot({
       }
     ])
   );
+
+  const liveListings = { accountId, items: [...state.previousActiveListings] };
+  if (JSON.stringify(liveListings) !== savedListings) {
+    await chrome.storage.local.set({ [LISTINGS_KEY]: liveListings });
+    savedListings = JSON.stringify(liveListings);
+  }
 
   const activeQtyByChar = new Map<number, number>();
   for (const l of activeListings) {

@@ -341,7 +341,7 @@ export async function executeAutoBuy(
       const wasUnowned = !ownedSet.has(deal.characterId);
       ownedSet.add(deal.characterId);
       if (!wasUnowned && deal.targetResalePrice) {
-        await recordFlip(deal.characterId, freshPrice, deal.targetResalePrice);
+        await recordFlip({ characterId: deal.characterId, name: deal.name, rarity: deal.rarity, paid: freshPrice, target: deal.targetResalePrice });
         resellable += 1;
       }
       if (wasUnowned) {

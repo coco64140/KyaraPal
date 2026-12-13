@@ -260,7 +260,7 @@ export function setupMessageListener(): () => void {
           const deal = kmDashboard?.deals?.find((d) => String(d.listingId) === String(listingId));
           await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
           if (deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice) {
-            await recordFlip(deal.characterId, actualPrice, deal.targetResalePrice);
+            await recordFlip({ characterId: deal.characterId, name: deal.name, rarity: deal.rarity, paid: actualPrice, target: deal.targetResalePrice });
           }
           await appendJournal('buy', `Achat direct : ${name} achetée pour ${price} ◆`);
           const dashboard = await refreshAfterAction({ forcePrices: false, scanMarketDeals: true });

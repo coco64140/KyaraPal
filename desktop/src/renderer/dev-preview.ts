@@ -73,7 +73,7 @@ function makeAccount(
             sellableDuplicatesCount: 8,
             sellableNetTotal: 340
           },
-          activeListings: new Array(6).fill({}),
+          activeListings: [{ characterId: 301, price: 330 }, ...new Array(5).fill({})],
           duplicates: Object.entries(opts.ownedCounts).map(([cid, qty]) => ({
             characterId: Number(cid),
             spare: Math.max(0, qty - 1)
@@ -172,6 +172,15 @@ function makeAccount(
             return { hourTs, salesChakra, recycleChakra, totalChakra: salesChakra + recycleChakra };
           })
         },
+    deals: id === 'acc-1'
+      ? [
+          { id: 'd1', characterId: 202, name: 'Mikasa Ackerman', rarity: 'L', paid: 180, target: 279, at: now - 3_600_000 },
+          { id: 'd2', characterId: 204, name: 'Armin Arlert', rarity: 'E', paid: 40, target: 66, at: now - 90_000_000, soldAt: now - 7_200_000, soldFor: 68 },
+          { id: 'd3', characterId: 205, name: 'Erwin Smith', rarity: 'R', paid: 24, target: 35, at: now - 180_000_000, soldAt: now - 86_400_000, soldFor: 22 }
+        ]
+      : id === 'acc-2'
+        ? [{ id: 'd4', characterId: 301, name: 'Denji', rarity: 'L', paid: 210, target: 320, at: now - 10_800_000 }]
+        : [],
     pinnedCards: [],
     wishlist: [],
     ownedIds: opts.ownedIds,

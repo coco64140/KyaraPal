@@ -124,5 +124,10 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
     expect(listings()[0].body).toMatchObject({ characterId: 3, type: 'fixed' });
     expect((listings()[0].body as { price: number }).price).toBeGreaterThan(200);
     expect(ctx.run.fake.writes.filter((w) => w.path.endsWith('/recycle'))).toEqual([]);
+
+    // The purchase shows up in the Affaires screen with what it cost.
+    await ctx.shell.evaluate((id) => window.kyaraDesktop.updateAccount(id, { mode: 'silent' }), ctx.accountId);
+    await ctx.shell.getByRole('tab', { name: 'Affaires' }).click();
+    await expect(ctx.shell.getByRole('row', { name: /Gamma/ })).toContainText(/100\s◆/);
   });
 });

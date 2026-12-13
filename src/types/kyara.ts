@@ -412,6 +412,8 @@ export interface DashboardState {
   bestPulls?: AutopilotPullRecord[];
   renaissance?: RenaissanceSummary;
   seriesProgress?: SeriesProgress[];
+  /** Progress of the series chosen as goal, finished or not. */
+  goalSeries?: SeriesProgress;
   marketWatch?: MarketWatchTelemetry;
   arcade?: ArcadeSummary | null;
   updatedAt?: number;

@@ -4,6 +4,7 @@ import * as cacheModule from './cache';
 import { state, loadSettings } from './state';
 import { recordConfirmedSale, rehydrateStoredBestPulls } from './journal';
 import { clearRepriceHint } from './automation/reprice';
+import { missingInSeries } from './automation/goal';
 import { loadFlips, settleFlip, withFlip } from './automation/flips';
 import { mapLimit } from '../lib/concurrency';
 import { notifyDesktop } from './utils';
@@ -21,7 +22,7 @@ import { DEFAULT_RECYCLE_VALUES, RARITIES, RARITY_PRICE_FLOORS } from '../lib/an
 import { buildUnauthenticatedSnapshot, isGuestKyaraAccount } from './account-auth';
 import type { Rarity } from '../types/kyara';
 import type { ActiveListingInfo, CatalogItem, PriceInfo } from './types';
-import type { ApiListing, CollectionEntry, DashboardState, DuplicateCard, MarketDeal, MarketListing, ProfitableTrade, WishlistItem } from '../types/kyara';
+import type { ApiListing, CollectionEntry, DashboardState, DuplicateCard, MarketDeal, MarketListing, ProfitableTrade, SeriesProgress, WishlistItem } from '../types/kyara';
 import type { PackState, PackUser, RawPack } from '../lib/analytics/boosters';
 import type { ServerRebirth } from '../lib/analytics/renaissance';
 import type { StoredPull } from './types';
@@ -338,7 +339,9 @@ async function buildDashboardSnapshot({
   for (const l of activeListings) addId(l?.character?.id ?? l?.characterId);
 
   const primaryIds = Array.from(primarySet);
-  const priorityMissingIds = collectPriorityMissingIds(catalogById, ownedSet, primarySet, 600);
+  const { goal } = state.currentSettings;
+  const goalMissingIds = goal?.kind === 'series' ? missingInSeries(goal.series) ?? [] : [];
+  const priorityMissingIds = [...new Set([...goalMissingIds, ...collectPriorityMissingIds(catalogById, ownedSet, primarySet, 600)])];
   const fallbackDetailIds = buildFallbackDetailIds(bestPullsList, activeListings, ownedSet, wishlistList, catalogById, runtimeCache.collectionPrices);
   const safeExport = <T>(read: () => T): T | undefined => {
     try { return read(); } catch { return undefined; }
@@ -456,13 +459,23 @@ async function buildDashboardSnapshot({
     (validRebirth || bootstrap?.rebirth || bootstrap?.renaissance || config?.rebirth || null) as ServerRebirth | null,
     { boostersOpened: me.boostersOpened ?? 0, activeListings, collection, recycleMap }
   );
-  const seriesProgress = computeSeriesProgress(
+  const allSeries = computeSeriesProgress(
     catalogById,
     ownedSet,
     runtimeCache.collectionPrices,
-    25,
+    Infinity,
     runtimeCache.rarityAvgPrices
   );
+  const seriesProgress = allSeries.slice(0, 25);
+  let goalSeries: SeriesProgress | undefined;
+  if (goal?.kind === 'series') {
+    goalSeries = allSeries.find((s) => s.series === goal.series);
+    const total = [...catalogById.values()].filter((c) => String(c?.series || '').trim() === goal.series).length;
+    // A finished series is left out of the progress list.
+    if (!goalSeries && total > 0 && goalMissingIds.length === 0) {
+      goalSeries = { series: goal.series, owned: total, total, missingCount: 0, completionPct: 100, estimatedCostToComplete: 0, missingCards: [] };
+    }
+  }
   const rarityBreakdown = Object.fromEntries(
     RARITIES.map((r) => [
       r,
@@ -508,6 +521,7 @@ async function buildDashboardSnapshot({
     },
     renaissance,
     seriesProgress,
+    ...(goalSeries ? { goalSeries } : {}),
     activeListings: activeListings.map((l): MarketListing => ({
       id: l.id as string,
       characterId: Number(l.character?.id ?? l.characterId),

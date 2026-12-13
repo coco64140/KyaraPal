@@ -87,6 +87,10 @@ test('le site prend toute la largeur et les outils se placent à côté, au thè
   await expect.poll(() => theme(panel)).toBe('light');
   await expect(panel.getByRole('tab', { name: 'Doublons' })).toBeVisible();
   await expect(panel.getByRole('tab', { name: 'Réglages' })).toHaveCount(0);
+  // These two live in the Objectifs screen.
+  await panel.getByRole('tab', { name: 'Marché' }).click();
+  await expect(panel.getByRole('tab', { name: 'Achat groupé' })).toBeVisible();
+  await expect(panel.getByRole('tab', { name: /Renaissance|Finir une série/ })).toHaveCount(0);
 
   await shell.getByRole('switch', { name: /^Pilote de/ }).click();
   await expect.poll(async () => (await desktopState(shell)).accounts[0].settings.masterEnabled).toBe(false);

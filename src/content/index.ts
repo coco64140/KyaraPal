@@ -10,7 +10,7 @@ import { setupMessageListener } from './messages';
 import { setupOverlayListeners } from './overlay';
 import { setupInPageEnhancer } from './in-page-enhancer';
 import { recordBestPulls } from './journal';
-import { normalizeSettings } from '../types/settings';
+import { isMarketBuyEnabled, pilotSettings } from '../types/settings';
 import { setLanguage } from '../lib/i18n';
 
 async function resolvePackDisplayName(packId?: string, detail?: PullDetail): Promise<string> {
@@ -91,17 +91,13 @@ function initKyaraPal(): void {
   const ownsLoopTimer = !isAndroidMobile && !isDesktopDriven;
   const onStorage = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
     if (areaName === 'local' && changes.settings?.newValue) {
-      state.currentSettings = normalizeSettings(changes.settings.newValue);
+      state.currentSettings = pilotSettings(changes.settings.newValue);
       setLanguage(state.currentSettings.language);
       updateFloatingHud();
       if (ownsLoopTimer) {
         restartLoopTimer(() => runAutomationCycle({ manual: false }));
       }
-      const s = state.currentSettings;
-      if (
-        s.masterEnabled &&
-        (s.autoBuyFlipEnabled || s.autoMarketEnabled || s.autoBuyMissingEnabled || s.wishlistAutoBuyEnabled || s.renaissanceFocusEnabled)
-      ) {
+      if (state.currentSettings.masterEnabled && isMarketBuyEnabled(state.currentSettings)) {
         void runMarketWatchTick({ manual: false });
       }
     }

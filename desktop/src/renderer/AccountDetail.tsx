@@ -6,6 +6,7 @@ import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import type { SettingsSection } from './AccountSettings';
 import { extractAccountMetrics } from './dashboard-metrics';
+import { goalLabel } from './goals-report';
 import { chakra, clock, Menu, num, pct, plural, Switch } from './ui';
 import { useLiveCountdown } from './useGameFeel';
 
@@ -74,7 +75,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
       id: 'recycle', label: 'Recyclage', key: 'autoRecycleEnabled', on: s.autoRecycleEnabled,
       now: m.recyclableCount > 0 ? `${plural(m.recyclableCount, 'carte')} à recycler` : 'Rien à recycler'
     },
-    { id: 'buy', label: 'Achats', now: buys > 0 ? `${plural(buys, 'achat automatique', 'achats automatiques')}, garde ${chakra(s.autoMarketReserveChakra)}` : 'Aucun achat automatique' },
+    { id: 'buy', label: 'Achats', now: s.goal ? `Objectif : ${goalLabel(s.goal)}` : buys > 0 ? `${plural(buys, 'achat automatique', 'achats automatiques')}, garde ${chakra(s.autoMarketReserveChakra)}` : 'Aucun achat automatique' },
     {
       id: 'games', label: 'Jeux et récompenses', key: 'autoGamesEnabled', on: s.autoGamesEnabled,
       now: snap.gamesTabOpen ? 'Partie en cours' : `${m.ticketsToday} tickets sur ${m.ticketsDayCap} aujourd'hui`
@@ -135,7 +136,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
                 return (
                 <div key={t.id} className="theme">
                   <button type="button" className="theme__open" aria-label={`Régler : ${t.label}`} onClick={() => onOpenSettings(t.id)}>
-                    <Icon size={18} aria-hidden="true" className={`theme__icon ${s.masterEnabled && (t.on || (t.id === 'buy' && buys > 0)) ? 'is-on' : ''}`} />
+                    <Icon size={18} aria-hidden="true" className={`theme__icon ${s.masterEnabled && (t.on || (t.id === 'buy' && (buys > 0 || s.goal))) ? 'is-on' : ''}`} />
                     <span className="grow">
                       {t.label}
                       <span className={`sub cut ${t.warn && t.on ? 'warn' : ''}`}>{t.key && !t.on ? 'Éteint' : t.now}</span>

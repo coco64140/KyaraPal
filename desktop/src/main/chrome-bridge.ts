@@ -3,7 +3,7 @@ import type { WebContents } from 'electron';
 import type { AccountStore, StorageArea } from './accounts';
 import { planNextDispatch, type ScheduledTask } from './scheduler';
 import type { ArcadeSummary } from '../../../src/types/kyara';
-import type { KyaraSettings } from '../../../src/types/settings';
+import { isMarketBuyEnabled, pilotSettings, type KyaraSettings } from '../../../src/types/settings';
 
 const GAMES_COOLDOWN_MS = 3 * 60 * 1000;
 /** Same pace as the extension's own market watcher (src/content/automation/market-watcher.ts). */
@@ -31,15 +31,7 @@ interface RuntimeMessage {
   [key: string]: unknown;
 }
 
-function isAnyMarketBuyEnabled(settings: Partial<KyaraSettings> | undefined): boolean {
-  return Boolean(
-    settings?.autoBuyFlipEnabled ||
-      settings?.autoMarketEnabled ||
-      settings?.autoBuyMissingEnabled ||
-      settings?.wishlistAutoBuyEnabled ||
-      settings?.renaissanceFocusEnabled
-  );
-}
+const isAnyMarketBuyEnabled = (settings: Partial<KyaraSettings> | undefined): boolean => isMarketBuyEnabled(pilotSettings(settings));
 
 export function isArcadeDoneOrBlocked(arcade: ArcadeState | null | undefined): boolean {
   if (!arcade) return false;

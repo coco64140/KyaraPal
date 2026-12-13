@@ -17,6 +17,8 @@ export interface BatchBuyRequest {
   listingIds?: string[];
   characterIds?: number[];
   ignoreReserve?: boolean;
+  /** Bought for a goal: nobody checks the prices, so each card must be near its usual one. */
+  goalSeries?: string;
 }
 
 export interface BatchBuyResult {
@@ -55,6 +57,13 @@ function buildOwnedSet(rawColl: unknown): Set<number> {
     if (Number.isFinite(cid) && Number(entry?.qty) > 0) owned.add(cid);
   }
   return owned;
+}
+
+/** At most 10 % above the usual price. A card without a known price is left alone. */
+function isFairPrice(item: BatchMissingPreviewItem): boolean {
+  const known = runtimeCache.collectionPrices.get(item.characterId);
+  const usual = Number(known?.median7d ?? known?.median30d ?? known?.lastPrice);
+  return usual > 0 && item.price <= Math.ceil(usual * 1.1);
 }
 
 export async function previewBatchMissingBuy(req: BatchBuyRequest): Promise<BatchMissingPreview> {
@@ -256,6 +265,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     if (boughtCount >= qty) break;
     if (isInterrupted()) { stoppedReason = 'Opération interrompue'; break; }
     if (ownedSet.has(item.characterId) || item.price > maxUnitPrice) continue;
+    if (req.goalSeries && !isFairPrice(item)) continue;
     if ((stoppedReason = checkBudget(item.price))) break;
 
     let freshPrice = item.price;
@@ -311,7 +321,10 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     stoppedReason = lastErrorMsg;
   }
 
+  if (req.goalSeries && boughtCount === 0) {
+    return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
+  }
   const prefix = state.currentSettings.dryRun ? '[SIMULATION] ' : '';
-  await appendJournal('buy', `${prefix}Achat par lot [${req.rarity}] : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`);
+  await appendJournal('buy', `${prefix}${req.goalSeries ? `Objectif « ${req.goalSeries} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`);
   return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
 }

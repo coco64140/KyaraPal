@@ -19,6 +19,7 @@ import { AccountsView } from './AccountsView';
 import { ActivityPanel, type ActivityView } from './ActivityPanel';
 import { CollectionsPanel } from './CollectionsPanel';
 import { DealsPanel } from './DealsPanel';
+import { GoalsPanel } from './GoalsPanel';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { UpdateOverlay } from './UpdateOverlay';
@@ -372,6 +373,7 @@ export const App: React.FC = () => {
             onSelect={(id) => void window.kyaraDesktop.selectAccount(id)}
             onPatch={(patch) => patchSettings(selected.account.id, patch)}
             onRun={(action) => runAction(selected.account.id, action)}
+            onOpenGoals={() => goToTab('goals')}
             onClose={closeSettings}
           />
         ) : activeTab === 'accounts' ? (
@@ -388,6 +390,10 @@ export const App: React.FC = () => {
             onRun={runAction}
             onOpenSettings={setSettingsSection}
             onInspectCard={setInspectedCard}
+            onOpenGoals={(id) => {
+              void window.kyaraDesktop.selectAccount(id);
+              goToTab('goals');
+            }}
             onOpenActivity={() => {
               setActivityView('cards');
               setActiveTab('activity');
@@ -408,6 +414,16 @@ export const App: React.FC = () => {
           />
         ) : activeTab === 'deals' ? (
           <DealsPanel accounts={data.accounts} />
+        ) : activeTab === 'goals' ? (
+          <GoalsPanel
+            accounts={data.accounts}
+            snap={selected}
+            onSelect={(id) => void window.kyaraDesktop.selectAccount(id)}
+            onPatch={(patch) => patchSettings(selected.account.id, patch)}
+            onRefresh={() => void window.kyaraDesktop.sendAccountCommand(selected.account.id, { type: 'km:cmd:refresh' })}
+            onRun={(action) => runAction(selected.account.id, action)}
+            onLoadCatalog={() => window.kyaraDesktop.getCatalog()}
+          />
         ) : (
           <ActivityPanel
             accounts={data.accounts}

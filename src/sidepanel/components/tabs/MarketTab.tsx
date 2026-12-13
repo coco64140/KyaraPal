@@ -8,6 +8,7 @@ import { BatchBuyPanel } from '../market/BatchBuyPanel';
 import { SeriesSniperPanel } from '../market/SeriesSniperPanel';
 import { BuyOrdersPanel } from '../market/BuyOrdersPanel';
 import { t } from '../../../lib/i18n';
+import { isDesktopApp } from '../../../lib/platform';
 import { sendCommand } from '../../hooks/useDashboard';
 
 export interface MarketTabProps {
@@ -190,7 +191,7 @@ export const MarketTab: React.FC<MarketTabProps> = ({
           ['orders', "Offres d'achat"],
           ['trades', 'Échanges'],
           ['renaissance', 'Renaissance']
-        ] as Array<[MarketSubTab, string]>).map(([key, label]) => (
+        ] as Array<[MarketSubTab, string]>).filter(([key]) => !isDesktopApp() || (key !== 'series' && key !== 'renaissance')).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={subTab === key} className={`market-subtab ${subTab === key ? 'is-active' : ''}`} onClick={() => setSubTab(key)}>
             {label}
           </button>

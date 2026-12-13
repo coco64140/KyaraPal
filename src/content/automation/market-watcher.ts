@@ -1,4 +1,5 @@
 import type { DashboardState } from '../../types/kyara';
+import { isMarketBuyEnabled } from '../../types/settings';
 import { errorText } from '../errors';
 import { state } from '../state';
 import { executeAutoBuy } from './auto-buy';
@@ -7,16 +8,7 @@ import { sellAfterPurchase } from './cycle';
 export const MARKET_WATCH_INTERVAL_MS = 6_000;
 let lastAutoTickAt = 0;
 
-function isAnyMarketBuyEnabled(): boolean {
-  const s = state.currentSettings;
-  return Boolean(
-    s.autoBuyFlipEnabled ||
-    s.autoMarketEnabled ||
-    s.autoBuyMissingEnabled ||
-    s.wishlistAutoBuyEnabled ||
-    s.renaissanceFocusEnabled
-  );
-}
+const isAnyMarketBuyEnabled = (): boolean => isMarketBuyEnabled(state.currentSettings);
 
 /** Runs one market watcher scan & auto-buy tick in its own non-blocking lane (never blocks UI clicks). */
 export async function runMarketWatchTick({ manual = false } = {}): Promise<{

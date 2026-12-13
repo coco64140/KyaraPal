@@ -3,12 +3,13 @@ import type { UpdaterStatus } from '../shared/types';
 import { UpdateTopbarPill } from './UpdateOverlay';
 import { Menu, type MenuItem } from './ui';
 
-export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals';
+export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals' | 'goals';
 export const MAIN_TABS: Array<[MainTab, string]> = [
   ['accounts', 'Comptes'],
   ['collections', 'Collection'],
   ['activity', 'Activité'],
-  ['deals', 'Affaires']
+  ['deals', 'Affaires'],
+  ['goals', 'Objectifs']
 ];
 
 interface TopbarProps {

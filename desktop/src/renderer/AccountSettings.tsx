@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/types/settings
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { ActionButton, isAdventSeason } from './AccountDetail';
+import { goalLabel } from './goals-report';
 import { Dialog, RARITY_NAMES, Seg, Switch } from './ui';
 
 export type SettingsSection = 'boosters' | 'sell' | 'recycle' | 'buy' | 'games' | 'general';
@@ -46,7 +47,7 @@ const Row: React.FC<{ label: string; hint?: string; children: React.ReactNode }>
 );
 
 /** Saves when the field is left or Enter is pressed, so a half-typed number never reaches the pilot. */
-const NumberField: React.FC<{
+export const NumberField: React.FC<{
   label: string; value: number; min: number; max: number; unit?: string; disabled?: boolean; onSave: (n: number) => void;
 }> = ({ label, value, min, max, unit, disabled, onSave }) => {
   const [draft, setDraft] = useState(String(value));
@@ -73,7 +74,7 @@ const NumberField: React.FC<{
   );
 };
 
-const Rarities: React.FC<{ label: string; allowed: string; value: string[]; onChange: (next: Rarity[]) => void }> = ({ label, allowed, value, onChange }) => (
+export const Rarities: React.FC<{ label: string; allowed: string; value: string[]; onChange: (next: Rarity[]) => void }> = ({ label, allowed, value, onChange }) => (
   <div className="picks" role="group" aria-label={label}>
     {RARITY_NAMES.filter(([id]) => allowed.includes(id)).map(([id, name]) => (
       <label key={id} className="check">
@@ -96,12 +97,13 @@ interface AccountSettingsProps {
   onSelect: (id: string) => void;
   onPatch: (patch: Partial<KyaraSettings>) => void;
   onRun: (action: AccountAction) => Promise<string>;
+  onOpenGoals: () => void;
   onClose: () => void;
 }
 
 /** Every setting of one account, one theme at a time. Each change is saved at once. */
 export const AccountSettings: React.FC<AccountSettingsProps> = ({
-  accounts, snap, section, modalOpen, onSection, onSelect, onPatch, onRun, onClose
+  accounts, snap, section, modalOpen, onSection, onSelect, onPatch, onRun, onOpenGoals, onClose
 }) => {
   const s = normalizeSettings(snap.settings);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -260,12 +262,18 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
           {section === 'buy' && (
             <>
               {number('autoMarketReserveChakra', 'Chakra à ne jamais dépenser', 0, 50000, '◆', 'Le pilote arrête d\'acheter quand ton solde atteint ce montant.')}
-              {toggle('autoMarketEnabled', 'Acheter pour revendre', 'Prend les annonces sous leur prix habituel, puis les remet en vente.')}
-              {toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
-              {toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
-              {toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}
-              {s.renaissanceFocusEnabled && (
-                <Row label="Raretés à compléter pour la renaissance" hint="Les objectifs par rareté se règlent dans les outils, sur la page Kyara.">
+              {s.goal && (
+                <div className="notice notice--info">
+                  <span className="grow">Objectif en cours : {goalLabel(s.goal)}. Les autres achats automatiques reprendront à la fin.</span>
+                  <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
+                </div>
+              )}
+              {(!s.goal || s.goal.kind === 'chakra') && toggle('autoMarketEnabled', 'Acheter pour revendre', 'Prend les annonces sous leur prix habituel, puis les remet en vente.')}
+              {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
+              {!s.goal && toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
+              {!s.goal && toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}
+              {!s.goal && s.renaissanceFocusEnabled && (
+                <Row label="Raretés à compléter pour la renaissance" hint="Les objectifs par rareté se règlent dans l'écran Objectifs, une fois la renaissance choisie.">
                   <Rarities
                     label="Raretés à compléter pour la renaissance" allowed="CUREML" value={s.renaissanceTargetRarities || []}
                     onChange={(next) => next.length > 0 && onPatch({ renaissanceTargetRarities: next })}

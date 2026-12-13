@@ -51,11 +51,11 @@ export const E2E_USER: FakeUser = {
 export const E2E_TOKEN = E2E_USER.token;
 
 export const CATALOG = [
-  { id: 1, name: 'Alpha', rarity: 'C' },
-  { id: 2, name: 'Beta', rarity: 'R' },
-  { id: 3, name: 'Gamma', rarity: 'L' },
-  { id: 4, name: 'Delta', rarity: 'C' },
-  { id: 5, name: 'Epsilon', rarity: 'E' }
+  { id: 1, name: 'Alpha', rarity: 'C', series: 'Saga' },
+  { id: 2, name: 'Beta', rarity: 'R', series: 'Saga' },
+  { id: 3, name: 'Gamma', rarity: 'L', series: 'Saga' },
+  { id: 4, name: 'Delta', rarity: 'C', series: 'Saga' },
+  { id: 5, name: 'Epsilon', rarity: 'E', series: 'Saga' }
 ];
 
 /** Every listing as the API returns it, with its card. */

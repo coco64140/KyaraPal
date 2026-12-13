@@ -1,4 +1,5 @@
 import type { DashboardInput } from '../../types/kyara';
+import { isMarketBuyEnabled } from '../../types/settings';
 import { kyaraApi } from '../api';
 import { errorCode, errorStatus, errorText } from '../errors';
 import { runtimeCache } from '../cache';
@@ -6,6 +7,7 @@ import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
 import { recordFlip } from './flips';
+import { buyGoalSeries } from './goal';
 import { notifyDesktop } from '../utils';
 import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
 import { evaluateDeal } from '../../lib/analytics/deals';
@@ -143,14 +145,10 @@ export async function executeAutoBuy(
   options: { manual?: boolean } = {}
 ): Promise<{ boughtCount: number; dealsFound: number; resellable?: number }> {
   const s = state.currentSettings;
-  const marketBuyEnabled = Boolean(
-    s.autoBuyFlipEnabled ||
-    s.autoMarketEnabled ||
-    s.autoBuyMissingEnabled ||
-    s.wishlistAutoBuyEnabled ||
-    s.renaissanceFocusEnabled
-  );
-  if (!marketBuyEnabled && !options.manual) {
+  if (s.goal?.kind === 'series') {
+    return { boughtCount: await buyGoalSeries(s.goal.series, Boolean(options.manual)), dealsFound: 0 };
+  }
+  if (!isMarketBuyEnabled(s) && !options.manual) {
     return { boughtCount: 0, dealsFound: 0 };
   }
 
@@ -281,7 +279,10 @@ export async function executeAutoBuy(
     const rarity = deal.rarity as Rarity;
     const rarityRemaining = remainingByRarity[rarity];
     const rarityStillNeededForRenaissance = rarityRemaining === undefined || rarityRemaining > 0;
-    const shouldBuyFlip = Boolean((s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip);
+    // While saving for a goal, only buy what can be resold at once: a card not owned yet would stay in the album.
+    const shouldBuyFlip = Boolean(
+      (s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip && (!s.goal || ownedSet.has(deal.characterId))
+    );
     const isRenaissanceBuy =
       Boolean(s.renaissanceFocusEnabled) &&
       (Boolean(deal.isRenaissanceNeed) || effectiveFocus.includes(rarity)) &&
@@ -395,7 +396,7 @@ export async function executeAutoBuy(
         ? `${deals.length} opportunité(s) analysée(s)`
         : 'Aucune opportunité sur ce scan';
   const marketWatch: MarketWatchTelemetry = {
-    active: Boolean(s.masterEnabled && marketBuyEnabled),
+    active: Boolean(s.masterEnabled && isMarketBuyEnabled(s)),
     lastScanAt: Date.now(),
     scannedListings,
     dealsFound: deals.length,

@@ -1,3 +1,4 @@
+import type { RenaissanceSummary } from '../../../src/types/kyara';
 import type { AccountSnapshot, CatalogCard, CatalogPayload, DesktopConfig, DesktopConfigPatch, DesktopStatePayload } from '../shared/types';
 
 const PREVIEW_CATALOG: CatalogCard[] = [
@@ -79,7 +80,24 @@ function makeAccount(
             spare: Math.max(0, qty - 1)
           })),
           deals: [{}, {}, {}],
-          renaissance: { overallPct: 68 },
+          renaissance: {
+            overallPct: 68, ready: false, estimatedRemainingCost: 6420, boostersOpened: 860, boostersTarget: 1500, blockingListingsCount: 4,
+            byRarity: Object.fromEntries((['C', 'U', 'R', 'E', 'L', 'M'] as const).map((rarity, i) => [rarity, {
+              rarity, owned: [1432, 1210, 690, 120, 14, 2][i], target: [1432, 1432, 1432, 505, 70, 10][i],
+              remainingForTarget: [0, 222, 742, 385, 56, 8][i], estimatedCostChakra: [0, 888, 4452, 6930, 6720, 4080][i]
+            }])) as unknown as RenaissanceSummary['byRarity']
+          },
+          seriesProgress: [
+            { series: 'Attack on Titan', owned: 4, total: 6, missingCount: 2, completionPct: 66.7, estimatedCostToComplete: 260 },
+            { series: 'Chainsaw Man', owned: 2, total: 4, missingCount: 2, completionPct: 50, estimatedCostToComplete: 1905 }
+          ],
+          goalSeries: {
+            series: 'Attack on Titan', owned: 4, total: 6, missingCount: 2, completionPct: 66.7, estimatedCostToComplete: 2260,
+            missingCards: [
+              { characterId: 206, name: 'Hange Zoe', rarity: 'U', estimatedPrice: 6 },
+              { characterId: 203, name: 'Levi Ackerman', rarity: 'L', estimatedPrice: 2254 }
+            ]
+          },
           arcade: {
             balance: 45,
             today: 24,

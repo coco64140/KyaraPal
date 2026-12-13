@@ -1,17 +1,19 @@
 import type { AccountSnapshot } from '../shared/types';
+import { buildGoalReport } from './goals-report';
 import { extractAccountMetrics } from './dashboard-metrics';
 
 export interface AttentionItem {
   accountId: string;
   title: string;
   detail: string;
-  action: 'connect' | 'resume';
+  action: 'connect' | 'resume' | 'goal';
 }
 
 /** What only the player can unblock, one line per account at most, logins first. */
 export function attentionItems(accounts: AccountSnapshot[]): AttentionItem[] {
   const logins: AttentionItem[] = [];
   const full: AttentionItem[] = [];
+  const goals: AttentionItem[] = [];
   for (const snap of accounts) {
     const { id: accountId, name } = snap.account;
     const m = extractAccountMetrics(snap);
@@ -27,7 +29,13 @@ export function attentionItems(accounts: AccountSnapshot[]): AttentionItem[] {
         title: `${name} : réserve de boosters pleine`,
         detail: 'Tu ne gagnes plus de boosters gratuits et le pilote est en pause.'
       });
+    } else if (buildGoalReport(snap)?.done) {
+      goals.push({
+        accountId, action: 'goal',
+        title: `${name} : objectif atteint`,
+        detail: 'Les autres achats automatiques restent en pause tant que tu n\'as pas choisi la suite.'
+      });
     }
   }
-  return [...logins, ...full];
+  return [...logins, ...full, ...goals];
 }

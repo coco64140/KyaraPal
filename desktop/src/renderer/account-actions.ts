@@ -1,7 +1,7 @@
 import type { CommandResponse } from '../../../src/types/messages';
 import { chakra, plural } from './ui';
 
-export type AccountAction = 'cycle' | 'boosters' | 'sell' | 'recycle' | 'buy' | 'games';
+export type AccountAction = 'cycle' | 'boosters' | 'sell' | 'recycle' | 'buy' | 'games' | 'unblock';
 
 export const ACTION_COMMANDS: Record<AccountAction, Record<string, unknown>> = {
   cycle: { type: 'km:cmd:run-cycle' },
@@ -9,7 +9,8 @@ export const ACTION_COMMANDS: Record<AccountAction, Record<string, unknown>> = {
   sell: { type: 'km:cmd:sell-now' },
   recycle: { type: 'km:cmd:recycle-now' },
   buy: { type: 'km:cmd:run-market-watch' },
-  games: { type: 'km:cmd:run-games-farm', manual: true }
+  games: { type: 'km:cmd:run-games-farm', manual: true },
+  unblock: { type: 'km:cmd:cancel-rebirth-blocking-listings' }
 };
 
 /** One plain sentence telling what a manual action changed. */
@@ -44,5 +45,7 @@ export function describeResult(action: AccountAction, res: Partial<CommandRespon
         [res.playedGames, 'partie jouée', 'parties jouées'],
         [res.ticketsEarned, 'ticket gagné', 'tickets gagnés']
       ], 'Les parties sont lancées.');
+    case 'unblock':
+      return list([[res.cancelledCount, 'annonce retirée', 'annonces retirées']], 'Aucune annonce à retirer.');
   }
 }

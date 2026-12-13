@@ -1,4 +1,5 @@
 import type { DashboardInput, DashboardState } from '../../types/kyara';
+import { isMarketBuyEnabled } from '../../types/settings';
 import { state, loadSettings } from '../state';
 import { appendJournal } from '../journal';
 import { refreshDashboardSnapshot } from '../snapshot';
@@ -186,14 +187,7 @@ async function executeCycle(manual: boolean): Promise<CycleResult> {
     }
 
     // Stage 3: Buying stage
-    const buyEnabled = Boolean(
-      settings.autoBuyFlipEnabled ||
-      settings.autoMarketEnabled ||
-      settings.autoBuyMissingEnabled ||
-      settings.wishlistAutoBuyEnabled ||
-      settings.renaissanceFocusEnabled
-    );
-    if (canContinue() && buyEnabled) {
+    if (canContinue() && isMarketBuyEnabled(settings)) {
       // Buying spends Chakra, so it starts from the balance left by the previous tasks.
       if (dirty) {
         dashboard = await refreshDashboardSnapshot({ forcePrices: false });

@@ -30,6 +30,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Couleurs porteuses de sens : bleu pour l'endroit où l'on est et l'action principale, vert pour ce qui tourne ou rapporte, orange pour ce qui demande une action. Bandeau « À regarder » sur l'écran Comptes (connexion à faire, réserve de boosters pleine). Contrastes calculés pour les deux thèmes : 4,5 pour les textes de couleur, 3 pour les interrupteurs et les bords de champs.
 - Bonnes affaires sur une carte déjà possédée : l'exemplaire acheté est verrouillé par Kyara, donc l'ancien est mis en vente aussitôt, au moins au prix de revente prévu à l'achat et jamais à perte. Les deux sont exclus du recyclage et des échanges jusqu'à la vente (30 jours au plus). À confirmer sur le vrai site : la façon dont Kyara signale le verrou.
 - Écran Affaires : chaque carte achetée pour être revendue, suivie jusqu'à sa vente, avec le gain réel, le chakra immobilisé et le gain par rareté. Les ventes faites pendant que l'appli est fermée sont retrouvées au démarrage.
+- Écran Objectifs : finir une série, préparer la renaissance ou réunir du chakra, avec ce qui manque, le coût et une date estimée. Le pilote met les autres achats en pause et achète lui-même les cartes de la série choisie, à un prix proche de l'habituel.
 
 ## Avant la première release
 

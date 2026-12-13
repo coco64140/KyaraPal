@@ -143,6 +143,25 @@
 .deals .sub { display: block; }
 .deals .sub.warn { color: var(--warn); }
 
+/* Objectifs */
+.goal { max-width: 760px; }
+.goal h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.goal__who { margin-bottom: 20px; }
+.goal__head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.goal__group { margin-top: 28px; }
+.goal__count { margin-top: 8px; color: var(--ink-2); }
+.goal__sub { margin-top: 28px; }
+.goal h2.goal__sub { margin-bottom: 12px; }
+.goal__eta { font-size: 24px; line-height: 1.25; font-weight: 600; }
+.goal__table { margin-top: 24px; }
+.goal__table td, .goal__table tbody th { vertical-align: middle; }
+.goal__table td:nth-child(2), .goal__table thead th:nth-child(2) { text-align: right; }
+.goal__table .opt__num { justify-content: flex-end; }
+.goal .config__act { margin-top: 0; }
+.prog--big { height: 8px; border-radius: 4px; }
+.prog i.is-goal { background: var(--acc); }
+.notice--info { margin: 12px 0; background: var(--acc-soft); box-shadow: inset 3px 0 var(--acc); }
+
 /* Site Kyara intégré */
 .site { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
 .site__help { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }

@@ -1,4 +1,4 @@
-import { KyaraSettings, DEFAULT_SETTINGS, normalizeSettings } from '../types/settings';
+import { KyaraSettings, DEFAULT_SETTINGS, pilotSettings } from '../types/settings';
 import { ActiveListingInfo, PullEventDetail } from './types';
 import { setLanguage } from '../lib/i18n';
 
@@ -25,7 +25,7 @@ export const state = {
 export async function loadSettings(): Promise<KyaraSettings> {
   try {
     const { settings } = (await chrome.storage.local.get('settings')) as { settings?: Partial<KyaraSettings> };
-    state.currentSettings = normalizeSettings(settings);
+    state.currentSettings = pilotSettings(settings);
     setLanguage(state.currentSettings.language || 'auto');
     if (!settings) {
       await chrome.storage.local.set({ settings: state.currentSettings });

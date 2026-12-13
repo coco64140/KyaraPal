@@ -26,6 +26,7 @@ interface AccountsViewProps {
   onOpenSettings: (section: SettingsSection) => void;
   onInspectCard: (card: InspectableCard) => void;
   onOpenActivity: () => void;
+  onOpenGoals: (id: string) => void;
 }
 
 const AccountRow: React.FC<{
@@ -122,6 +123,8 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
                 <span className="grow"><b>{a.title}</b><span className="sub detail__sub">{a.detail}</span></span>
                 {a.action === 'connect'
                   ? <button type="button" className="btn" onClick={() => props.onConnect(a.accountId)}>Se connecter</button>
+                  : a.action === 'goal'
+                  ? <button type="button" className="btn" onClick={() => props.onOpenGoals(a.accountId)}>Voir l'objectif</button>
                   : <button type="button" className="btn" onClick={() => props.onPatchSettings(a.accountId, { masterEnabled: true })}>Lancer le pilote</button>}
               </div>
             ))}

@@ -98,11 +98,15 @@ export interface KyaraSettings {
   soundEnabled: boolean;
   dryRun: boolean;
   language: Language;
+  /** What the pilot saves and spends chakra for. While set, it buys nothing else. */
+  goal?: Goal | null;
   renaissanceFocusEnabled?: boolean;
   renaissanceTargetRarities?: Rarity[];
   renaissanceTargets?: Partial<Record<Rarity, number>>;
   batchBuyDefaultMaxPrice?: Partial<Record<Rarity, number>>;
 }
+
+export type Goal = { kind: 'series'; series: string } | { kind: 'renaissance' } | { kind: 'chakra'; amount: number };
 
 const VALID_RARITIES: Rarity[] = ['C', 'U', 'R', 'E', 'L', 'M'];
 const AUTO_RECYCLE_THRESHOLD_RARITIES: Rarity[] = ['C', 'U', 'R', 'E'];
@@ -170,6 +174,7 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   soundEnabled: false,
   dryRun: false,
   language: 'fr',
+  goal: null,
   renaissanceFocusEnabled: false,
   renaissanceTargetRarities: ['C', 'U', 'R', 'E'],
   renaissanceTargets: {},
@@ -177,6 +182,44 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
 };
 
 // Public UI keys are canonical; legacy keys remain synchronized for compatibility.
+function normalizeGoal(raw: unknown): Goal | null {
+  const goal = (raw || {}) as { kind?: unknown; series?: unknown; amount?: unknown };
+  if (goal.kind === 'renaissance') return { kind: 'renaissance' };
+  if (goal.kind === 'series' && typeof goal.series === 'string' && goal.series.trim()) return { kind: 'series', series: goal.series.trim() };
+  const amount = Math.floor(Number(goal.amount));
+  if (goal.kind === 'chakra' && amount > 0) return { kind: 'chakra', amount };
+  return null;
+}
+
+/**
+ * Settings as the pilot follows them: a goal holds back every other purchase. Saving chakra still allows
+ * resale purchases, since they earn some. The stored switches stay untouched and apply again once the goal ends.
+ */
+export function pilotSettings(raw: Partial<KyaraSettings> = {}): KyaraSettings {
+  const s = normalizeSettings(raw);
+  if (!s.goal) return s;
+  const flips = s.goal.kind === 'chakra' && s.autoMarketEnabled;
+  return {
+    ...s,
+    autoMarketEnabled: flips,
+    autoBuyFlipEnabled: flips,
+    autoBuyMissingEnabled: false,
+    wishlistAutoBuyEnabled: false,
+    renaissanceFocusEnabled: s.goal.kind === 'renaissance'
+  };
+}
+
+export function isMarketBuyEnabled(s: KyaraSettings): boolean {
+  return Boolean(
+    s.autoBuyFlipEnabled ||
+    s.autoMarketEnabled ||
+    s.autoBuyMissingEnabled ||
+    s.wishlistAutoBuyEnabled ||
+    s.renaissanceFocusEnabled ||
+    s.goal?.kind === 'series'
+  );
+}
+
 export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettings {
   const settings = { ...DEFAULT_SETTINGS, ...raw };
   if (!VALID_RARITIES.includes(settings.notifyMinRarity)) settings.notifyMinRarity = DEFAULT_SETTINGS.notifyMinRarity;
@@ -221,6 +264,7 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
     cleanMaxRecycleNet[r] = Math.max(1, Math.min(5000, Math.round(val)));
   }
   settings.autoRecycleMaxNetByRarity = cleanMaxRecycleNet;
+  settings.goal = normalizeGoal(settings.goal);
   settings.renaissanceFocusEnabled = Boolean(settings.renaissanceFocusEnabled ?? false);
   const rawFocus = Array.isArray(settings.renaissanceTargetRarities)
     ? settings.renaissanceTargetRarities.filter((r): r is Rarity => VALID_RARITIES.includes(r))

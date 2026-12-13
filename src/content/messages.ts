@@ -17,7 +17,7 @@ import { executeAutoGames } from './automation/games';
 import { isMiniGameRoute, runDomainTask, runSpaPilotTask, type TaskDomain } from './operations';
 import { getCardAvailability, isInterrupted, loadCardLedger, positiveInteger } from './safety';
 import { fulfilled, mapLimit } from '../lib/concurrency';
-import { mergeSettings } from '../types/settings';
+import { mergeSettings, pilotSettings, type KyaraSettings } from '../types/settings';
 import { handleTradeCommand } from './trade-commands';
 
 function getLiveBoosterGameBlockError(): string | null {
@@ -448,8 +448,11 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:save-settings') {
           const { settings: newSettings } = message;
           if (newSettings && typeof newSettings === 'object') {
-            state.currentSettings = mergeSettings(state.currentSettings, newSettings);
-            await chrome.storage.local.set({ settings: state.currentSettings });
+            // Merged with the stored settings: the ones in memory are altered by a goal.
+            const { settings: stored } = (await chrome.storage.local.get('settings')) as { settings?: Partial<KyaraSettings> };
+            const next = mergeSettings(stored ?? {}, newSettings);
+            await chrome.storage.local.set({ settings: next });
+            state.currentSettings = pilotSettings(next);
           }
           sendResponse({ ok: true });
           return;

@@ -131,3 +131,37 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
     await expect(ctx.shell.getByRole('row', { name: /Gamma/ })).toContainText(/100\s◆/);
   });
 });
+
+test.describe('objectif : finir une série', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  const buys = () => (ctx?.run.fake.writes ?? []).filter((w) => w.path.endsWith('/buy')).map((w) => w.path.split('/').at(-2));
+  test.beforeAll(async () => {
+    const player = user('t-goal', 'Collectionneur', [{ characterId: 1, qty: 1 }, { characterId: 2, qty: 1 }, { characterId: 3, qty: 1 }], 5_000);
+    player.collection.push({ characterId: 4, get qty() { return buys().includes('fair-4') ? 1 : 0; } });
+    const price = (median: number) => ({ median7d: median, median30d: median, sales7d: 40 });
+    ctx = await startLoggedIn({
+      users: [player],
+      market: {
+        prices: { 3: price(500), 4: price(50), 5: price(100) },
+        listings: { 3: [{ id: 'flip-3', price: 100 }], 4: [{ id: 'fair-4', price: 52 }], 5: [{ id: 'dear-5', price: 200 }] }
+      }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test("n'achète que les cartes de la série à un prix normal et montre l'avancement", async () => {
+    await ctx.shell.getByRole('tab', { name: 'Objectifs' }).click();
+    await ctx.shell.getByRole('button', { name: 'Choisir : Saga' }).click();
+    await expect(ctx.shell.getByText('3 cartes sur 5')).toBeVisible({ timeout: 20_000 });
+    await patchSettings(ctx.shell, ctx.accountId, { masterEnabled: true, autoMarketEnabled: true, autoBuyMissingEnabled: true });
+    await expect.poll(buys, { timeout: 60_000 }).toEqual(['fair-4']);
+    await ctx.shell.waitForTimeout(12_000); // two more market scans: neither the resale nor the overpriced card
+    expect(buys()).toEqual(['fair-4']);
+    await ctx.shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:refresh' }), ctx.accountId);
+    await expect(ctx.shell.getByText('4 cartes sur 5')).toBeVisible({ timeout: 20_000 });
+
+    await ctx.shell.getByRole('button', { name: "Arrêter l'objectif" }).click();
+    await expect(ctx.shell.getByRole('heading', { name: 'Choisis un objectif' })).toBeVisible();
+    await expect.poll(async () => (await desktopState(ctx.shell)).accounts[0].settings).toMatchObject({ goal: null, autoMarketEnabled: true, autoBuyMissingEnabled: true });
+  });
+});

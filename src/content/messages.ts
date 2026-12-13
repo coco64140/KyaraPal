@@ -271,7 +271,7 @@ export function setupMessageListener(): () => void {
           const recyclable = available.recyclable ?? available.spare ?? 0;
           if (Number(qty) > recyclable) throw new Error('Quantité indisponible ou carte protégée. Actualise les doublons.');
           const res = await kyaraApi<RecycleResponse | null>(`/me/collection/${Number(characterId)}/recycle`, { method: 'POST', body: { qty: Number(qty) } });
-          await appendJournal('recycle', `Recyclage direct : ${name} ×${qty} (+${res?.gained ?? '?'} ◆)`);
+          await appendJournal('recycle', `Recyclage direct : ${name} ×${qty} (+${res?.gained ?? '?'} ◆)`, { characterId: Number(characterId), price: Number(res?.gained) || 0, qty: Number(qty) });
           await recordCumulativeMetric({ cardsRecycled: Number(qty), chakraFromRecycle: Number(res?.gained) || 0 });
           const dashboard = await refreshAfterAction({ forcePrices: false });
           sendResponse({ ok: true, dashboard });
@@ -285,7 +285,7 @@ export function setupMessageListener(): () => void {
           const deal = kmDashboard?.deals?.find((d) => String(d.listingId) === String(listingId));
           const isResale = deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice;
           const paid = await buyListing(listingId, Number(price), isResale ? { ...deal, target: deal.targetResalePrice! } : undefined);
-          await appendJournal('buy', `Achat direct : ${name} achetée pour ${paid} ◆`, { name, price: paid });
+          await appendJournal('buy', `Achat direct : ${name} achetée pour ${paid} ◆`, { characterId: deal?.characterId, name, price: paid });
           const dashboard = await refreshAfterAction({ forcePrices: false, scanMarketDeals: true });
           sendResponse({ ok: true, dashboard });
           return;

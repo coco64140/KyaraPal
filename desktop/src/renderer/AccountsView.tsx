@@ -8,7 +8,7 @@ import type { SettingsSection } from './AccountSettings';
 import { AwaySummary } from './AwaySummary';
 import type { AwayReport } from './away-report';
 import { attentionItems } from './attention';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { buildEconomyReport } from './economy-analytics';
 import { CardTile, chakra, plural, Switch, toInspectable } from './ui';
@@ -99,7 +99,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
     () =>
       accounts
         .flatMap((snap) =>
-          (snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || []).map((pull) => ({
+          (snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || []).filter((p) => p.rarity === 'M' || p.rarity === 'L').map((pull) => ({
             pull,
             card: toInspectable(pull, isMulti ? snap.account.name : null),
             key: `${snap.account.id}-${pull.characterId}-${pull.pulledAt}`

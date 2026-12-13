@@ -3,7 +3,8 @@ import { normalizeSettings, type KyaraSettings } from '../../../src/types/settin
 import type { AccountSnapshot } from '../shared/types';
 import { NumberField, Rarities } from './AccountSettings';
 import { alwaysAccept, decisionLabel, listApprovals, requestLabel, spentToday, type ApprovalRow } from './approvals-report';
-import { chakra } from './ui';
+import type { InspectableCard } from './CardSheet';
+import { CardLink, chakra } from './ui';
 
 export type Decision = 'accept' | 'refuse' | 'forget';
 
@@ -14,10 +15,11 @@ interface ApprovalsPanelProps {
   onPatch: (id: string, patch: Partial<KyaraSettings>) => void;
   /** Resolves to an error message, or null when the answer was taken. */
   onDecide: (row: ApprovalRow, decision: Decision) => Promise<string | null>;
+  onInspectCard: (card: InspectableCard) => void;
 }
 
 /** What the pilot waits for, the answers still in force, and the rules that make it ask. */
-export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, onSelect, onPatch, onDecide }) => {
+export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, onSelect, onPatch, onDecide, onInspectCard }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { pending, decided } = listApprovals(accounts);
@@ -39,7 +41,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
 
   const card = (row: ApprovalRow) => (
     <th scope="row">
-      <span className="rarity" data-rarity={row.rarity}>{row.name}</span>
+      <CardLink card={{ characterId: row.characterId, name: row.name, rarity: row.rarity }} onInspectCard={onInspectCard} />
       {isMulti && <span className="sub">{row.accountName}</span>}
     </th>
   );

@@ -222,3 +222,46 @@ test.describe('à valider', () => {
     await expect(summary).toHaveCount(0);
   });
 });
+
+test.describe('fiche carte', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  test.beforeAll(async () => {
+    ctx = await startLoggedIn({
+      users: [user('t-sheet', 'Fiche', [{ characterId: 5, qty: 3 }], 500)],
+      market: { prices: { 5: { median7d: 500, median30d: 500, sales7d: 40 } }, listings: { 5: [{ id: 'other-5', price: 520 }] } }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test('protège, vend au prix choisi et ajoute aux envies depuis la collection', async () => {
+    const { shell, run } = ctx;
+    const account = async () => (await desktopState(shell)).accounts[0];
+    await expect.poll(async () => (await account()).dashboard?.duplicates?.find((d) => d?.characterId === 5)?.spare, { timeout: 20_000 }).toBe(2);
+    await shell.getByRole('tab', { name: 'Collection' }).click();
+    await shell.getByRole('button', { name: /Epsilon/ }).click();
+    const sheet = shell.getByRole('dialog', { name: 'Epsilon' });
+    await expect(sheet).toContainText(/3\sexemplaires/);
+
+    await sheet.getByRole('button', { name: /^Protéger/ }).click();
+    await expect(sheet.getByRole('button', { name: /^Vendre/ })).toHaveCount(0);
+    expect((await account()).pinnedCards).toEqual([5]);
+    await sheet.getByRole('button', { name: /^Ne plus protéger/ }).click();
+
+    await sheet.getByRole('button', { name: /^Vendre/ }).click();
+    await sheet.getByLabel('Prix de vente').fill('100');
+    await expect(sheet).toContainText("C'est bien moins que son prix habituel");
+    await sheet.getByLabel('Prix de vente').fill('480');
+    await sheet.getByRole('button', { name: 'Mettre en vente' }).click();
+    await expect(sheet).toContainText(/Mise en vente à 480\s◆/);
+    expect(run.fake.writes.filter((w) => w.path === '/api/market/listings').map((w) => w.body)).toMatchObject([{ characterId: 5, type: 'fixed', price: 480 }]);
+    await shell.keyboard.press('Escape');
+
+    await shell.getByRole('button', { name: /Gamma/ }).click();
+    const missing = shell.getByRole('dialog', { name: 'Gamma' });
+    await missing.getByRole('button', { name: /^Ajouter aux envies/ }).click();
+    await missing.getByLabel('Budget maximum').fill('250');
+    await missing.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(missing.getByRole('button', { name: /^Retirer des envies/ })).toBeVisible();
+    expect((await account()).wishlist).toMatchObject([{ characterId: 3, name: 'Gamma', rarity: 'L', series: 'Saga', budgetChakra: 250, autoBuy: false }]);
+  });
+});

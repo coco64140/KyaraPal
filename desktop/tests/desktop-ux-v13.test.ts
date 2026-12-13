@@ -72,8 +72,8 @@ describe('Desktop v1.3 UX helpers', () => {
         makeAcc('acc-2', 'Smurf', [])
       ],
       rareGallery: [
-        { name: 'Yuuta Okkotsu', rarity: 'M', medianPrice: 3650, packName: 'Shōnen Mix', series: 'Jujutsu Kaisen', accountName: 'Principal' },
-        { name: 'Tengen Uzui', rarity: 'L', medianPrice: 1390, packName: 'Shōnen', series: 'Demon Slayer', accountName: 'Smurf' }
+        { characterId: 1, name: 'Yuuta Okkotsu', rarity: 'M', medianPrice: 3650, packName: 'Shōnen Mix', series: 'Jujutsu Kaisen', accountName: 'Principal' },
+        { characterId: 2, name: 'Tengen Uzui', rarity: 'L', medianPrice: 1390, packName: 'Shōnen', series: 'Demon Slayer', accountName: 'Smurf' }
       ],
       activeCount: 2,
       soundEnabled: true,

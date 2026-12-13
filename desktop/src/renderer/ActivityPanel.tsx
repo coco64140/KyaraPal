@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { AccountSnapshot, SharedHubStats, StoredBestPull } from '../shared/types';
 import type { JournalItem } from '../../../src/types/journal';
 import { classifyActivityHighlight, type ActivityHighlight } from './activity-highlights';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { buildEconomyReport } from './economy-analytics';
 import { CardTile, chakra, clock, num, pct, plural, Seg, toInspectable } from './ui';
 

@@ -35,7 +35,7 @@ import { PreferencesModal } from './PreferencesModal';
 import { AddAccountModal, DeleteAccountModal, RenameAccountModal } from './AccountModals';
 import { OnboardingHero } from './OnboardingHero';
 import { MiniCompanionView } from './MiniCompanionView';
-import { CardFoilModal, type InspectableCard } from './CardFoilModal';
+import { CardSheet, type InspectableCard, type SendCardCommand } from './CardSheet';
 import { DropToastHost } from './DropToastHost';
 import type { PriceAlertInput, PriceHistoryResult } from './PriceHistoryPanel';
 import { buildCommandItems, CommandPalette } from './CommandPalette';
@@ -158,21 +158,28 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const sendCardCommand = useCallback<SendCardCommand>(async (id, command) => {
+    try {
+      const res = (await window.kyaraDesktop.sendAccountCommand(id, command)) as CommandResponse | null;
+      return res?.ok ? null : res?.error || "L'action n'a pas abouti.";
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }, []);
+
   const selected =
     data?.accounts.find((a) => a.account.id === data.config.selectedAccountId) || data?.accounts[0];
 
   const rareGallery = useMemo<InspectableCard[]>(() => {
     const accountsList = data?.accounts || [];
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     const list: Array<InspectableCard & { pulledAt: number }> = [];
     for (const snap of accountsList) {
       const pulls = snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || [];
       for (const p of pulls) {
-        const card = toInspectable(p, accountsList.length >= 2 ? snap.account.name : null);
-        if (!card) continue;
-        const key = `${card.rarity}:${card.name}:${card.accountName || ''}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
+        const card = p.rarity === 'M' || p.rarity === 'L' ? toInspectable(p, null) : null;
+        if (!card || seen.has(card.characterId)) continue;
+        seen.add(card.characterId);
         list.push({ ...card, pulledAt: Number(p.pulledAt || 0) });
       }
     }
@@ -425,23 +432,17 @@ export const App: React.FC = () => {
             onInspectCard={setInspectedCard}
           />
         ) : activeTab === 'deals' ? (
-          <DealsPanel accounts={data.accounts} />
+          <DealsPanel accounts={data.accounts} onInspectCard={setInspectedCard} />
         ) : activeTab === 'approvals' ? (
           <ApprovalsPanel
             accounts={data.accounts}
             snap={selected}
             onSelect={(id) => void window.kyaraDesktop.selectAccount(id)}
             onPatch={patchSettings}
-            onDecide={async (row, decision) => {
-              try {
-                const res = (await window.kyaraDesktop.sendAccountCommand(row.accountId, {
-                  type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
-                })) as CommandResponse | null;
-                return res?.ok ? null : res?.error || "La réponse n'a pas pu être enregistrée.";
-              } catch (err) {
-                return err instanceof Error ? err.message : String(err);
-              }
-            }}
+            onDecide={(row, decision) => sendCardCommand(row.accountId, {
+              type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
+            })}
+            onInspectCard={setInspectedCard}
           />
         ) : activeTab === 'goals' ? (
           <GoalsPanel
@@ -452,6 +453,7 @@ export const App: React.FC = () => {
             onRefresh={() => void window.kyaraDesktop.sendAccountCommand(selected.account.id, { type: 'km:cmd:refresh' })}
             onRun={(action) => runAction(selected.account.id, action)}
             onLoadCatalog={() => window.kyaraDesktop.getCatalog()}
+            onInspectCard={setInspectedCard}
           />
         ) : (
           <ActivityPanel
@@ -554,12 +556,16 @@ export const App: React.FC = () => {
           }}
         />
       )}
-      <CardFoilModal
-        card={inspectedCard}
-        gallery={rareGallery}
-        onSelectCard={setInspectedCard}
-        onClose={() => setInspectedCard(null)}
-      />
+      {inspectedCard && (
+        <CardSheet
+          card={inspectedCard}
+          accounts={data.accounts}
+          gallery={rareGallery}
+          onSelectCard={setInspectedCard}
+          onCommand={sendCardCommand}
+          onClose={() => setInspectedCard(null)}
+        />
+      )}
       <CommandPalette
         open={showCommandPalette}
         items={commandItems}

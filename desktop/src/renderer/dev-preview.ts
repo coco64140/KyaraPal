@@ -1,4 +1,4 @@
-import type { RenaissanceSummary } from '../../../src/types/kyara';
+import type { RenaissanceSummary, WishlistItem } from '../../../src/types/kyara';
 import type { AccountSnapshot, CatalogCard, CatalogPayload, DesktopConfig, DesktopConfigPatch, DesktopStatePayload } from '../shared/types';
 
 const PREVIEW_CATALOG: CatalogCard[] = [
@@ -167,7 +167,7 @@ function makeAccount(
       ? []
       : [
           { ts: now - 90000, type: 'open', message: 'Booster « Pack Éveil » ×1 ouvert : 1 nouveau(x) perso(s) (M×1 L×1 E×2)' },
-          { ts: now - 140000, type: 'sold', message: 'Carte vendue : Satoru Gojo pour 950 ◆ (net +902 ◆)' },
+          { ts: now - 140000, type: 'sold', message: 'Carte vendue : Satoru Gojo pour 950 ◆ (net +902 ◆)', details: { characterId: 101, price: 950 } },
           { ts: now - 210000, type: 'recycle', message: 'Recyclage Turbo groupé terminé : 9 carte(s) recyclée(s) (+215 ◆ générés)' },
           { ts: now - 280000, type: 'open', message: 'Booster « Pack Classique » ×1 ouvert : 1 nouveau(x) perso(s) (L×1 R×3)' },
           { ts: now - 300000, type: 'buy', message: 'Achat auto : Armin Arlert [E] pour 40 ◆', details: { price: 40 } },
@@ -321,7 +321,18 @@ export function installDevPreviewIfNeeded(): void {
       const target = state.accounts.find((a) => a.account.id === accountId);
       if (target) { target.settings = { ...target.settings, ...patch }; emit(); }
     },
-    sendAccountCommand: async () => ({ ok: true }),
+    sendAccountCommand: async (id: string, command: Record<string, unknown>) => {
+      const cid = Number(command.characterId);
+      state.accounts = state.accounts.map((a) => {
+        if (a.account.id !== id) return a;
+        if (command.type === 'km:cmd:toggle-pin') return { ...a, pinnedCards: a.pinnedCards.includes(cid) ? a.pinnedCards.filter((x) => x !== cid) : [...a.pinnedCards, cid] };
+        if (command.type === 'km:cmd:wishlist-add') return { ...a, wishlist: [...a.wishlist, command as Partial<WishlistItem>] };
+        if (command.type === 'km:cmd:wishlist-remove') return { ...a, wishlist: a.wishlist.filter((w) => w.characterId !== cid) };
+        return a;
+      });
+      emit();
+      return { ok: true };
+    },
     navigateAccount: async () => {},
     reloadAccount: async () => {},
     pauseAllAccounts: async () => { state.accounts.forEach((a) => { a.settings.masterEnabled = false; }); emit(); },
@@ -336,7 +347,16 @@ export function installDevPreviewIfNeeded(): void {
     importExtensionConfig: async () => ({ ok: true, message: 'Importé en preview.' }),
     exportBackup: async () => ({ ok: false, message: 'Indisponible en preview.' }),
     importBackup: async () => ({ ok: false, message: 'Indisponible en preview.' }),
-    getPriceHistory: async () => ({ available: false, points: [], alert: null }),
+    getPriceHistory: async (characterId: number) => ({
+      available: true,
+      points: Array.from({ length: 60 }, (_, i) => ({
+        at: Date.now() - (60 - i) * 43_200_000,
+        median7d: Math.round(300 + characterId / 10 + Math.sin(i / 7) * 40 + i),
+        lowestFixed: i % 9 === 4 ? null : Math.round(270 + Math.sin(i / 3) * 45 + i),
+        sales7d: 12
+      })),
+      alert: null
+    }),
     setPriceAlert: async () => null,
     buildMobileTransferQr: async () => ({
       ok: true,

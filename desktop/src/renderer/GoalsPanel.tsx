@@ -4,6 +4,7 @@ import { normalizeSettings, type Goal, type KyaraSettings } from '../../../src/t
 import type { AccountSnapshot, CatalogCard, CatalogPayload } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { ActionButton } from './AccountDetail';
+import type { InspectableCard } from './CardSheet';
 import { NumberField, Rarities } from './AccountSettings';
 import { buildGoalReport, etaLabel, goalLabel, type GoalReport } from './goals-report';
 import { CardTile, chakra, num, pct, plural, RARITY_NAMES } from './ui';
@@ -16,6 +17,7 @@ interface GoalsPanelProps {
   onRefresh: () => void;
   onRun: (action: AccountAction) => Promise<string>;
   onLoadCatalog: () => Promise<CatalogPayload>;
+  onInspectCard: (card: InspectableCard) => void;
 }
 
 const Progress: React.FC<{ value: number; label: string }> = ({ value, label }) => (
@@ -102,7 +104,11 @@ const ChooseGoal: React.FC<{ snap: AccountSnapshot; catalog: CatalogCard[]; onCh
   );
 };
 
-const SeriesGoal: React.FC<{ report: GoalReport; images: Map<number, string | undefined> }> = ({ report: { series }, images }) => {
+const SeriesGoal: React.FC<{
+  report: GoalReport;
+  images: Map<number, string | undefined>;
+  onInspectCard: (card: InspectableCard) => void;
+}> = ({ report: { series }, images, onInspectCard }) => {
   if (!series) return null;
   return (
     <>
@@ -112,7 +118,10 @@ const SeriesGoal: React.FC<{ report: GoalReport; images: Map<number, string | un
           <h2 className="goal__sub">Il te manque {plural(series.missingCount, 'carte')}</h2>
           <div className="cards">
             {series.missingCards.map((c) => (
-              <CardTile key={c.characterId} name={c.name} rarity={c.rarity} image={images.get(c.characterId)} sub={`environ ${chakra(Math.round(c.estimatedPrice))}`} missing />
+              <CardTile
+                key={c.characterId} name={c.name} rarity={c.rarity} image={images.get(c.characterId)} sub={`environ ${chakra(Math.round(c.estimatedPrice))}`} missing
+                onClick={() => onInspectCard({ characterId: c.characterId, name: c.name, rarity: c.rarity, image: images.get(c.characterId), series: series.series })}
+              />
             ))}
           </div>
           {series.missingCount > series.missingCards.length && <p className="sub goal__sub">Et {num(series.missingCount - series.missingCards.length)} autres, plus chères.</p>}
@@ -178,7 +187,7 @@ const RenaissanceGoal: React.FC<{
 };
 
 /** One goal per account: what is missing, what it costs, and when the chakra should be there. */
-export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect, onPatch, onRefresh, onRun, onLoadCatalog }) => {
+export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect, onPatch, onRefresh, onRun, onLoadCatalog, onInspectCard }) => {
   const [catalog, setCatalog] = useState<CatalogCard[]>([]);
   const syncedAt = snap.dashboard?.authenticated ? snap.account.id : '';
   useEffect(() => {
@@ -223,7 +232,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect
                 <>
                   <Progress value={report.pct} label={goalLabel(report.goal)} />
                   {report.goal.kind === 'chakra' && <p className="goal__count">{chakra(report.have)} sur {chakra(report.cost)}</p>}
-                  <SeriesGoal report={report} images={images} />
+                  <SeriesGoal report={report} images={images} onInspectCard={onInspectCard} />
                   <RenaissanceGoal report={report} settings={settings} onPatch={save} onRun={onRun} />
                 </>
               )}

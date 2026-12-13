@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { AccountSnapshot } from '../shared/types';
 import { buildDealsReport, type DealRow, type DealStatus } from './deals-report';
-import { chakra, num, plural, RARITY_NAMES, Seg } from './ui';
+import type { InspectableCard } from './CardSheet';
+import { CardLink, chakra, num, plural, RARITY_NAMES, Seg } from './ui';
 
 type DealFilter = 'ALL' | 'open' | 'sold';
 
@@ -17,7 +18,7 @@ const Gain: React.FC<{ row: DealRow }> = ({ row }) => {
 };
 
 /** Every card bought for resale, from its purchase to what it really earned. */
-export const DealsPanel: React.FC<{ accounts: AccountSnapshot[] }> = ({ accounts }) => {
+export const DealsPanel: React.FC<{ accounts: AccountSnapshot[]; onInspectCard: (card: InspectableCard) => void }> = ({ accounts, onInspectCard }) => {
   const [filter, setFilter] = useState<DealFilter>('ALL');
   const [accountId, setAccountId] = useState('ALL');
   const isMulti = accounts.length >= 2;
@@ -56,7 +57,7 @@ export const DealsPanel: React.FC<{ accounts: AccountSnapshot[] }> = ({ accounts
               {rows.slice(0, 200).map((row) => (
                 <tr key={`${row.accountName}-${row.id}`}>
                   <th scope="row">
-                    <span className="rarity" data-rarity={row.rarity}>{row.name}</span>
+                    <CardLink card={{ characterId: row.characterId, name: row.name, rarity: row.rarity ?? 'C' }} onInspectCard={onInspectCard} />
                     <span className="sub">Achetée le {day(row.at)}{isMulti && `, ${row.accountName}`}</span>
                   </th>
                   <td>

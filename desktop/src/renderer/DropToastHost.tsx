@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { AccountSnapshot, StoredBestPull } from '../shared/types';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { playDropChime } from './sound-fx';
 
 export interface LiveRareDrop {
@@ -35,6 +35,7 @@ export function detectNewRareDrops(accounts: AccountSnapshot[], seenKeys: Set<st
         pulledAt: Number(p.pulledAt || Date.now()),
         accountName: snap.account.name,
         card: {
+          characterId: Number(p.characterId),
           name: String(p.name || 'Carte rare'),
           rarity: p.rarity,
           image: p.image || null,
@@ -105,6 +106,7 @@ export const DropToastHost: React.FC<DropToastHostProps> = ({
       const detail = (ev as CustomEvent).detail as Partial<LiveRareDrop> | undefined;
       const key = detail?.key || `preview-${Date.now()}`;
       const card: InspectableCard = detail?.card || {
+        characterId: 101,
         name: 'Yuuta Okkotsu',
         rarity: 'M',
         medianPrice: 3650,
@@ -116,7 +118,7 @@ export const DropToastHost: React.FC<DropToastHostProps> = ({
       enqueueToast(
         {
           key,
-          rarity: card.rarity,
+          rarity: card.rarity === 'L' ? 'L' : 'M',
           pulledAt: Date.now(),
           accountName: detail?.accountName || card.accountName || 'Main Account',
           card

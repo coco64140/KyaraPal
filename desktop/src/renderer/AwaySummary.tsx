@@ -1,7 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { sinceLabel, type AwayReport } from './away-report';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { CardTile, chakra, num, plural, toInspectable } from './ui';
 
 /** What the pilot did since the last visit, all accounts together. */

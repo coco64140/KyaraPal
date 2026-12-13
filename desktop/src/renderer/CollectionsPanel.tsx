@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus, CatalogCard, CatalogPayload } from '../shared/types';
 import { AutoTradeBar } from './AutoTradeBar';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { CollectionDetailPane, type CardFilter } from './CollectionDetailPane';
 import { buildMultiAccountCollections } from './collections-aggregator';
 import { num } from './ui';

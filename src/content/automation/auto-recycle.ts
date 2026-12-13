@@ -28,7 +28,7 @@ export async function recycleCopies(
     const gained = Number(res?.gained ?? qty * card.recycleValue);
     await forgetApproval({ kind: 'recycle', characterId: card.characterId });
     await recordCumulativeMetric({ chakraFromRecycle: gained, cardsRecycled: qty });
-    await appendJournal('recycle', `${label} : ${card.name} [${card.rarity}] ×${qty} (+${gained} ◆)`);
+    await appendJournal('recycle', `${label} : ${card.name} [${card.rarity}] ×${qty} (+${gained} ◆)`, { characterId: card.characterId, price: gained, qty });
     return { qty, gained };
   } catch (err) {
     book.release(card.characterId, qty, 'recycle');

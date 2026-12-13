@@ -1,6 +1,6 @@
 import type { AccountSnapshot } from '../shared/types';
 import { extractAccountMetrics } from './dashboard-metrics';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 
 export interface MergedHourlyBucket {
   hourTs: number;
@@ -132,6 +132,7 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
       const price = typeof p.medianPrice === 'number' ? p.medianPrice : 0;
       hallRaw.push({
         key: `${snap.account.id}-${p.characterId}-${p.pulledAt}`,
+        characterId: Number(p.characterId),
         name: String(p.name || 'Carte rare'),
         rarity: p.rarity,
         image: p.image || null,

@@ -17,7 +17,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Tableau multi-comptes (collections fusionnées, doublons, échanges suggérés sous `KYARA_GIFT_LIMIT_48H`) et règles de vente modifiables avec mode simulation : déjà présents.
 - Notifications de tirage à partir d'une rareté choisie (`notifyMinRarity`), et l'interrupteur des notifications est respecté partout.
 - Sauvegarde chiffrée de toute l'app (comptes, réglages, envies, cartes protégées, préférences) par mot de passe, scrypt + AES-256-GCM. Un mot de passe plutôt que `safeStorage`, pour pouvoir restaurer sur un autre PC. Les connexions ne sont jamais incluses et le pilote reste en pause après restauration.
-- Historique des prix en SQLite local (`node:sqlite`, un point par carte et par heure, 180 jours), courbe sur 30 jours au clic sur une carte de collection, alertes de seuil bas ou haut notifiées une fois par franchissement.
+- Historique des prix en SQLite local (`node:sqlite`, un point par carte et par heure, 180 jours), courbe sur 30 jours dans la fiche carte, alertes de seuil bas ou haut notifiées une fois par franchissement.
 - E2E étendus : ordres d'achat (réserve de chakra, simulation, offre sous le marché), achat groupé (jamais une enchère, jamais une carte possédée), renaissance, salle de jeux à la limite du jour. 24 E2E au total.
 - `DashboardScreen.kt` découpé en 4 fichiers. `App.tsx` ne fait plus que 493 lignes.
 - Erreurs de l'API typées (`KyaraApiError`, `src/content/errors.ts`) à la place des `catch (err: any)` : 472 `any` ramenés à 439.
@@ -33,6 +33,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Écran Objectifs : finir une série, préparer la renaissance ou réunir du chakra, avec ce qui manque, le coût et une date estimée. Le pilote met les autres achats en pause et achète lui-même les cartes de la série choisie, à un prix proche de l'habituel.
 - Écran À valider : le pilote demande ton accord avant de vendre ou recycler les raretés choisies, ou d'acheter au-dessus d'un prix. Une réponse vaut 7 jours. Un plafond limite ses achats par jour.
 - Résumé Pendant ton absence : après une heure sans toucher la fenêtre, l'écran Comptes montre le chakra gagné, les ventes, les achats, les cartes rares tirées et les problèmes depuis la dernière visite.
+- Fiche carte : depuis toutes les listes de cartes, exemplaires par compte, prix, historique, et boutons Vendre, Protéger, Ajouter aux envies et alerte de prix.
 
 ## Avant la première release
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, X } from 'lucide-react';
 import type { Rarity } from '../../../src/types/kyara';
 import type { StoredBestPull } from '../shared/types';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import { useDialogA11y } from './useUiPolish';
 
 export const num = (n: number): string => n.toLocaleString('fr-FR');
@@ -12,12 +12,13 @@ export const pct = (n: number): string => `${num(n)} %`;
 export const clock = (ts: number): string =>
   new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-/** Mythic and Legendary cards are the only ones that open in the full-size viewer. */
+/** A pull without its card number cannot open the card sheet. */
 export function toInspectable(p: StoredBestPull, accountName: string | null): InspectableCard | null {
-  if (p.rarity !== 'M' && p.rarity !== 'L') return null;
+  if (!p.characterId) return null;
   return {
-    name: String(p.name || 'Carte rare'),
-    rarity: p.rarity,
+    characterId: Number(p.characterId),
+    name: String(p.name || 'Carte'),
+    rarity: p.rarity ?? 'C',
     image: p.image || null,
     medianPrice: typeof p.medianPrice === 'number' ? p.medianPrice : null,
     packName: p.packName || null,
@@ -140,6 +141,11 @@ export const CardTile: React.FC<{
   const props = { className: `card ${missing ? 'is-missing' : ''}`, 'data-rarity': rarity, title: title || `${name}, ${sub}` };
   return onClick ? <button type="button" {...props} onClick={onClick}>{body}</button> : <div {...props}>{body}</div>;
 };
+
+/** Card name in a table, opening its sheet. */
+export const CardLink: React.FC<{ card: InspectableCard; onInspectCard: (card: InspectableCard) => void }> = ({ card, onInspectCard }) => (
+  <button type="button" className="rarity" data-rarity={card.rarity} title="Voir la fiche de la carte" onClick={() => onInspectCard(card)}>{card.name}</button>
+);
 
 /** Modal frame shared by every dialog: backdrop, focus trap, Escape, title and close button. */
 export const Dialog: React.FC<{

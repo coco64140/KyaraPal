@@ -110,7 +110,7 @@
 .album__scroll { flex: 1; min-height: 0; padding: 24px 32px; }
 .album__head { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .album__head h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
-.price { flex: none; padding: 12px 32px 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.price { margin-top: 8px; display: grid; gap: 8px; }
 .price svg { display: block; }
 .price__alert { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -217,7 +217,7 @@
   .view--side { grid-template-columns: minmax(0, 1fr) 330px; }
   .view--collection { grid-template-columns: 250px minmax(0, 1fr); }
   .pane, .album__scroll { padding: 24px; }
-  .trade, .price { padding-inline: 24px; }
+  .trade { padding-inline: 24px; }
 }
 @media (max-width: 1240px) {
   .row, .rowhead { grid-template-columns: minmax(0, 1fr) 84px 76px 100px 40px; gap: 12px; }

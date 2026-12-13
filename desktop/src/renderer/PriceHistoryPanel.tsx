@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useState } from 'react';
 
 export interface PricePointView {
   at: number;
@@ -34,24 +33,10 @@ function linePath(points: PricePointView[], pick: (p: PricePointView) => number 
 }
 
 /** 30-day price chart of one card, with buy-below / sell-above alert thresholds. */
-export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; onClose: () => void }> = ({ characterId, name, onClose }) => {
-  const [data, setData] = useState<PriceHistoryResult | null>(null);
-  const [below, setBelow] = useState('');
-  const [above, setAbove] = useState('');
+export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; data: PriceHistoryResult }> = ({ characterId, name, data }) => {
+  const [below, setBelow] = useState(data.alert?.below ? String(data.alert.below) : '');
+  const [above, setAbove] = useState(data.alert?.above ? String(data.alert.above) : '');
   const [status, setStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setData(null);
-    setStatus(null);
-    void window.kyaraDesktop.getPriceHistory(characterId, 30).then((res) => {
-      if (!alive) return;
-      setData(res);
-      setBelow(res.alert?.below ? String(res.alert.below) : '');
-      setAbove(res.alert?.above ? String(res.alert.above) : '');
-    });
-    return () => { alive = false; };
-  }, [characterId]);
 
   const save = async () => {
     try {
@@ -67,7 +52,7 @@ export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; on
     }
   };
 
-  const points = data?.points || [];
+  const { points } = data;
   const values = points.flatMap((p) => [p.median7d, p.lowestFixed]).filter((v): v is number => v !== null);
   const max = Math.max(1, ...values) * 1.1;
   const t1 = Date.now();
@@ -75,16 +60,8 @@ export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; on
   const last = points[points.length - 1];
 
   return (
-    <section className="price" aria-label={`Historique des prix de ${name}`}>
-      <div className="trade__main">
-        <h2 className="grow cut">Prix de {name} sur 30 jours</h2>
-        <button type="button" className="icon" onClick={onClose} aria-label="Fermer l'historique des prix">
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
-      {!data ? (
-        <p className="sub">Chargement…</p>
-      ) : !data.available ? (
+    <div className="price">
+      {!data.available ? (
         <p className="sub">Historique indisponible sur cette installation.</p>
       ) : points.length === 0 ? (
         <p className="sub">Pas encore de relevé : les prix sont enregistrés à chaque passage du pilote.</p>
@@ -107,6 +84,6 @@ export const PriceHistoryPanel: React.FC<{ characterId: number; name: string; on
         <button type="button" className="btn" onClick={() => void save()}>Enregistrer</button>
         {status && <span role="status" className="sub">{status}</span>}
       </div>
-    </section>
+    </div>
   );
 };

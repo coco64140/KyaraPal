@@ -249,6 +249,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
   let totalSpent = 0;
   let failedCount = 0;
   const boughtNames: string[] = [];
+  const boughtCards: Array<{ characterId: number; price: number }> = [];
   let stoppedReason: string | undefined;
   let lastErrorMsg: string | undefined;
   if (candidates.length === 0) {
@@ -315,6 +316,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
       boughtCount += 1; totalSpent += freshPrice;
       currentChakra = Number(res?.user?.chakra ?? currentChakra - freshPrice);
       ownedSet.add(item.characterId); boughtNames.push(item.name);
+      boughtCards.push({ characterId: item.characterId, price: freshPrice });
       if (req.goalSeries) await addSpentToday(freshPrice);
     } catch (err) {
       failedCount += 1;
@@ -335,7 +337,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
   }
   const prefix = state.currentSettings.dryRun ? '[SIMULATION] ' : '';
   await appendJournal('buy', `${prefix}${req.goalSeries ? `Objectif « ${req.goalSeries} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`, {
-    price: totalSpent, qty: boughtCount, dryRun: state.currentSettings.dryRun
+    price: totalSpent, qty: boughtCount, dryRun: state.currentSettings.dryRun, cards: boughtCards
   });
   return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
 }

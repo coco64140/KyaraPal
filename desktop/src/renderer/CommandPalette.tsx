@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSnapshot } from '../shared/types';
-import type { InspectableCard } from './CardFoilModal';
+import type { InspectableCard } from './CardSheet';
 import type { MainTab } from './Topbar';
 
 export type PaletteGroup = 'Écrans' | 'Actions' | 'Comptes' | 'Cartes rares';
@@ -11,7 +11,7 @@ export interface CommandItem {
   title: string;
   subtitle?: string;
   shortcut?: string;
-  rarity?: 'M' | 'L';
+  rarity?: string;
   keywords?: string;
   run: () => void;
 }

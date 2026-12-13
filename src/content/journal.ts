@@ -27,7 +27,7 @@ function updateHourlyHistory(
   return list.sort((a, b) => a.hourTs - b.hourTs).slice(-24);
 }
 
-export async function recordConfirmedSale(id: string, info: { name: string; price: number }): Promise<boolean> {
+export async function recordConfirmedSale(id: string, info: { characterId?: number; name: string; price: number }): Promise<boolean> {
   return navigator.locks.request('kyara-manager-sales', async () => {
     const { kmRecordedSales } = await chrome.storage.local.get('kmRecordedSales');
     const seen = Array.isArray(kmRecordedSales) ? kmRecordedSales : [];
@@ -42,7 +42,7 @@ export async function recordConfirmedSale(id: string, info: { name: string; pric
         kmCumulativeStats: { ...current, cardsSold: current.cardsSold + 1, chakraFromSales: current.chakraFromSales + net, hourlyHistory }
       });
     });
-    await appendJournal('sold', `Carte vendue : ${info.name} pour ${info.price} ◆ (net +${net} ◆)`);
+    await appendJournal('sold', `Carte vendue : ${info.name} pour ${info.price} ◆ (net +${net} ◆)`, { characterId: info.characterId, price: info.price });
     return true;
   });
 }

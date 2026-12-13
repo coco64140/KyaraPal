@@ -16,7 +16,8 @@ test('garde le compte connecté pendant une panne de Kyara et relance une page p
     scenario.down = false;
 
     await run.app.evaluate(({ webContents }) => {
-      webContents.getAllWebContents().find((w) => !w.getURL().startsWith('file:'))!.forcefullyCrashRenderer();
+      // Not forcefullyCrashRenderer: the Linux CI never saw the process end after it.
+      process.kill(webContents.getAllWebContents().find((w) => !w.getURL().startsWith('file:'))!.getOSProcessId(), 'SIGKILL');
     });
     await expect.poll(async () => (await account()).lastError, { timeout: 10_000 }).toBeTruthy();
     const before = run.fake.requests.length;

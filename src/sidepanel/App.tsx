@@ -20,9 +20,14 @@ import { DesktopPromoBanner, openDesktopReleaseUrl } from './components/DesktopP
 
 const VALID_TABS: readonly TabId[] = ['autopilot', 'duplicates', 'market', 'wishlist', 'boosters', 'settings'];
 
+/** KyaraPal Desktop shows this panel beside the site: its own window already has the pilot, the figures and the settings. */
+const TOOLS_ONLY = new URLSearchParams(window.location.search).has('tools');
+const TOOL_TABS: readonly TabId[] = ['duplicates', 'market', 'wishlist', 'boosters'];
+const TABS = TOOLS_ONLY ? TOOL_TABS : VALID_TABS;
+
 function resolveInitialTab(): TabId {
   const raw = new URLSearchParams(window.location.search).get('tab');
-  return raw && (VALID_TABS as readonly string[]).includes(raw) ? (raw as TabId) : 'autopilot';
+  return TABS.find((tab) => tab === raw) ?? TABS[0];
 }
 
 export const App: React.FC = () => {
@@ -39,6 +44,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const search = window.location.search;
+    if (TOOLS_ONLY) document.documentElement.classList.add('km-mode-tools');
     const isOverlay = search.includes('mode=overlay');
     if (isOverlay) {
       document.documentElement.classList.add('km-mode-overlay', 'km-mode-full');
@@ -82,29 +88,44 @@ export const App: React.FC = () => {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <Header
-          dashboard={dashboard}
-          loading={loading}
-          onRefresh={() => refresh(true)}
-        />
+        {!TOOLS_ONLY && (
+          <>
+            <Header
+              dashboard={dashboard}
+              loading={loading}
+              onRefresh={() => refresh(true)}
+            />
 
-        <KpiGrid
-          dashboard={dashboard}
-          maxListings={settings.autoSellMaxListings || 10}
-        />
+            <KpiGrid
+              dashboard={dashboard}
+              maxListings={settings.autoSellMaxListings || 10}
+            />
+          </>
+        )}
 
         <Navigation
+          tabIds={TABS}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           duplicatesCount={duplicates.length}
           dealsCount={deals.length}
           wishlistCount={wishlist.length}
         />
+        {TOOLS_ONLY && (
+          <div className="tools-sync">
+            <span>
+              {dashboard?.updatedAt
+                ? `Actualisé à ${new Date(dashboard.updatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+                : 'Pas encore actualisé'}
+            </span>
+            <button type="button" disabled={loading} onClick={() => void refresh(true)}>{loading ? 'Actualisation…' : 'Actualiser'}</button>
+          </div>
+        )}
       </header>
 
       <main className="app-main">
-        <UpdateNotice />
-        <DesktopPromoBanner />
+        {!TOOLS_ONLY && <UpdateNotice />}
+        {!TOOLS_ONLY && <DesktopPromoBanner />}
         {(error || dashboard?.error) && <div className="connection-notice" role="alert">
           <p>{error || dashboard?.error}</p>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>

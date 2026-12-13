@@ -178,20 +178,6 @@
 .inventory-card__pedagogy { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); animation: fadeIn 0.2s ease-out; }
 
 /* Sell Pace Tier Pills */
-.sell-tier-pill {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1.5px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.sell-tier-pill--fast { background: rgb(from var(--cyan) r g b / 0.06); color: var(--tier-fast); border: 1px solid rgb(from var(--cyan) r g b / 0.175); }
-.sell-tier-pill--normal { background: rgb(from var(--purple) r g b / 0.06); color: var(--tier-normal); border: 1px solid rgb(from var(--purple) r g b / 0.175); }
-.sell-tier-pill--patient { background: rgb(from var(--gold) r g b / 0.12); color: var(--tier-patient); border: 1px solid rgb(from var(--gold) r g b / 0.35); }
 
 /* Capsule Filter Pills */
 .capsule-pills { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 8px; }

@@ -10,6 +10,7 @@ export interface CommandResponse {
 import { kyaraApi } from './api';
 import { runtimeCache } from './cache';
 import { toggleCockpitOverlay } from './overlay';
+import { isDesktopApp } from '../lib/platform';
 import { renderGamesBar } from './in-page-games';
 
 export interface EnhancerContext {
@@ -101,6 +102,9 @@ function actionBtn(text: string, primary = false, onClick?: (btn: HTMLButtonElem
   if (onClick) btn.addEventListener('click', () => onClick(btn));
   return btn;
 }
+
+const openPanelBtn = (): HTMLButtonElement[] =>
+  isDesktopApp() ? [] : [actionBtn('Ouvrir KyaraPal', false, () => toggleCockpitOverlay())];
 
 function mountBarInMain(bar: HTMLElement, sig: string, entityKey?: string): void {
   const main = document.querySelector('main');
@@ -199,7 +203,7 @@ function renderWikiBar(charId: number, ctx: EnhancerContext): void {
     );
   });
 
-  actions.append(pinBtn, wishBtn, orderBtn, actionBtn('Cockpit', false, () => toggleCockpitOverlay()));
+  actions.append(pinBtn, wishBtn, orderBtn, ...openPanelBtn());
   const sig = `wiki:${charId}:${isOwned ? 1 : 0}:${isWish ? 1 : 0}:${isPinned ? 1 : 0}:${cachedMed !== null ? Math.round(cachedMed) : 0}`;
   mountBarInMain(bar, sig, `wiki:${charId}`);
 
@@ -242,8 +246,8 @@ export function renderInPageBars(ctx: EnhancerContext): void {
     actions.append(
       hideBtn,
       hiBtn,
-      actionBtn('Scanner (6s)', true, (b) => sendBgCmd(b, { type: 'km:cmd:run-market-watch' }, 'Scan OK')),
-      actionBtn('Lots / Séries', false, () => toggleCockpitOverlay())
+      actionBtn('Chercher des offres', true, (b) => sendBgCmd(b, { type: 'km:cmd:run-market-watch' }, 'Scan OK')),
+      actionBtn('Achat groupé', false, () => toggleCockpitOverlay())
     );
     const hideOwned = document.body.classList.contains('km-hide-owned-cards') ? 1 : 0;
     const hiMissing = document.body.classList.contains('km-highlight-missing') ? 1 : 0;
@@ -262,9 +266,9 @@ export function renderInPageBars(ctx: EnhancerContext): void {
       pill(`Créneaux : ${activeCount}/${maxSlots}`)
     );
     actions.append(
-      actionBtn('Auto-Vente', true, (b) => sendBgCmd(b, { type: 'km:cmd:sell-now' }, 'Vente OK')),
-      actionBtn('Recyclage Turbo', false, (b) => sendBgCmd(b, { type: 'km:cmd:bulk-recycle' }, 'Recyclé')),
-      actionBtn('Cockpit', false, () => toggleCockpitOverlay())
+      actionBtn('Vendre mes doublons', true, (b) => sendBgCmd(b, { type: 'km:cmd:sell-now' }, 'Vente OK')),
+      actionBtn('Recycler mes doublons', false, (b) => sendBgCmd(b, { type: 'km:cmd:bulk-recycle' }, 'Recyclé')),
+      ...openPanelBtn()
     );
     mountBarInMain(
       bar,
@@ -289,7 +293,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
         )
       );
     }
-    actions.appendChild(actionBtn('Acheter manquantes par lot', !ren.blockingListingsCount, () => toggleCockpitOverlay()));
+    actions.appendChild(actionBtn('Acheter les cartes manquantes', !ren.blockingListingsCount, () => toggleCockpitOverlay()));
     mountBarInMain(
       bar,
       `rebirth:${Math.round(ren.overallPct ?? 0)}:${ren.rebirthPayoutChakra ?? 0}:${ren.blockingListingsCount ?? 0}`,
@@ -309,7 +313,7 @@ export function renderInPageBars(ctx: EnhancerContext): void {
     );
     actions.append(
       actionBtn(`Ouvrir ${rec.name}`, true, (b) => sendBgCmd(b, { type: 'km:cmd:open-recommended' }, 'Ouvert')),
-      actionBtn('Cockpit', false, () => toggleCockpitOverlay())
+      ...openPanelBtn()
     );
     mountBarInMain(
       bar,

@@ -33,14 +33,6 @@
   --label-col-6: "Action";
 }
 
-.data-table--boosters {
-  --label-col-1: "Booster";
-  --label-col-2: "Manquants";
-  --label-col-3: "P(≥1 nouv.)";
-  --label-col-4: "E[Nouv.]";
-  --label-col-5: "EV ◆";
-  --label-col-6: "Live";
-}
 
 .data-table th,
 .data-table td {

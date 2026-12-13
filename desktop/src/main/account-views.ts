@@ -103,14 +103,12 @@ export const LIGHT_RETURN_DELAY_MS = 2 * 60_000;
 const isLightUrl = (url: string) => url.startsWith('data:');
 /** URL shown to the user and the shell: the light host stands for the kyara.games home page. */
 const displayUrl = (url: string) => (isLightUrl(url) ? KYARA_HOME : url);
-const COCKPIT_WIDTH = 390;
 
 export class AccountViewsManager {
   private bundles = new Map<string, AccountViewBundle>();
   private contextByWcId = new Map<number, ViewContextInfo>();
   private cockpitView: WebContentsView | null = null;
   private cockpitAccountId: string | null = null;
-  private cockpitTab: string | null = null;
   private cockpitTheme: string | null = null;
   private win: BrowserWindow | null = null;
   private windowVisible = true;
@@ -338,17 +336,15 @@ export class AccountViewsManager {
     return Boolean(bundle?.gamesView && !bundle.gamesView.webContents.isDestroyed());
   }
 
-  private buildCockpitUrl(accountId: string, tab?: string): string {
-    return `km-ext://bundle/sidepanel/index.html?acc=${encodeURIComponent(accountId)}&theme=${this.getTheme()}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`;
+  private buildCockpitUrl(accountId: string): string {
+    return `km-ext://bundle/sidepanel/index.html?tools=1&acc=${encodeURIComponent(accountId)}&theme=${this.getTheme()}`;
   }
 
-  private ensureCockpitView(accountId: string, tab?: string): WebContentsView {
-    const resolvedTab = tab || null;
-    const url = this.buildCockpitUrl(accountId, tab);
+  private ensureCockpitView(accountId: string): WebContentsView {
+    const url = this.buildCockpitUrl(accountId);
     if (this.cockpitView && !this.cockpitView.webContents.isDestroyed()) {
-      if (this.cockpitAccountId !== accountId || (resolvedTab && this.cockpitTab !== resolvedTab) || this.cockpitTheme !== this.getTheme()) {
+      if (this.cockpitAccountId !== accountId || this.cockpitTheme !== this.getTheme()) {
         this.cockpitAccountId = accountId;
-        this.cockpitTab = resolvedTab;
         this.cockpitTheme = this.getTheme();
         this.contextByWcId.set(this.cockpitView.webContents.id, { accountId, role: 'cockpit' });
         void this.cockpitView.webContents.loadURL(url).catch(() => {});
@@ -366,7 +362,6 @@ export class AccountViewsManager {
     const wcId = cv.webContents.id;
     this.cockpitView = cv;
     this.cockpitAccountId = accountId;
-    this.cockpitTab = resolvedTab;
     this.cockpitTheme = this.getTheme();
     this.contextByWcId.set(wcId, { accountId, role: 'cockpit' });
     cv.webContents.setWindowOpenHandler(({ url: openUrl }) => {
@@ -411,7 +406,7 @@ export class AccountViewsManager {
     selectedAccountId: string | null,
     mode: AccountMode,
     bounds: ViewportBounds | null,
-    drawer?: CockpitDrawerBounds | null
+    tools?: CockpitDrawerBounds | null
   ): void {
     const showLive = Boolean(bounds && bounds.width > 120 && bounds.height > 120 && selectedAccountId && mode !== 'silent');
     for (const [accId, bundle] of this.bundles.entries()) {
@@ -421,12 +416,10 @@ export class AccountViewsManager {
         bundle.mainView.setVisible(false);
         continue;
       }
-      const cockpitW = mode === 'hybrid' && bounds!.width >= 820 ? COCKPIT_WIDTH : 0;
-      const kyaraW = Math.max(300, Math.round(bounds!.width - cockpitW));
       bundle.mainView.setBounds({
         x: Math.round(bounds!.x),
         y: Math.round(bounds!.y),
-        width: kyaraW,
+        width: Math.round(bounds!.width),
         height: Math.round(bounds!.height)
       });
       bundle.mainView.setVisible(true);
@@ -434,29 +427,13 @@ export class AccountViewsManager {
     this.syncFreezeStates();
     for (const bundle of this.bundles.values()) this.syncLightState(bundle);
 
-    if (showLive && mode === 'hybrid' && selectedAccountId && bounds!.width >= 820) {
-      const cv = this.ensureCockpitView(selectedAccountId);
-      const kyaraW = Math.max(300, Math.round(bounds!.width - COCKPIT_WIDTH));
+    if (showLive && tools && tools.accountId === selectedAccountId && tools.bounds.width > 120 && tools.bounds.height > 120) {
+      const cv = this.ensureCockpitView(tools.accountId);
       cv.setBounds({
-        x: Math.round(bounds!.x + kyaraW),
-        y: Math.round(bounds!.y),
-        width: Math.round(bounds!.width - kyaraW),
-        height: Math.round(bounds!.height)
-      });
-      cv.setVisible(true);
-    } else if (
-      mode === 'silent' &&
-      drawer &&
-      drawer.bounds.width > 120 &&
-      drawer.bounds.height > 120 &&
-      this.bundles.has(drawer.accountId)
-    ) {
-      const cv = this.ensureCockpitView(drawer.accountId, drawer.tab || 'settings');
-      cv.setBounds({
-        x: Math.round(drawer.bounds.x),
-        y: Math.round(drawer.bounds.y),
-        width: Math.round(drawer.bounds.width),
-        height: Math.round(drawer.bounds.height)
+        x: Math.round(tools.bounds.x),
+        y: Math.round(tools.bounds.y),
+        width: Math.round(tools.bounds.width),
+        height: Math.round(tools.bounds.height)
       });
       cv.setVisible(true);
     } else if (this.cockpitView && !this.cockpitView.webContents.isDestroyed()) {

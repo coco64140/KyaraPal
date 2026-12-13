@@ -25,12 +25,6 @@ function resolveDisplayTarget(r: Rarity, base: RarityProgress | undefined, expli
   return base?.target ?? OFFICIAL_REBIRTH_1_TARGETS[r];
 }
 
-const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.18s ease' }}>
-    <polyline points="6 9 12 15 18 9" />
-  </svg>
-);
-
 const SlidersIcon: React.FC = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
@@ -47,14 +41,9 @@ const ExternalIcon: React.FC = () => (
   </svg>
 );
 
-const isWideCockpit = () =>
-  (typeof document !== 'undefined' && document.documentElement.classList.contains('km-mode-full')) ||
-  (typeof window !== 'undefined' && window.innerWidth >= 860);
-
 export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
   renaissance, settings, onUpdateSettings, onQuickBatchForRarity, onToast, onRefresh
 }) => {
-  const [expanded, setExpanded] = useState<boolean>(() => isWideCockpit());
   const [editingTargets, setEditingTargets] = useState(false);
   const [cancelingBlocking, setCancelingBlocking] = useState(false);
   const [draftTargets, setDraftTargets] = useState<Record<Rarity, string>>({ C: '', U: '', R: '', E: '', L: '', M: '' });
@@ -66,20 +55,6 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
     }
     setDraftTargets(next);
   }, [settings.renaissanceTargets, renaissance?.byRarity]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const syncExpanded = () => {
-      if (isWideCockpit()) setExpanded(true);
-    };
-    window.addEventListener('resize', syncExpanded);
-    const observer = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncExpanded) : null;
-    observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => {
-      window.removeEventListener('resize', syncExpanded);
-      observer?.disconnect();
-    };
-  }, []);
 
   const focusSet = new Set<Rarity>(settings.renaissanceTargetRarities || ['C', 'U', 'R']);
 
@@ -145,7 +120,6 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
       (boostersOpened >= boostersTarget ? 1 : 0) +
       (blockingListingsCount === 0 ? 1 : 0)
     : 0;
-  const focusRaritiesList = focusRaritiesArr.join(', ');
 
   const handleCancelBlocking = async () => {
     setCancelingBlocking(true);
@@ -164,42 +138,23 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
 
   return (
     <div className={`card card--compact renaissance-panel ${settings.renaissanceFocusEnabled ? 'is-enabled' : ''}`}>
-      <div
-        className="ren-header"
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest('.ren-header__controls')) return;
-          setExpanded((v) => !v);
-        }}
-        style={{ cursor: 'pointer' }}
-      >
-        <div className="ren-header__left">
-          <div className="ren-header__titles">
-            <h2 className="card__title">Focus Renaissance</h2>
-            <p className="ren-header__sub font-mono">
-              {expanded
-                ? `${overallPct}% · ~${new Intl.NumberFormat('fr-FR').format(remainingCost)} ◆ restants`
-                : `${overallPct}% · Cibles ${focusRaritiesList}`}
-            </p>
-          </div>
-        </div>
-        <div className="ren-header__controls">
-          <input
-            type="checkbox" role="switch" id="sw-renaissance-focus" className="switch switch--sm"
-            aria-label="Activer le Focus Renaissance"
-            checked={Boolean(settings.renaissanceFocusEnabled)}
-            onChange={(e) => onUpdateSettings({ renaissanceFocusEnabled: e.target.checked })}
-          />
-          <button
-            type="button" className="ren-collapse-btn" aria-expanded={expanded}
-            aria-label={expanded ? 'Replier la grille Renaissance' : 'Déplier la grille Renaissance'}
-            onClick={() => setExpanded((v) => !v)}
-          >
-            <ChevronIcon open={expanded} />
-          </button>
+      <div className="ren-header">
+        <div className="ren-header__titles">
+          <h2 className="card__title">Préparer ma renaissance</h2>
+          <p className="card__desc">
+            {overallPct.toLocaleString('fr-FR')} % atteint, environ {new Intl.NumberFormat('fr-FR').format(remainingCost)} ◆ à dépenser.
+          </p>
         </div>
       </div>
+      <div className="switch-row">
+        <label htmlFor="sw-renaissance-focus">Le pilote achète et ouvre en priorité pour elle</label>
+        <input
+          type="checkbox" role="switch" id="sw-renaissance-focus" className="switch switch--sm"
+          checked={Boolean(settings.renaissanceFocusEnabled)}
+          onChange={(e) => onUpdateSettings({ renaissanceFocusEnabled: e.target.checked })}
+        />
+      </div>
 
-      {expanded && (
         <div className="ren-body">
           <div className="renaissance-grid">
             {RARITIES.map((r) => {
@@ -213,9 +168,9 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
                       <button
                         type="button" aria-pressed={isFocused} onClick={() => toggleFocusRarity(r)}
                         className={`ren-focus-pill ${isFocused ? 'is-active' : ''}`}
-                        title={isFocused ? `Retirer ${r} du focus` : `Cibler ${r} en priorité`}
+                        title={isFocused ? `Ne plus viser les ${r}` : `Viser les ${r}`}
                       >
-                        Focus
+                        {isFocused ? 'Visée' : 'Viser'}
                       </button>
                     </div>
                     <span className="ren-cell__ratio font-mono">{cell.owned}/{cell.target}</span>
@@ -230,9 +185,9 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
                         <button
                           type="button" className="btn btn--xs ren-lot-btn"
                           onClick={() => onQuickBatchForRarity(r, Math.min(50, cell.remainingForTarget))}
-                          title={`Pré-remplir un lot de ${Math.min(50, cell.remainingForTarget)} cartes ${r}`}
+                          title={`Préparer l'achat de ${Math.min(50, cell.remainingForTarget)} cartes ${r}`}
                         >
-                          Lot
+                          Acheter
                         </button>
                       </>
                     ) : (
@@ -246,7 +201,7 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
 
           <div className="ren-telemetry" aria-label="Conditions officielles Renaissance">
             <div className="ren-telemetry__row">
-              <span className="ren-telemetry__label">Boosters du cycle</span>
+              <span className="ren-telemetry__label">Boosters ouverts</span>
               <span className="ren-telemetry__val font-mono">
                 {boostersOpened.toLocaleString('fr-FR')} / {boostersTarget.toLocaleString('fr-FR')}
               </span>
@@ -257,7 +212,7 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
 
             <div className="ren-telemetry__metrics">
               <div className="ren-telemetry__metric">
-                <span className="ren-telemetry__label">Payout reset C/U/R/E</span>
+                <span className="ren-telemetry__label">Chakra reçu</span>
                 <strong className="ren-telemetry__gold font-mono">+{rebirthPayoutChakra.toLocaleString('fr-FR')} ◆</strong>
               </div>
               <div className="ren-telemetry__metric">
@@ -265,14 +220,14 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
                 <strong className="ren-telemetry__pts font-mono">{estimatedRenown.toLocaleString('fr-FR')} pts</strong>
               </div>
               <span className={`ren-cond-pill font-mono ${conditionsMet >= conditionsTotal ? 'is-ready' : ''}`}>
-                Conditions : {conditionsMet}/{conditionsTotal}
+                Conditions : {conditionsMet} sur {conditionsTotal}
               </span>
             </div>
 
             {blockingListingsCount > 0 && (
               <div className="ren-blocking-alert" role="status">
                 <span className="ren-blocking-alert__text">
-                  Annonces C/U/R/E bloquantes : <strong className="font-mono">{blockingListingsCount}</strong>
+                  Annonces à retirer avant : <strong className="font-mono">{blockingListingsCount}</strong>
                 </span>
                 <button
                   type="button"
@@ -292,7 +247,7 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
                 onClick={() => void chrome.tabs?.create({ url: 'https://kyara.games/renaissance' })}
               >
                 <ExternalIcon />
-                <span>Ouvrir /renaissance</span>
+                <span>Page renaissance</span>
               </button>
             </div>
           </div>
@@ -300,10 +255,10 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
           <div className="ren-footer">
             <button type="button" className="ren-edit-toggle" aria-expanded={editingTargets} onClick={() => setEditingTargets((v) => !v)}>
               <SlidersIcon />
-              <span>Ajuster objectifs</span>
+              <span>Changer les objectifs</span>
             </button>
             <span className="ren-focus-summary font-mono">
-              Cibles : {RARITIES.filter((r) => focusSet.has(r)).join(', ')}
+              Visées : {RARITIES.filter((r) => focusSet.has(r)).join(', ')}
             </span>
           </div>
 
@@ -327,16 +282,15 @@ export const RenaissancePanel: React.FC<RenaissancePanelProps> = ({
                   className="btn btn--xs btn--ghost"
                   onClick={() => {
                     onUpdateSettings({ renaissanceTargets: {} });
-                    onToast?.('Objectifs réinitialisés (Rebirth 1 : 1432 C/U/R · 505 E · 70 L · 10 M)');
+                    onToast?.('Objectifs remis à ceux de la 1re renaissance');
                   }}
                 >
-                  Réinitialiser (Rebirth 1)
+                  Objectifs de la 1re renaissance
                 </button>
               </div>
             </div>
           )}
         </div>
-      )}
     </div>
   );
 };

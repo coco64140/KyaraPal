@@ -12,23 +12,23 @@ export const QuickGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         </p>
       </section>
       <section>
-        <h2>Trois profils</h2>
+        <h2>Choisir ce qu'il fait</h2>
         <p>
-          Prudent ouvre les boosters, vend les doublons et joue à la salle de jeux, sans dépenser de chakra. Complet achète aussi pour
-          revendre. Simulation note ce qu'il ferait, sans rien vendre ni acheter.
+          La fiche du compte montre chaque thème : boosters, vente, recyclage, achats, jeux. L'interrupteur l'allume ou l'éteint, un clic
+          sur le nom ouvre ses réglages. Les achats dépensent du chakra et sont éteints au départ.
         </p>
       </section>
       <section>
         <h2>Jouer toi-même</h2>
         <p>
-          Ouvrir Kyara affiche le site avec tes outils à côté. Passe en Jeu libre pour mettre le pilote en pause pendant que tu joues.
+          Ouvrir Kyara affiche le site en grand. Le bouton Outils ouvre tes doublons, le marché, tes envies et les boosters à côté.
+          L'interrupteur du pilote le met en pause pendant que tu joues.
         </p>
       </section>
       <section>
-        <h2>Aller plus loin</h2>
+        <h2>Essayer sans risque</h2>
         <p>
-          Tous les réglages, en bas de la fiche d'un compte, règle les raretés, la renaissance et la réserve de chakra. La collection
-          additionne tous tes comptes et montre qui possède chaque carte.
+          Dans Général, Simulation note ce que le pilote ferait, sans rien vendre ni acheter.
         </p>
       </section>
       <section>

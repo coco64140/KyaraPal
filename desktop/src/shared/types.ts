@@ -200,7 +200,6 @@ export interface ViewportBounds {
 
 export interface CockpitDrawerBounds {
   accountId: string;
-  tab?: string;
   bounds: ViewportBounds;
 }
 

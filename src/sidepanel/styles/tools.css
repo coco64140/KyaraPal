@@ -1,0 +1,37 @@
+/* Liste des boosters */
+.booster-list { margin: 0; padding: 0; list-style: none; }
+.booster-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.booster-list li + li { border-top: 1px solid var(--line); }
+.booster-list__main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.booster-list__main span { color: var(--fg2); font-size: 11.5px; }
+
+/* Panneau d'outils à côté du site, dans KyaraPal Desktop : même taille de texte que la fenêtre, pas de vue tableau */
+.km-mode-tools { scrollbar-width: thin; }
+.km-mode-tools body { zoom: 1.12; min-height: 0; }
+.km-mode-tools :is(#root, .app-shell) { min-height: 0; }
+.km-mode-tools .view-toggle { display: none; }
+.km-mode-tools .tab-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.km-mode-tools .tab-btn { padding: 7px 4px; border-radius: 6px; }
+.km-mode-tools .tab-btn .tab-label { font-size: 12.5px; }
+.km-mode-tools .tab-btn:hover { transform: none; border-color: transparent; }
+.km-mode-tools .tab-btn .tab-badge { display: none; }
+.km-mode-tools .market-subtab { font-size: 11.5px; }
+.tools-sync { display: flex; justify-content: space-between; padding: 8px 4px 4px; color: var(--mut); font-size: 11.5px; }
+.tools-sync button { padding: 0; border: 0; background: none; color: var(--fg2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Des lignes plutôt que des boîtes dans des boîtes : la pastille dit déjà la rareté */
+.km-mode-tools :is(.inventory-card, .deal-card, .wishlist-card, .wishlist-suggestion-card, .series-card, .bo-row, .trade-item) {
+  padding: 12px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none;
+}
+.km-mode-tools :is(.inventory-card-list, .deal-card-list, .wishlist-card-list, .wishlist-suggestions-grid, .series-list, .bo-list) { gap: 0; }
+.km-mode-tools :is(.inventory-card__metrics, .deal-card__metrics, .wishlist-card__metrics) { background: none; border: 0; padding: 0; }
+.km-mode-tools .metric-cell { align-items: flex-start; text-align: left; }
+.km-mode-tools .card { padding: 4px 2px 12px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.km-mode-tools .card__title { font-size: 14px; }
+.km-mode-tools .wishlist-budget-bar, .km-mode-tools .booster-progress-track { display: none; }
+.km-mode-tools .golden-banner__desc { white-space: normal; }
+.km-mode-tools .wishlist-add-bar { display: flex; flex-wrap: wrap; }
+.km-mode-tools .wishlist-add-bar .input { flex: 1 1 100%; }
+.km-mode-tools .wishlist-add-bar .input--num { flex: 1 1 100px; text-align: left; }
+.km-mode-tools .toolbar .select { flex-basis: 170px; }
+.km-mode-tools .renaissance-panel .switch-row { margin: 12px 0; }

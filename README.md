@@ -39,7 +39,7 @@ Whether you play at your desk, run a 24/7 multi-account setup on PC/Mac, or only
 | **Install** | 1-click from Chrome Web Store | `.exe` (Win) or `.dmg` (Mac) | Direct `.apk` install (Android 8.0+) |
 | **Simultaneous accounts** | 1 per Chrome profile | **Unlimited isolated accounts** (`persist:kyara-acc-*`) | 1 lightweight default account + **opt-in Multi-Account** (`MULTI_PROFILE`) |
 | **Background / Overnight** | Subject to Chrome tab sleep | **Anti-Sleep** + `backgroundThrottling: false` + System Tray | **Foreground Service** (`dataSync`) with battery-safe Eco Mode & wake-bursts |
-| **Control interface** | Side panel + Cockpit + in-page HUD | **Silent**, **Hybrid**, **Manual** + Mini-Mode (`⌘M`/`Ctrl+M`) | Native Obsidian Compose shell + live **Cockpit** + interactive **Kyara** browser |
+| **Control interface** | Side panel + Cockpit + in-page HUD | Account list, one settings page per theme, embedded Kyara site with a **Tools** panel + Mini-Mode (`⌘M`/`Ctrl+M`) | Native Obsidian Compose shell + live **Cockpit** + interactive **Kyara** browser |
 | **Interactive Drop Preview** | Trophy drawer | **Frameless 3D Foil Showcase** + live Toast + optional sound chime | Native Trophy grid + fullscreen floating card preview + local rare drop alerts |
 | **Multi-account synergy** | None | **Shared Market Cache**, **Anti-Self-Undercut**, **1-for-1 Trade Matcher** | Isolated per-account storage & config |
 | **Discord `#drop` alerts** | Desktop focus | **Direct Webhook / `#drop` Community Relay** + custom template | **Direct Webhook / `#drop` Community Relay** + custom template |

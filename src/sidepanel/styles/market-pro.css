@@ -5,7 +5,7 @@
 
 /* Sub-tab switcher (single-row 4-column 365px safe, accessible underline via ::after) */
 .market-subtabs {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
   padding: 3px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 9px;
 }
 .market-subtab {
@@ -30,18 +30,7 @@
 }
 .renaissance-panel.is-enabled { border-color: rgb(from var(--acc) r g b / 0.21); }
 .ren-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ren-header__left { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .ren-header__titles { min-width: 0; }
-.ren-header__sub {
-  margin: 1px 0 0; font-size: 10.5px; color: var(--fg2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.ren-header__controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.ren-collapse-btn {
-  appearance: none; background: var(--raise); border: 1px solid var(--line2); color: var(--fg2);
-  width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-}
-.ren-collapse-btn:hover { color: var(--fg); border-color: var(--line3); }
 .ren-body { margin-top: 9px; display: flex; flex-direction: column; gap: 8px; }
 .renaissance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 
@@ -73,10 +62,8 @@
   background: color-mix(in srgb, var(--ren-color) 18%, transparent);
 }
 .market-subtab:focus-visible,
-.ren-collapse-btn:focus-visible,
 .ren-focus-pill:focus-visible,
 .ren-edit-toggle:focus-visible,
-.offers-subswitch__pill:focus-visible,
 .series-card__toggle:focus-visible {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
@@ -115,8 +102,8 @@
 /* Market Filters & Badges */
 .market-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .market-filter-bar .input--search { flex: 1 1 160px; min-width: 0; }
+.market-filter-select { flex: 1 1 130px; min-width: 0; }
 .market-sort-select { flex: 1 1 110px; min-width: 0; font-size: 11px; padding: 5px 6px; }
-.market-chip-row { margin-top: 6px; gap: 4px; }
 .capsule-pill--xs { padding: 2px 8px; font-size: 10px; }
 .renaissance-badge {
   display: inline-flex; align-items: center; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
@@ -201,19 +188,6 @@
 .ren-open-btn { font-size: 10.5px; padding: 3px 8px; }
 
 /* Offers Inner Switcher & Trades Pro */
-.offers-subswitch {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
-  padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-}
-.offers-subswitch__pill {
-  appearance: none; border: 1px solid transparent; background: transparent; color: var(--mut);
-  font-family: var(--body); font-size: 10.5px; font-weight: 600; padding: 4px 6px;
-  border-radius: 6px; cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
-}
-.offers-subswitch__pill:hover { color: var(--fg); }
-.offers-subswitch__pill.is-active {
-  background: var(--raise); color: var(--fg); border-color: var(--line2);
-}
 .trade-item--pro { flex-direction: column; align-items: stretch; gap: 6px; }
 .trade-item__row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .trade-item__actions { display: flex; justify-content: flex-end; border-top: 1px dashed var(--line); padding-top: 5px; }

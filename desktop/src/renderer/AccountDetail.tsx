@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import type { KyaraSettings } from '../../../src/types/settings';
+import { normalizeSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
-import { detectAccountPreset, getPresetPatch, PRESETS } from './account-presets';
+import type { AccountAction } from './account-actions';
+import type { SettingsSection } from './AccountSettings';
 import { extractAccountMetrics } from './dashboard-metrics';
-import { chakra, clock, Menu, num, pct, Seg, Switch } from './ui';
+import { chakra, clock, Menu, num, pct, plural, Switch } from './ui';
 import { useLiveCountdown } from './useGameFeel';
 
 interface AccountDetailProps {
@@ -10,50 +14,68 @@ interface AccountDetailProps {
   onConnect: (id: string) => void;
   onRename: (acc: { id: string; name: string }) => void;
   onDelete: (acc: { id: string; name: string }) => void;
-  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
-  onSendCommand: (id: string, command: Record<string, unknown>) => void;
-  onOpenSettings: (id: string) => void;
+  onPatch: (patch: Partial<KyaraSettings>) => void;
+  onRefresh: () => void;
+  onRun: (action: AccountAction) => Promise<string>;
+  onOpenSettings: (section: SettingsSection) => void;
 }
 
-function isAdventSeason(now = Date.now()): boolean {
+export function isAdventSeason(now = Date.now()): boolean {
   return now < Date.UTC(2026, 11, 31, 23, 0, 0) && new Date(now).getUTCMonth() === 11;
 }
 
-/** Right pane of the accounts screen: what the pilot does for the selected account. */
-export const AccountDetail: React.FC<AccountDetailProps> = ({
-  snap,
-  onConnect,
-  onRename,
-  onDelete,
-  onPatchSettings,
-  onSendCommand,
-  onOpenSettings
-}) => {
-  const { account, settings } = snap;
+/** Runs one action now and tells what it changed, right below the button. */
+export const ActionButton: React.FC<{
+  label: string;
+  action: AccountAction;
+  onRun: (action: AccountAction) => Promise<string>;
+}> = ({ label, action, onRun }) => {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState('');
+  return (
+    <div className="config__act">
+      <button
+        type="button" className="btn" disabled={running}
+        onClick={async () => {
+          setRunning(true);
+          setResult('');
+          setResult(await onRun(action));
+          setRunning(false);
+        }}
+      >
+        {label}
+      </button>
+      <span className="sub" role="status">{running ? 'En cours…' : result}</span>
+    </div>
+  );
+};
+
+/** Right pane of the accounts screen: what the pilot does, theme by theme, in the same order as the settings page. */
+export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, onRename, onDelete, onPatch, onRefresh, onRun, onOpenSettings }) => {
+  const { account } = snap;
+  const s = normalizeSettings(snap.settings);
   const m = extractAccountMetrics(snap);
   const countdown = useLiveCountdown(m.nextFreeAt) || m.nextFreeLabel;
   const ref = { id: account.id, name: account.name };
   const neverConnected = snap.needsLogin && !m.synced;
-  const preset = detectAccountPreset(settings);
-  const patch = (p: Record<string, unknown>) => onPatchSettings(account.id, p);
+  const buys = [s.autoMarketEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
 
-  const modules: Array<{ key: string; label: string; on: boolean; sub?: React.ReactNode }> = [
-    { key: 'autoBoosterEnabled', label: 'Ouvrir les boosters gratuits', on: Boolean(settings.autoBoosterEnabled ?? true) },
-    { key: 'autoSellEnabled', label: 'Vendre les doublons', on: Boolean(settings.autoSellEnabled ?? true) },
-    { key: 'autoMarketEnabled', label: 'Acheter pour revendre', on: Boolean(settings.autoMarketEnabled), sub: 'Dépense du chakra' },
+  const themes: Array<{ id: SettingsSection; label: string; now: string; on?: boolean; key?: keyof KyaraSettings }> = [
+    { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine' },
     {
-      key: 'autoGamesEnabled',
-      label: 'Jouer à la salle de jeux',
-      on: Boolean(settings.autoGamesEnabled ?? true),
-      sub: snap.gamesTabOpen ? 'Partie en cours' : (
-        <button type="button" className="link" onClick={() => onSendCommand(account.id, { type: 'km:cmd:run-games-farm', manual: true })}>
-          Jouer maintenant
-        </button>
-      )
+      id: 'sell', label: 'Vente', key: 'autoSellEnabled', on: s.autoSellEnabled,
+      now: `${plural(m.listingsUsed, 'annonce')} en cours, ${num(m.sellableCount)} à vendre`
     },
-    ...(isAdventSeason()
-      ? [{ key: 'autoClaimAdventEnabled', label: "Ouvrir le calendrier de l'Avent", on: Boolean(settings.autoClaimAdventEnabled ?? true) }]
-      : [])
+    {
+      id: 'recycle', label: 'Recyclage', key: 'autoRecycleEnabled', on: s.autoRecycleEnabled,
+      now: m.recyclableCount > 0 ? `${plural(m.recyclableCount, 'carte')} à recycler` : 'Rien à recycler'
+    },
+    { id: 'buy', label: 'Achats', now: buys > 0 ? `${plural(buys, 'achat automatique', 'achats automatiques')}, garde ${chakra(s.autoMarketReserveChakra)}` : 'Aucun achat automatique' },
+    {
+      id: 'games', label: 'Jeux et récompenses', key: 'autoGamesEnabled', on: s.autoGamesEnabled,
+      now: snap.gamesTabOpen ? 'Partie en cours' : `${m.ticketsToday} tickets sur ${m.ticketsDayCap} aujourd'hui`
+    },
+    { id: 'general', label: 'Général', now: 'Simulation, notifications, rythme' }
   ];
 
   return (
@@ -66,13 +88,10 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({
             {m.renaissanceCount > 0 && `, renaissance ${m.renaissanceCount}`}
           </span>
         </div>
-        {!neverConnected && (
-          <button type="button" className="btn" onClick={() => onConnect(account.id)}>Ouvrir Kyara</button>
-        )}
         <Menu
           label={`Options de ${account.name}`}
           items={[
-            { label: 'Actualiser', hint: m.updatedAt ? clock(m.updatedAt) : undefined, run: () => onSendCommand(account.id, { type: 'km:cmd:refresh' }) },
+            { label: 'Actualiser', hint: m.updatedAt ? clock(m.updatedAt) : undefined, run: onRefresh },
             { label: 'Renommer', run: () => onRename(ref) },
             { label: 'Supprimer', danger: true, run: () => onDelete(ref) }
           ]}
@@ -92,53 +111,46 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({
 
       {!neverConnected && (
         <>
-          {settings.dryRun && (
+          {!snap.needsLogin && (
+            <button type="button" className="btn btn--primary" onClick={() => onConnect(account.id)}>Ouvrir Kyara</button>
+          )}
+
+          {s.dryRun && (
             <div className="notice">
               <span className="grow">Simulation : rien n'est vendu ni acheté.</span>
-              <button type="button" className="btn" onClick={() => patch({ dryRun: false })}>Passer en réel</button>
+              <button type="button" className="btn" onClick={() => onPatch({ dryRun: false })}>Passer en réel</button>
             </div>
           )}
 
           <section>
-            <h2>Profil</h2>
-            <Seg
-              label="Profil du pilote"
-              value={preset === 'custom' ? null : preset}
-              options={PRESETS.map((p) => [p.id, p.label])}
-              onChange={(id) => patch(getPresetPatch(id))}
-            />
-            <p className="sub">{PRESETS.find((p) => p.id === preset)?.hint || 'Réglages personnalisés.'}</p>
-          </section>
-
-          <section>
             <h2>Ce que fait le pilote</h2>
-            {modules.map((mod) => (
-              <div key={mod.key} className="line">
-                <div className="grow">
-                  {mod.label}
-                  {mod.sub && <div className="sub">{mod.sub}</div>}
+            <p className="sub">{s.masterEnabled ? 'Clique sur un thème pour le régler.' : 'En pause. Lance-le avec l\'interrupteur du compte.'}</p>
+            <div className="themes">
+              {themes.map((t) => (
+                <div key={t.id} className="theme">
+                  <button type="button" className="theme__open" aria-label={`Régler : ${t.label}`} onClick={() => onOpenSettings(t.id)}>
+                    <span className="grow">
+                      {t.label}
+                      <span className="sub cut">{t.key && !t.on ? 'Éteint' : t.now}</span>
+                    </span>
+                    {!t.key && <ChevronRight size={16} aria-hidden="true" />}
+                  </button>
+                  {t.key && <Switch on={Boolean(t.on)} label={`${t.label} automatique`} onToggle={(next) => onPatch({ [t.key!]: next })} />}
                 </div>
-                <Switch on={mod.on} label={mod.label} onToggle={(next) => patch({ [mod.key]: next })} />
-              </div>
-            ))}
+              ))}
+            </div>
+            {!snap.needsLogin && <ActionButton label="Lancer le pilote une fois" action="cycle" onRun={onRun} />}
           </section>
 
           {m.synced && (
             <dl className="facts">
-              <dt>Prochain booster</dt><dd>{countdown || 'Réserve pleine'}</dd>
-              {m.bonusPacks > 0 && <><dt>Boosters bonus</dt><dd>{m.bonusPacks}</dd></>}
               {m.claimableMissions > 0 && <><dt>Missions à récupérer</dt><dd className="ok">{m.claimableMissions}</dd></>}
-              <dt>Annonces en cours</dt><dd>{m.listingsUsed} sur {m.listingsMax}</dd>
-              <dt>Doublons à vendre</dt><dd>{num(m.sellableCount)}</dd>
+              {m.bonusPacks > 0 && <><dt>Boosters bonus</dt><dd>{m.bonusPacks}</dd></>}
               <dt>Album</dt><dd title={`${num(m.uniqueOwned)} cartes sur ${num(m.catalogSize)}`}>{pct(m.completionPct)}</dd>
-              <dt>Tickets de jeu</dt><dd title={`${m.ticketsToday} sur ${m.ticketsDayCap} aujourd'hui`}>{num(m.ticketsBalance)}</dd>
+              <dt>Tickets de jeu</dt><dd>{num(m.ticketsBalance)}</dd>
               <dt>Chakra gagné</dt><dd>{chakra(m.chakraGenerated)}</dd>
             </dl>
           )}
-
-          <div className="detail__foot">
-            <button type="button" className="btn" onClick={() => onOpenSettings(account.id)}>Tous les réglages</button>
-          </div>
         </>
       )}
     </aside>

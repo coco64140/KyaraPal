@@ -25,25 +25,11 @@ const PinIcon: React.FC<{ active?: boolean }> = ({ active }) => (
   </svg>
 );
 
-const getSellTier = (price: number) =>
-  price < 12 ? { label: 'Palier Rapide', cls: 'sell-tier-pill--fast' }
-  : price < 60 ? { label: 'Palier Normal', cls: 'sell-tier-pill--normal' }
-  : { label: 'Palier Patient', cls: 'sell-tier-pill--patient' };
-
 const getListingAgeMinutes = (listing: MarketListing) => {
   if (!listing.createdAt) return null;
   const diff = Date.now() - new Date(listing.createdAt).getTime();
   return !Number.isNaN(diff) && diff >= 0 ? Math.floor(diff / 60000) : null;
 };
-
-const CAPSULE_OPTS = [
-  { id: 'ALL', label: 'Tous' },
-  { id: 'VENDRE', label: 'À vendre' },
-  { id: 'RECYCLER', label: 'À recycler' },
-  { id: 'FAST', label: 'Rapide <12◆' },
-  { id: 'PATIENT', label: 'Patient ≥60◆' },
-  { id: 'PROTÉGÉ', label: 'Protégés' }
-];
 
 export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
   duplicates, stats, activeListings, maxSlots, pinnedCards, settings, onTogglePin, onToast, onRefresh
@@ -71,7 +57,7 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
 
   const handleBulkRecycle = async () => {
     setDraining(true);
-    onToast('Recyclage Turbo Liquidité en cours…');
+    onToast('Recyclage en cours…');
     const res = await sendCommand({ type: 'km:cmd:bulk-recycle' });
     setDraining(false);
     if (res?.ok) {
@@ -136,13 +122,13 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
         <div className="summary-pill summary-pill--sell">
           <span className="summary-pill__label">{t('dupSummarySell')}</span>
           <strong className="summary-pill__val">
-            {t('copiesCount', { n: stats?.sellableDuplicatesCount ?? 0 })} · {stats?.sellableNetTotal ?? 0} net
+            {t('copiesCount', { n: stats?.sellableDuplicatesCount ?? 0 })}, {stats?.sellableNetTotal ?? 0} ◆
           </strong>
         </div>
         <div className="summary-pill summary-pill--recycle">
           <span className="summary-pill__label">{t('dupSummaryRecycle')}</span>
           <strong className="summary-pill__val">
-            {t('copiesCount', { n: stats?.recyclableDuplicatesCount ?? 0 })} · {stats?.recyclableChakraTotal ?? 0} ◆
+            {t('copiesCount', { n: stats?.recyclableDuplicatesCount ?? 0 })}, {stats?.recyclableChakraTotal ?? 0} ◆
           </strong>
         </div>
       </div>
@@ -174,8 +160,8 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
           <option value="VENDRE">{t('filterSell')}</option>
           <option value="RECYCLER">{t('filterRecycle')}</option>
           <option value="CONSERVER">{t('filterHold')}</option>
-          <option value="FAST">Rapide &lt;12◆</option>
-          <option value="PATIENT">Patient ≥60◆</option>
+          <option value="FAST">Moins de 12 ◆</option>
+          <option value="PATIENT">60 ◆ et plus</option>
           <option value="PROTÉGÉ">{t('filterProtected')}</option>
         </select>
         <div className="view-toggle">
@@ -198,22 +184,8 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
         </div>
       </div>
 
-      <div className="capsule-pills">
-        {CAPSULE_OPTS.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            className={`capsule-pill ${filter === opt.id ? 'is-active' : ''}`}
-            onClick={() => setFilter(opt.id)}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
       {filteredDuplicates.length === 0 ? (
         <div className="empty-state-box">
-          <span className="empty-state-box__icon">集</span>
           <strong className="empty-state-box__title">Aucun doublon à afficher</strong>
           <p className="empty-state-box__text">{t('noDuplicates')}</p>
         </div>
@@ -224,7 +196,6 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
             const isPedagogyOpen = openPedagogyId === d.characterId;
             const recPrice = d.prices?.recommended || d.lowestFixed || 10;
             const netGain = d.fees?.netProceeds ?? Math.max(1, Math.round(recPrice * 0.93));
-            const tier = getSellTier(recPrice);
             const recQty = d.recyclableSpare ?? d.spare;
             const displayQty = d.verdict === 'RECYCLER' ? recQty : d.spare;
 
@@ -243,36 +214,35 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
                       type="button"
                       className={`btn-pin ${isPinned ? 'is-active' : ''}`}
                       onClick={() => onTogglePin(d.characterId)}
-                      title={isPinned ? 'Déverrouiller' : 'Verrouiller / Protéger'}
-                      aria-label="Verrouiller"
+                      title={isPinned ? 'Ne plus protéger' : 'Protéger : ni vendue, ni recyclée'}
+                      aria-label={isPinned ? `Ne plus protéger ${d.name}` : `Protéger ${d.name}`}
                     >
                       <PinIcon active={isPinned} />
                     </button>
                     <span className="spare-badge" title={`${d.owned} en possession, 1 conservée`}>
-                      ×{displayQty} en rab
+                      {displayQty} en trop
                     </span>
                   </div>
                 </div>
 
                 <div className="inventory-card__metrics">
                   <div className="metric-cell">
-                    <span className="metric-cell__label">Plancher</span>
-                    <strong className="metric-cell__val">{d.lowestFixed || d.referenceMedian || '—'} ◆</strong>
+                    <span className="metric-cell__label">Prix le plus bas</span>
+                    <strong className="metric-cell__val">{d.lowestFixed || d.referenceMedian ? `${d.lowestFixed || d.referenceMedian} ◆` : 'Inconnu'}</strong>
                   </div>
                   <div className="metric-cell">
-                    <span className="metric-cell__label">Net Vente</span>
+                    <span className="metric-cell__label">Si vendue</span>
                     <strong className="metric-cell__val metric-cell__val--gain">+{netGain} ◆</strong>
                   </div>
                   <div className="metric-cell">
-                    <span className="metric-cell__label">Recyclage</span>
+                    <span className="metric-cell__label">Si recyclée</span>
                     <strong className="metric-cell__val metric-cell__val--rec">+{d.recycleValue || 1} ◆</strong>
                   </div>
                 </div>
 
                 <div className="inventory-card__footer">
                   <div className="inventory-card__verdict">
-                    <VerdictBadge verdict={isPinned ? 'PROTÉGÉ' : d.verdict} />
-                    <span className={`sell-tier-pill ${tier.cls}`}>{tier.label}</span>
+                    {(isPinned || d.verdict === 'CONSERVER') && <VerdictBadge verdict={isPinned ? 'PROTÉGÉ' : d.verdict} />}
                   </div>
                   <div className="inventory-card__actions">
                     {d.verdict === 'VENDRE' && !isPinned && d.spare > 0 && (
@@ -289,9 +259,9 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
                       type="button"
                       className={`btn btn--ghost btn--xs ${isPedagogyOpen ? 'is-active' : ''}`}
                       onClick={() => setOpenPedagogyId(isPedagogyOpen ? null : d.characterId)}
-                      title="Afficher l'analyse pédagogique"
+                      title="Pourquoi ce conseil"
                     >
-                      {isPedagogyOpen ? 'Masquer' : 'Détails'}
+                      {isPedagogyOpen ? 'Masquer' : 'Pourquoi ?'}
                     </button>
                   </div>
                 </div>
@@ -330,8 +300,8 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
                         type="button"
                         className={`btn-pin ${isPinned ? 'is-active' : ''}`}
                         onClick={() => onTogglePin(d.characterId)}
-                        title={isPinned ? 'Déverrouiller' : 'Verrouiller'}
-                        aria-label="Verrouiller"
+                        title={isPinned ? 'Ne plus protéger' : 'Protéger'}
+                        aria-label={isPinned ? `Ne plus protéger ${d.name}` : `Protéger ${d.name}`}
                       >
                         <PinIcon active={isPinned} />
                       </button>
@@ -383,7 +353,6 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
 
         {activeListings.length === 0 ? (
           <div className="empty-state-box">
-            <span className="empty-state-box__icon">市</span>
             <p className="empty-state-box__text">{t('noActiveListings')}</p>
           </div>
         ) : (
@@ -398,10 +367,10 @@ export const DuplicatesTab: React.FC<DuplicatesTabProps> = ({
                     <span className="active-listing-item__price font-mono">{listing.price} ◆</span>
                     {age !== null && (
                       <span className="listing-age">
-                        depuis {age}m
+                        depuis {age} min
                         {age >= 20 && (
                           <span className="listing-age__reprice-warn" title="20m+ sans vente : réajustement conseillé">
-                            Reprisage proche
+                            Prix bientôt baissé
                           </span>
                         )}
                       </span>

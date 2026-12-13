@@ -289,7 +289,7 @@ export class AutoTraderService {
 
     if (eligible.length < 2 || catalog.length === 0) {
       if (opts.manual) {
-        this.lastMessage = 'Connecte au moins 2 comptes (hors mode Jeu libre / Simulation).';
+        this.lastMessage = 'Connecte au moins 2 comptes (hors simulation).';
         this.deps.onStateChanged();
       }
       return this.getStatus();

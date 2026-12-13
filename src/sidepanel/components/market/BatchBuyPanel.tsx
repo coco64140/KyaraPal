@@ -18,7 +18,7 @@ export interface BatchBuyPanelProps {
 const DEFAULT_MAX_PRICES: Record<Rarity, number> = { C: 5, U: 6, R: 10, E: 35, L: 140, M: 600 };
 
 const RARITY_OPTIONS: Array<{ value: Rarity | 'RENAISSANCE'; label: string }> = [
-  { value: 'RENAISSANCE', label: 'Focus' }, { value: 'C', label: 'C' }, { value: 'U', label: 'U' },
+  { value: 'RENAISSANCE', label: 'Renaissance' }, { value: 'C', label: 'C' }, { value: 'U', label: 'U' },
   { value: 'R', label: 'R' }, { value: 'E', label: 'E' }, { value: 'L', label: 'L' }, { value: 'M', label: 'M' }
 ];
 
@@ -160,8 +160,8 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
       <div className="card__header">
         <div className="tile-head">
           <div>
-            <h2 className="card__title">Achat par Lot (Manquantes)</h2>
-            <p className="card__desc">Achète uniquement des cartes que tu ne possèdes pas (0 doublon).</p>
+            <h2 className="card__title">Acheter plusieurs cartes manquantes</h2>
+            <p className="card__desc">Seulement des cartes que tu n&apos;as pas encore.</p>
           </div>
         </div>
       </div>
@@ -186,7 +186,7 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
       )}
 
       <div className="batch-section">
-        <span className="batch-label">Rareté cible</span>
+        <span className="batch-label">Rareté</span>
         <div className="capsule-pills batch-pills">
           {RARITY_OPTIONS.map((opt) => (
             <button key={opt.value} type="button" onClick={() => handleSelectRarity(opt.value)} className={`capsule-pill ${rarity === opt.value ? 'is-active' : ''}`}>
@@ -236,14 +236,14 @@ export const BatchBuyPanel: React.FC<BatchBuyPanelProps> = ({
       </div>
 
       <div className="batch-budget-info font-mono">
-        Solde : <strong>{userChakra} ◆</strong> · Réserve protégée : {minReserve} ◆ · Disponible :{' '}
+        Tu as <strong>{userChakra} ◆</strong>, dont {minReserve} ◆ de réserve. Disponible :{' '}
         <strong className={spendable > 0 ? 'text-gain' : ''}>{spendable} ◆</strong>
       </div>
 
       <div className="batch-actions">
         <button type="button" onClick={handlePreview} disabled={previewing || buying} className="btn btn--ghost btn--sm">
           <SearchIcon />
-          <span>{previewing ? 'Recherche…' : 'Prévisualiser le lot'}</span>
+          <span>{previewing ? 'Recherche…' : 'Voir les cartes'}</span>
         </button>
         <button type="button" onClick={handleExecute} disabled={!canBuy} className="btn btn--primary btn--sm">
           <BagIcon />

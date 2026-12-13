@@ -58,8 +58,8 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
       if (res?.ok) {
         const list = Array.isArray(res.opportunities) ? res.opportunities : [];
         setOpportunities(list);
-        onToast(list.length > 0 ? `${list.length} offre(s) passive(s) prête(s)` : 'Aucune offre passive trouvée sous cette remise.');
-      } else onToast(res?.error || 'Impossible de scanner les ordres d’achat');
+        onToast(list.length > 0 ? `${list.length} carte(s) trouvée(s)` : 'Aucune carte trouvée avec cette remise.');
+      } else onToast(res?.error || 'La recherche a échoué');
     } finally { setScanning(false); }
   };
 
@@ -71,7 +71,7 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
       });
       if (res?.ok) {
         setOpportunities((prev) => prev.filter((item) => item.characterId !== op.characterId));
-        onToast(`Ordre placé : ${op.name} à ${op.suggestedBid} ◆`);
+        onToast(`Offre envoyée : ${op.name} à ${op.suggestedBid} ◆`);
         onRefresh();
       } else onToast(res?.error || "Erreur lors du placement de l'ordre");
     } finally { setPlacingId(null); }
@@ -96,8 +96,8 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
         if (r?.stoppedByReserve) notes.push(`réserve Chakra (${minReserve} ◆) atteinte`);
         if (r?.interrupted) notes.push('interrompu');
         if (failedCount > 0) notes.push(`${failedCount} échec(s)`);
-        const suffix = notes.length > 0 ? ` — ${notes.join(', ')}` : '';
-        onToast(`${placedCount} ordre(s) d'achat placé(s) (${totalLocked} ◆)${suffix}`);
+        const suffix = notes.length > 0 ? `, ${notes.join(', ')}` : '';
+        onToast(`${placedCount} offre(s) envoyée(s) (${totalLocked} ◆)${suffix}`);
         onRefresh();
       } else onToast(res?.error || 'Erreur lors du placement groupé');
     } finally { setPlacingBatch(false); }
@@ -108,8 +108,8 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
       <div className="card__header">
         <div className="tile-head tile-head--sm">
           <div>
-            <h2 className="card__title">Ordres d&apos;Achat Passifs</h2>
-            <p className="card__desc">Pose tes offres sous la médiane sans ouvrir chaque fiche /wiki.</p>
+            <h2 className="card__title">Proposer un prix</h2>
+            <p className="card__desc">Laisse une offre sous le prix habituel : tu obtiens la carte si un vendeur l&apos;accepte.</p>
           </div>
         </div>
         <span className="mono-badge bo-balance-badge">{new Intl.NumberFormat('fr-FR').format(userChakra)} ◆</span>
@@ -129,7 +129,7 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
           </div>
           <button type="button" onClick={handleScan} disabled={scanning || placingBatch} className="btn btn--primary btn--sm bo-scan-btn">
             <ScanIcon />
-            <span>{scanning ? 'Scan…' : 'Scanner'}</span>
+            <span>{scanning ? 'Recherche…' : 'Chercher'}</span>
           </button>
         </div>
 
@@ -153,10 +153,9 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
 
       {opportunities.length === 0 ? (
         <div className="empty-state-box">
-          <span className="empty-state-box__icon">註</span>
-          <strong className="empty-state-box__title">Aucune offre passive scannée</strong>
+          <strong className="empty-state-box__title">Aucune carte à proposer</strong>
           <p className="empty-state-box__text">
-            Choisis une remise et clique sur Scanner pour repérer tes cibles Envie, Renaissance et Séries.
+            Choisis une remise puis clique sur Chercher. Les cartes viennent de tes envies, de ta renaissance et de tes séries.
           </p>
         </div>
       ) : (
@@ -173,9 +172,9 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
                 </div>
 
                 <div className="bo-metrics font-mono">
-                  <span>Médiane {op.median7d ?? '—'} ◆</span>
-                  <span>Offre max {op.bestExistingBid ?? '—'} ◆</span>
-                  <span className="bo-metrics__bid">→ {op.suggestedBid} ◆ (-{op.savingsPct}%)</span>
+                  <span>Prix habituel {op.median7d ?? '?'} ◆</span>
+                  <span>{op.bestExistingBid ? `Meilleure offre ${op.bestExistingBid} ◆` : 'Aucune offre en cours'}</span>
+                  <span className="bo-metrics__bid">Ton offre {op.suggestedBid} ◆ (-{op.savingsPct} %)</span>
                 </div>
 
                 <div className="bo-actions">
@@ -183,7 +182,7 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
                     type="button" className="btn btn--primary btn--xs"
                     disabled={placingId === op.characterId || placingBatch} onClick={() => handlePlaceSingle(op)}
                   >
-                    {placingId === op.characterId ? 'Envoi…' : `Placer (${op.suggestedBid} ◆)`}
+                    {placingId === op.characterId ? 'Envoi…' : `Proposer ${op.suggestedBid} ◆`}
                   </button>
                   <button
                     type="button" className="btn btn--ghost btn--xs"
@@ -191,7 +190,7 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
                     title={`Ouvrir /wiki/${op.characterId}`} aria-label={`Ouvrir la fiche wiki de ${op.name}`}
                   >
                     <ExternalIcon />
-                    <span>Wiki</span>
+                    <span>Fiche</span>
                   </button>
                 </div>
               </div>
@@ -208,7 +207,7 @@ export const BuyOrdersPanel: React.FC<BuyOrdersPanelProps> = ({
             }
             onClick={handlePlaceBatch}
           >
-            {placingBatch ? 'Placement du lot…' : `Placer tout le lot (${opportunities.length} · ${new Intl.NumberFormat('fr-FR').format(totalBidCost)} ◆)`}
+            {placingBatch ? 'Envoi…' : `Tout proposer (${opportunities.length} cartes, ${new Intl.NumberFormat('fr-FR').format(totalBidCost)} ◆)`}
           </button>
         </>
       )}

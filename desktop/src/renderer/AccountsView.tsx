@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import type { AccountMode, AccountSnapshot, CockpitDrawerBounds } from '../shared/types';
+import type { KyaraSettings } from '../../../src/types/settings';
+import type { AccountSnapshot } from '../shared/types';
+import type { AccountAction } from './account-actions';
 import { AccountDetail } from './AccountDetail';
-import { describeProfile } from './account-presets';
+import type { SettingsSection } from './AccountSettings';
 import type { InspectableCard } from './CardFoilModal';
-import { CockpitDrawer } from './CockpitDrawer';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { buildEconomyReport } from './economy-analytics';
 import { CardTile, chakra, plural, Switch, toInspectable } from './ui';
@@ -12,29 +13,24 @@ import { useAnimatedNumber } from './useGameFeel';
 interface AccountsViewProps {
   accounts: AccountSnapshot[];
   selected: AccountSnapshot;
-  settingsAccountId: string | null;
-  modalOpen: boolean;
   onSelect: (id: string) => void;
   onConnect: (id: string) => void;
   onAdd: () => void;
   onRename: (acc: { id: string; name: string }) => void;
   onDelete: (acc: { id: string; name: string }) => void;
-  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
-  onSendCommand: (id: string, command: Record<string, unknown>) => void;
-  onOpenSettings: (id: string) => void;
-  onCloseSettings: () => void;
-  onDrawerBounds: (drawer: CockpitDrawerBounds | null) => void;
+  onPatchSettings: (id: string, patch: Partial<KyaraSettings>) => void;
+  onRefresh: (id: string) => void;
+  onRun: (id: string, action: AccountAction) => Promise<string>;
+  onOpenSettings: (section: SettingsSection) => void;
   onInspectCard: (card: InspectableCard) => void;
   onOpenActivity: () => void;
 }
-
-const MODE_LABELS: Partial<Record<AccountMode, string>> = { hybrid: 'Kyara ouvert', manual: 'Jeu libre' };
 
 const AccountRow: React.FC<{
   snap: AccountSnapshot;
   isSelected: boolean;
   onSelect: (id: string) => void;
-  onPatchSettings: (id: string, patch: Record<string, unknown>) => void;
+  onPatchSettings: (id: string, patch: Partial<KyaraSettings>) => void;
 }> = ({ snap, isSelected, onSelect, onPatchSettings }) => {
   const { account, settings } = snap;
   const m = extractAccountMetrics(snap);
@@ -53,7 +49,7 @@ const AccountRow: React.FC<{
             <span className="sub warn">{m.synced ? 'Session expirée' : 'Connexion à faire'}</span>
           ) : (
             <span className="sub">
-              {MODE_LABELS[account.mode] || (isOn ? describeProfile(settings) : 'En pause')}
+              {!isOn ? 'En pause' : settings.dryRun ? 'Simulation' : 'Le pilote joue'}
               {m.isGoldenReady && <>, <span className="ok">pack doré prêt</span></>}
             </span>
           )}
@@ -84,12 +80,11 @@ const AccountRow: React.FC<{
 
 /** One line per account, the selected account's pilot on the right. */
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
-  const { accounts, selected, settingsAccountId, onInspectCard } = props;
+  const { accounts, selected, onInspectCard } = props;
   const totals = useMemo(() => aggregateMetrics(accounts), [accounts]);
   const last24h = useMemo(() => buildEconomyReport(accounts).last24hTotal, [accounts]);
   const total = useAnimatedNumber(totals.totalChakra);
   const isMulti = accounts.length >= 2;
-  const settingsOpen = settingsAccountId === selected.account.id;
 
   const rarePulls = useMemo(
     () =>
@@ -108,7 +103,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   );
 
   return (
-    <div className={`view ${settingsOpen ? 'view--settings' : 'view--side'}`}>
+    <div className="view view--side">
       <div className="pane scroll">
         <p className="total">{chakra(total.display)}</p>
         <p>
@@ -158,25 +153,17 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         )}
       </div>
 
-      {settingsOpen ? (
-        <CockpitDrawer
-          account={selected}
-          modalOpen={props.modalOpen}
-          onClose={props.onCloseSettings}
-          onDrawerBounds={props.onDrawerBounds}
-        />
-      ) : (
-        <AccountDetail
-          key={selected.account.id}
-          snap={selected}
-          onConnect={props.onConnect}
-          onRename={props.onRename}
-          onDelete={props.onDelete}
-          onPatchSettings={props.onPatchSettings}
-          onSendCommand={props.onSendCommand}
-          onOpenSettings={props.onOpenSettings}
-        />
-      )}
+      <AccountDetail
+        key={selected.account.id}
+        snap={selected}
+        onConnect={props.onConnect}
+        onRename={props.onRename}
+        onDelete={props.onDelete}
+        onPatch={(patch) => props.onPatchSettings(selected.account.id, patch)}
+        onRefresh={() => props.onRefresh(selected.account.id)}
+        onRun={(action) => props.onRun(selected.account.id, action)}
+        onOpenSettings={props.onOpenSettings}
+      />
     </div>
   );
 };

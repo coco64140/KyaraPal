@@ -14,7 +14,7 @@
 
 .view { flex: 1; min-height: 0; display: grid; }
 .view--side { grid-template-columns: minmax(0, 1fr) 372px; }
-.view--settings { grid-template-columns: minmax(0, 1fr) 410px; }
+.view--config { grid-template-columns: 232px minmax(0, 1fr); }
 .pane { padding: 28px 32px 32px; }
 .total { font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; }
 .total + p { margin-top: 4px; color: var(--ink-2); }
@@ -52,10 +52,33 @@
 .notice { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; background: var(--sel); }
 .stack { display: grid; gap: 16px; justify-items: start; }
 
-/* Réglages du compte : la zone hôte est recouverte par une vue native Electron */
-.settings { display: flex; flex-direction: column; min-height: 0; background: var(--side); border-left: 1px solid var(--line); }
-.settings__head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--line); }
-.settings__host { flex: 1; min-height: 0; }
+/* Un thème : le nom ouvre ses réglages, l'interrupteur le lance ou l'arrête */
+.themes { margin: 12px -12px; }
+.theme { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-radius: 8px; }
+.theme:hover { background: var(--hover); }
+.theme__open { flex: 1; min-width: 0; min-height: 52px; padding: 4px 0 4px 12px; border-radius: 8px; display: flex; align-items: center; }
+.theme__open .sub { display: block; }
+
+/* Réglages d'un compte, un thème à la fois */
+.config__nav { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: var(--side); border-right: 1px solid var(--line); }
+.config__back { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; color: var(--ink-2); }
+.config__back:hover { background: var(--hover); color: var(--ink); }
+.config__nav .select { margin: 12px 0; }
+.config__who { margin: 12px 0; padding: 0 12px; }
+.config__nav .tab[aria-current] { background: var(--sel); color: var(--ink); font-weight: 600; }
+.config { max-width: 680px; padding: 32px 40px 40px; }
+.config h1 { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.config__intro { margin: 4px 0 20px; color: var(--ink-2); }
+.config__act { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+.config__note { padding-top: 16px; color: var(--ink-2); }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 56px; padding: 10px 0; }
+.opt + .opt { border-top: 1px solid var(--line); }
+.opt__text { flex: 1 1 220px; min-width: 0; }
+.opt__num { display: flex; align-items: center; gap: 8px; }
+.picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 16px; max-width: 340px; }
+.more { margin-top: 24px; border-top: 1px solid var(--line); }
+.more summary { width: max-content; padding: 14px 0; border-radius: 6px; color: var(--ink-2); cursor: pointer; }
+.more summary:hover { color: var(--ink); }
 
 /* Collection */
 .view--collection { grid-template-columns: 290px minmax(0, 1fr); }
@@ -104,7 +127,10 @@
 /* Site Kyara intégré */
 .site { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
 .site__help { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.site__host { flex: 1; min-height: 0; }
+.site__pilot { display: flex; align-items: center; gap: 10px; margin-right: 12px; color: var(--ink-2); }
+.site__body { flex: 1; min-height: 0; display: flex; }
+.site__host { flex: 1; min-width: 0; }
+.site__tools { width: 420px; flex: none; border-left: 1px solid var(--line); background: var(--side); }
 
 /* Premier lancement */
 .welcome { flex: 1; display: grid; align-content: center; justify-content: center; padding: 32px; }

@@ -4,6 +4,7 @@ import { t } from '../../lib/i18n';
 export type TabId = 'autopilot' | 'duplicates' | 'market' | 'wishlist' | 'boosters' | 'settings';
 
 export interface NavigationProps {
+  tabIds: readonly TabId[];
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   duplicatesCount: number;
@@ -12,13 +13,14 @@ export interface NavigationProps {
 }
 
 export const Navigation: React.FC<NavigationProps> = ({
+  tabIds,
   activeTab,
   onTabChange,
   duplicatesCount,
   dealsCount,
   wishlistCount
 }) => {
-  const tabs: Array<{ id: TabId; labelKey: string; badge?: number }> = [
+  const allTabs: Array<{ id: TabId; labelKey: string; badge?: number }> = [
     { id: 'autopilot', labelKey: 'tabAutopilot' },
     { id: 'duplicates', labelKey: 'tabDuplicates', badge: duplicatesCount },
     { id: 'market', labelKey: 'tabMarket', badge: dealsCount },
@@ -26,6 +28,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     { id: 'boosters', labelKey: 'tabBoosters' },
     { id: 'settings', labelKey: 'tabSettings' }
   ];
+  const tabs = allTabs.filter((tab) => tabIds.includes(tab.id));
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     const index = tabs.findIndex((tab) => tab.id === activeTab);

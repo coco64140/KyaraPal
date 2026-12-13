@@ -35,12 +35,6 @@ interface AutocompleteItem {
   refMedian: number;
 }
 
-const FlameIcon: React.FC = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-  </svg>
-);
-
 export const WishlistTab: React.FC<WishlistTabProps> = ({
   wishlist, suggestions, duplicates, deals, onAddWish, onRemoveWish, onToast, onRefresh
 }) => {
@@ -202,7 +196,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
 
         <label className="check-row" style={{ marginTop: 8 }}>
           <input type="checkbox" checked={autoBuy} onChange={(e) => setAutoBuy(e.target.checked)} />
-          <span>Autoriser l'achat automatique dans le budget (si module Envies actif).</span>
+          <span>Le pilote peut l'acheter dans ce budget, si l'achat des envies est allumé.</span>
         </label>
 
         {showAuto && autocompleteList.length > 0 && (
@@ -225,7 +219,6 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
 
       {wishlist.length === 0 ? (
         <div className="empty-state-box">
-          <span className="empty-state-box__icon">札</span>
           <strong className="empty-state-box__title">Aucune carte dans tes envies</strong>
           <p className="empty-state-box__text">{t('wishlistEmpty')}</p>
         </div>
@@ -260,11 +253,11 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
 
                 <div className="wishlist-card__metrics">
                   <div className="metric-cell">
-                    <span className="metric-cell__label">Budget Fixé</span>
+                    <span className="metric-cell__label">Mon budget</span>
                     <strong className="metric-cell__val">{hasBudget ? `${w.budgetChakra} ◆` : 'Illimité'}</strong>
                   </div>
                   <div className="metric-cell">
-                    <span className="metric-cell__label">Plancher Marché</span>
+                    <span className="metric-cell__label">Prix le plus bas</span>
                     <strong className={`metric-cell__val ${canBuy ? 'metric-cell__val--gain' : ''}`}>
                       {hasPrice ? `${w.lowestMarketPrice} ◆` : 'Aucune offre'}
                     </strong>
@@ -291,9 +284,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
                   <span className={`wishlist-status-pill ${canBuy ? 'is-deal' : ''}`}>
                     {hasPrice ? (
                       canBuy ? (
-                        <>
-                          <FlameIcon /> Offre disponible dans le budget !
-                        </>
+                        'Disponible dans ton budget'
                       ) : (
                         'Offre au-dessus du budget'
                       )
@@ -391,7 +382,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
           <div>
             <h3 className="card__title">{t('wishlistDailySuggestions')}</h3>
             <p className="card__desc" style={{ fontSize: '11px', color: 'var(--fg2)' }}>
-              Cartes pour finir vos albums les plus avancés au meilleur coût.
+              Pour finir tes séries les plus avancées à petit prix.
             </p>
           </div>
           <span className="badge font-mono">{suggestions.length}</span>
@@ -400,7 +391,7 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
           {suggestions.length === 0 ? (
             <div className="empty-state-box" style={{ padding: '16px 10px' }}>
               <p className="empty-state-box__text">
-                Toutes vos séries avancées sont complètes ou en cours d'analyse !
+                Aucune suggestion pour le moment.
               </p>
             </div>
           ) : (
@@ -411,11 +402,11 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
                     <RarityPill rarity={s.rarity} />
                     <strong>{s.name}</strong>
                   </div>
-                  <span className="badge font-mono">{s.completionPct}% série</span>
+                  <span className="badge font-mono">{s.completionPct} % de la série</span>
                 </div>
                 <div className="wishlist-suggestion-card__meta">
                   <span>Série : {s.series || '—'}</span>
-                  <span>Cote : ~{s.refMedian} ◆</span>
+                  <span>Environ {s.refMedian} ◆</span>
                 </div>
                 <button
                   type="button"

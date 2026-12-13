@@ -51,6 +51,7 @@ h2 { font-size: 14px; font-weight: 600; }
 
 .btn { height: 32px; padding: 0 12px; flex: none; border-radius: 6px; border: 1px solid var(--line-strong); white-space: nowrap; text-align: center; }
 .btn:hover:not(:disabled) { background: var(--hover); }
+.btn.is-on { background: var(--sel); font-weight: 600; }
 .btn--primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); font-weight: 600; }
 .btn--primary:hover:not(:disabled) { background: var(--btn); opacity: .88; }
 .btn--danger { color: var(--danger); border-color: var(--danger); }

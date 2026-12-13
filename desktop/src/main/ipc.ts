@@ -303,7 +303,6 @@ export function registerIpc(d: IpcDeps): void {
       const p = asRecord(raw);
       d.setCockpitDrawer({
         accountId: asString(p.accountId, 128),
-        tab: asOptionalString(p.tab, 64),
         bounds: asRect(p.bounds)
       });
     }

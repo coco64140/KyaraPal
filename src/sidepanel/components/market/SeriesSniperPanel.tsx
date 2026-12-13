@@ -54,8 +54,8 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
       <div className="card__header">
         <div className="tile-head tile-head--sm">
           <div>
-            <h2 className="card__title">Radar de Séries</h2>
-            <p className="card__desc">Séries presque complètes prêtes à être terminées.</p>
+            <h2 className="card__title">Séries presque finies</h2>
+            <p className="card__desc">Achète d&apos;un coup les cartes qui manquent.</p>
           </div>
         </div>
         <span className="mono-badge">{filtered.length}</span>
@@ -74,7 +74,6 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
 
       {filtered.length === 0 ? (
         <div className="empty-state-box">
-          <span className="empty-state-box__icon">系</span>
           <strong className="empty-state-box__title">Aucune série presque complète</strong>
           <p className="empty-state-box__text">
             {query.trim()
@@ -98,7 +97,7 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
                     <div className="series-card__identity">
                       <strong className="series-card__name">{s.series}</strong>
                       <span className="series-card__stats font-mono">
-                        {s.completionPct}% · {s.owned}/{s.total} · -{s.missingCount} manquante(s)
+                        {s.owned} sur {s.total}, il en manque {s.missingCount}
                       </span>
                     </div>
                     <div className="series-card__right">
@@ -137,7 +136,7 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
                     className="btn btn--primary btn--xs"
                     onClick={() => onCompleteSeries(s)}
                   >
-                    Compléter ({s.missingCount})
+                    {s.missingCount > 1 ? `Acheter les ${s.missingCount} cartes` : 'Acheter la carte'}
                   </button>
                   <button
                     type="button"
@@ -145,7 +144,7 @@ export const SeriesSniperPanel: React.FC<SeriesSniperPanelProps> = ({
                     onClick={() => onAddSeriesToWishlist(s)}
                   >
                     <HeartPlusIcon />
-                    <span>+ Envies</span>
+                    <span>Ajouter aux envies</span>
                   </button>
                 </div>
               </div>

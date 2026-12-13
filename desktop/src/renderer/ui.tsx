@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, X } from 'lucide-react';
+import type { Rarity } from '../../../src/types/kyara';
 import type { StoredBestPull } from '../shared/types';
 import type { InspectableCard } from './CardFoilModal';
 import { useDialogA11y } from './useUiPolish';
@@ -28,6 +29,10 @@ export function toInspectable(p: StoredBestPull, accountName: string | null): In
 export const Switch: React.FC<{ on: boolean; label: string; onToggle: (next: boolean) => void }> = ({ on, label, onToggle }) => (
   <button type="button" className="sw" role="switch" aria-checked={on} aria-label={label} title={label} onClick={() => onToggle(!on)} />
 );
+
+export const RARITY_NAMES: Array<[Rarity, string]> = [
+  ['C', 'Commune'], ['U', 'Peu commune'], ['R', 'Rare'], ['E', 'Épique'], ['L', 'Légendaire'], ['M', 'Mythique']
+];
 
 export function Seg<T extends string>({ value, options, label, onChange }: {
   value: T | null;

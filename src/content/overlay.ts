@@ -1,3 +1,4 @@
+import { isDesktopApp } from '../lib/platform';
 const OVERLAY_ID = 'km-cockpit-overlay';
 
 /** Checks whether the in-page Cockpit Overlay is currently visible. */
@@ -29,7 +30,7 @@ export function openCockpitOverlay(): void {
   const iframe = document.createElement('iframe');
   iframe.className = 'km-overlay-iframe';
   const defaultPath = chrome.runtime.getManifest?.()?.side_panel?.default_path || 'sidepanel/index.html';
-  iframe.src = chrome.runtime.getURL(`${defaultPath}?mode=overlay`);
+  iframe.src = chrome.runtime.getURL(`${defaultPath}?mode=overlay${isDesktopApp() ? '&tools=1&tab=market' : ''}`);
   iframe.title = 'KyaraPal Cockpit';
 
   shell.appendChild(iframe);

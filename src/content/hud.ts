@@ -3,6 +3,7 @@ import { state, loadSettings } from './state';
 import { appendJournal } from './journal';
 import { runAutomationCycle } from './automation/cycle';
 import { toggleCockpitOverlay } from './overlay';
+import { isDesktopApp } from '../lib/platform';
 import type { UpdateState } from '../types/updates';
 
 function renderUpdateToast(update: UpdateState | null | undefined): void {
@@ -104,6 +105,7 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
 export function mountFloatingHud(): () => void {
   document.getElementById('km-floating-hud')?.remove();
   document.getElementById('km-update-toast')?.remove();
+  if (isDesktopApp()) return () => {};
   let disposed = false;
 
   const hud = document.createElement('aside');

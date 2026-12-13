@@ -50,12 +50,48 @@ test('pilote actif avec 0 ◆ : aucun achat, vente ni échange', async () => {
   }
 });
 
-test('les réglages complets suivent le thème de la fenêtre', async () => {
+test("un réglage changé dans la page d'un thème est enregistré aussitôt", async () => {
+  const settings = async () => (await desktopState(shell)).accounts[0].settings;
+  await shell.getByRole('button', { name: 'Régler : Vente' }).click();
+  await shell.getByRole('switch', { name: 'Vendre les doublons automatiquement' }).click();
+  await expect.poll(async () => (await settings()).autoSellEnabled).toBe(false);
+  await shell.getByRole('navigation').getByRole('button', { name: 'Achats' }).click();
+  const reserve = shell.getByRole('spinbutton', { name: 'Chakra à ne jamais dépenser' });
+  await reserve.fill('999999');
+  await reserve.press('Enter');
+  await expect(reserve).toHaveValue('50000');
+  await expect.poll(async () => (await settings()).autoMarketReserveChakra).toBe(50_000);
+  await shell.getByRole('button', { name: 'Retour aux comptes' }).click();
+  await expect(shell.getByRole('switch', { name: 'Vente automatique' })).not.toBeChecked();
+});
+
+test('le site prend toute la largeur et les outils se placent à côté, au thème de la fenêtre', async () => {
   const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? 'dark');
-  await shell.getByRole('button', { name: 'Tous les réglages' }).click();
+  const views = () =>
+    run.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children
+        .filter((v) => v.getVisible())
+        .map((v) => ({ ...v.getBounds(), url: (v as Electron.WebContentsView).webContents?.getURL() ?? '' }))
+    );
+  const site = async () => (await views()).find((v) => v.url.includes('kyara.games'));
+  const width = await shell.evaluate(() => window.innerWidth);
+
+  await shell.getByRole('button', { name: 'Ouvrir Kyara' }).click();
+  await expect.poll(async () => (await site())?.width).toBe(width);
+  await shell.getByRole('button', { name: 'Outils' }).click();
   expect(await theme(await run.pageWhere((url) => url.includes('/sidepanel/') && url.includes('theme=dark')))).toBe('dark');
+  await expect.poll(async () => (await site())?.width).toBeLessThan(width - 400);
   await shell.evaluate(() => window.kyaraDesktop.updateConfig({ theme: 'light' }));
   await expect.poll(() => theme(shell)).toBe('light');
   const panel = await run.pageWhere((url) => url.includes('/sidepanel/') && url.includes('theme=light'));
   await expect.poll(() => theme(panel)).toBe('light');
+  await expect(panel.getByRole('tab', { name: 'Doublons' })).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Réglages' })).toHaveCount(0);
+
+  await shell.getByRole('switch', { name: /^Pilote de/ }).click();
+  await expect.poll(async () => (await desktopState(shell)).accounts[0].settings.masterEnabled).toBe(false);
+  await shell.getByRole('button', { name: 'Outils' }).click();
+  await expect.poll(async () => (await site())?.width).toBe(width);
+  await shell.getByRole('button', { name: 'Retour aux comptes' }).click();
+  await expect.poll(async () => (await views()).some((v) => v.url.includes('kyara.games'))).toBe(false);
 });

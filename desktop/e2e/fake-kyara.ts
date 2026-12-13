@@ -26,6 +26,8 @@ export interface FakeScenario {
   arcade?: Record<string, unknown>;
   /** GET /packs for every user (absent: none). */
   packs?: unknown[];
+  /** Set while the app runs: every API call then answers 500. */
+  down?: boolean;
 }
 
 export interface FakeWrite {
@@ -130,6 +132,7 @@ export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER
       res.end('<!doctype html><html><head><title>Fake Kyara</title></head><body><main id="fake-kyara">fake kyara</main></body></html>');
       return;
     }
+    if (scenario.down) return json(500, { error: 'down' });
     const user = scenario.users.find((u) => req.headers.authorization === `Bearer ${u.token}`) ?? null;
     const isPublic = !url.pathname.startsWith('/api/me/') && !url.pathname.startsWith('/api/play/');
     if (!isPublic && !user) return json(401, { error: 'unauthorized' });

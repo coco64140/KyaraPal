@@ -114,4 +114,14 @@ describe('durable operation records', () => {
     expect(manual?.isManual).toBe(true);
     expect(auto?.isManual).toBeUndefined();
   });
+
+  it('keeps one line for an error that repeats', async () => {
+    const { data } = mockChrome();
+    const { appendJournal } = await import('../src/content/journal');
+    await appendJournal('sell', 'Vendu');
+    for (let i = 0; i < 5; i += 1) await appendJournal('error', 'Kyara est injoignable.');
+    await appendJournal('sell', 'Vendu');
+    await appendJournal('sell', 'Vendu');
+    expect((data.kmJournal as Array<{ type: string }>).map((e) => e.type)).toEqual(['sell', 'sell', 'error', 'sell']);
+  });
 });

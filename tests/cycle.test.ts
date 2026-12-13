@@ -75,6 +75,23 @@ describe('automation dispatch', () => {
     expect(res.summary?.listed).toBe(3);
     expect(actions.buy).toHaveBeenCalledTimes(1);
   });
+  it('reports a refusal only when the cycle got nothing else done, and an error always', async () => {
+    mockChrome();
+    const { state } = await import('../src/content/state');
+    const { runAutomationCycle } = await import('../src/content/automation/cycle');
+    const run = async (kind: string, listedCount: number) => {
+      actions.sell.mockImplementation(async () => {
+        state.cycleProblem = { kind, text: 'refusé' };
+        return { listedCount, repriced: 0, recycledCopies: 0 };
+      });
+      return (await runAutomationCycle({ manual: true })).problem;
+    };
+    expect(await run('warn', 0)).toBe('refusé');
+    expect(await run('warn', 1)).toBeUndefined();
+    expect(await run('error', 1)).toBe('refusé');
+    actions.sell.mockResolvedValue({ listedCount: 0, repriced: 0, recycledCopies: 0 });
+    expect((await runAutomationCycle({ manual: true })).problem).toBeUndefined();
+  });
   it('throttles duplicate automatic ticks', async () => {
     mockChrome();
     const { runAutomationCycle } = await import('../src/content/automation/cycle');

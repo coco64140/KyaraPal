@@ -22,6 +22,8 @@ export interface CycleResult {
   skipped?: boolean;
   reason?: string;
   summary?: CycleSummary;
+  /** What went wrong in a cycle that still reached its end: a failed task, or refusals that left nothing done. */
+  problem?: string;
   dashboard?: DashboardState;
 }
 
@@ -112,6 +114,7 @@ async function executeCycle(manual: boolean): Promise<CycleResult> {
     return { ok: false, error: "Un cycle d'automatisation est déjà en cours." };
   }
   state.isCycleRunning = true;
+  state.cycleProblem = null;
   state.abortWhenMasterOff = !manual;
   try {
     await loadSettings();
@@ -247,7 +250,10 @@ async function executeCycle(manual: boolean): Promise<CycleResult> {
     }
 
     if (dirty) dashboard = await refreshDashboardSnapshot({ forcePrices: false });
-    return { ok: true, summary, dashboard };
+    // Read through a cast: appendJournal fills it while the tasks run, which TypeScript cannot see.
+    const problem = state.cycleProblem as { kind: string; text: string } | null;
+    const didNothing = Object.values(summary).every((n) => !n);
+    return { ok: true, summary, dashboard, ...(problem && (problem.kind === 'error' || didNothing) ? { problem: problem.text } : {}) };
   } catch (err) {
     await appendJournal('error', `Erreur cycle auto : ${errorText(err)}`);
     return { ok: false, error: errorText(err) };

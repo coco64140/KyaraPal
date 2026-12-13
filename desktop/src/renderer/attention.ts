@@ -1,17 +1,19 @@
 import type { AccountSnapshot } from '../shared/types';
 import { buildGoalReport } from './goals-report';
 import { extractAccountMetrics } from './dashboard-metrics';
+import { sinceLabel } from './away-report';
 
 export interface AttentionItem {
   accountId: string;
   title: string;
   detail: string;
-  action: 'connect' | 'resume' | 'goal';
+  action: 'connect' | 'retry' | 'journal' | 'resume' | 'goal';
 }
 
-/** What only the player can unblock, one line per account at most, logins first. */
+/** What only the player can unblock, one line per account at most, logins first, then stuck pilots. */
 export function attentionItems(accounts: AccountSnapshot[]): AttentionItem[] {
   const logins: AttentionItem[] = [];
+  const stuck: AttentionItem[] = [];
   const full: AttentionItem[] = [];
   const goals: AttentionItem[] = [];
   for (const snap of accounts) {
@@ -22,6 +24,13 @@ export function attentionItems(accounts: AccountSnapshot[]): AttentionItem[] {
         accountId, action: 'connect',
         title: m.synced ? `${name} : session expirée` : `${name} : connexion à faire`,
         detail: 'Le pilote ne peut pas jouer tant que le compte est déconnecté.'
+      });
+    } else if (snap.pilotIssue && snap.settings.masterEnabled) {
+      const { isDown, message, since } = snap.pilotIssue;
+      stuck.push({
+        accountId, action: isDown ? 'retry' : 'journal',
+        title: isDown ? `${name} : pilote bloqué` : `${name} : une tâche échoue à chaque fois`,
+        detail: `Depuis ${sinceLabel(since).replace(/^à /, '')}. ${message}`
       });
     } else if (m.synced && !snap.settings.masterEnabled && m.freePacks >= m.freePacksMax) {
       full.push({
@@ -37,5 +46,5 @@ export function attentionItems(accounts: AccountSnapshot[]): AttentionItem[] {
       });
     }
   }
-  return [...logins, ...full, ...goals];
+  return [...logins, ...stuck, ...full, ...goals];
 }

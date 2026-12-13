@@ -3,7 +3,7 @@ import { CircleAlert } from 'lucide-react';
 import type { KyaraSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
-import { AccountDetail } from './AccountDetail';
+import { AccountDetail, ActionButton } from './AccountDetail';
 import type { SettingsSection } from './AccountSettings';
 import { AwaySummary } from './AwaySummary';
 import type { AwayReport } from './away-report';
@@ -57,7 +57,7 @@ const AccountRow: React.FC<{
             <span className="sub warn">{m.synced ? 'Session expirée' : 'Connexion à faire'}</span>
           ) : (
             <span className="sub">
-              {!isOn ? 'En pause' : settings.dryRun ? <span className="warn">Simulation</span> : <span className="ok">Le pilote joue</span>}
+              {!isOn ? 'En pause' : snap.pilotIssue?.isDown ? <span className="warn">Pilote bloqué</span> : settings.dryRun ? <span className="warn">Simulation</span> : <span className="ok">Le pilote joue</span>}
               {m.isGoldenReady && <>, <span className="ok">pack doré prêt</span></>}
             </span>
           )}
@@ -128,6 +128,10 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
                 <span className="grow"><b>{a.title}</b><span className="sub detail__sub">{a.detail}</span></span>
                 {a.action === 'connect'
                   ? <button type="button" className="btn" onClick={() => props.onConnect(a.accountId)}>Se connecter</button>
+                  : a.action === 'retry'
+                  ? <ActionButton label="Réessayer" action="cycle" onRun={(action) => props.onRun(a.accountId, action)} />
+                  : a.action === 'journal'
+                  ? <button type="button" className="btn" onClick={props.onOpenJournal}>Voir le journal</button>
                   : a.action === 'goal'
                   ? <button type="button" className="btn" onClick={() => props.onOpenGoals(a.accountId)}>Voir l'objectif</button>
                   : <button type="button" className="btn" onClick={() => props.onPatchSettings(a.accountId, { masterEnabled: true })}>Lancer le pilote</button>}

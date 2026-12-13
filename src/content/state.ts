@@ -5,6 +5,8 @@ import { setLanguage } from '../lib/i18n';
 export const state = {
   currentSettings: { ...DEFAULT_SETTINGS } as KyaraSettings,
   isCycleRunning: false,
+  /** Last error (or warning, without one) logged since the current cycle began. */
+  cycleProblem: null as { kind: string; text: string } | null,
   isMarketWatchRunning: false,
   isOperationRunning: false,
   updatePending: false,

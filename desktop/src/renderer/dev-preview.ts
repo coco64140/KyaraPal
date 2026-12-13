@@ -225,7 +225,8 @@ function makeAccount(
     busy: false,
     gamesTabOpen: false,
     needsLogin: Boolean(opts.needsLogin),
-    lastError: null
+    lastError: null,
+    pilotIssue: opts.market ? { since: now - 25 * 60_000, message: 'Kyara est injoignable. Vérifie ta connexion internet.', isDown: true } : null
   };
 }
 

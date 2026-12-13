@@ -71,6 +71,14 @@ export type DesktopConfigPatch = Omit<Partial<DesktopConfig>, 'discord' | 'autoT
   autoTrade?: Partial<AutoTradeConfig>;
 };
 
+/** The pilot is on but its cycles keep failing. */
+export interface PilotIssue {
+  since: number;
+  message: string;
+  /** The whole cycle fails (Kyara down, page dead), not just one task. */
+  isDown: boolean;
+}
+
 export interface AccountSnapshot {
   account: KyaraAccount;
   settings: Partial<KyaraSettings>;
@@ -94,6 +102,7 @@ export interface AccountSnapshot {
   needsLogin: boolean;
   isGuest?: boolean;
   lastError?: string | null;
+  pilotIssue?: PilotIssue | null;
 }
 
 export type DiscordDeliveryMode = 'webhook' | 'relay';

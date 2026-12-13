@@ -36,6 +36,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Fiche carte : depuis toutes les listes de cartes, exemplaires par compte, prix, historique, et boutons Vendre, Protéger, Ajouter aux envies et alerte de prix.
 - Écran Agenda : prochains boosters gratuits, fins d'annonces, remise à zéro des tickets (heure estimée, minuit UTC) et cases de l'Avent, tous comptes réunis.
 - Vente au rythme du marché : une annonce attend le temps habituel entre deux ventes de la carte avant d'être remise moins chère, car chaque mise en vente coûte des frais. Les frais des annonces sans acheteur sont retirés des gains. Une carte invendue n'est recyclée que si la vente ne rapporte pas plus. Achat pour revendre limité aux cartes déjà possédées et revendables, une à la fois, avec au moins 3 ventes sur 7 jours.
+- Pannes signalées : une panne de Kyara ou du réseau ne fait plus passer le compte pour déconnecté, les dernières données restent affichées. Un pilote en échec depuis 5 minutes est signalé dans « À regarder » et par une notification Windows. Une page Kyara plantée ou mal chargée est relancée toute seule.
 
 ## Avant la première release
 

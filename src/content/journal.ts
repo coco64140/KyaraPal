@@ -1,5 +1,6 @@
 import type { CumulativeStats, HourlyChakraBucket } from '../types/journal';
 import * as cacheModule from './cache';
+import { state } from './state';
 import type { PriceInfo, PulledCard, StoredPull } from './types';
 import type { Rarity } from '../types/kyara';
 import { RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
@@ -90,6 +91,7 @@ export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = 
 }
 
 export async function appendJournal(kind: string, text: string, details: unknown = null): Promise<void> {
+  if (kind === 'error' || (kind === 'warn' && state.cycleProblem?.kind !== 'error')) state.cycleProblem = { kind, text };
   const d = details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
   await navigator.locks.request('kyara-manager-journal', async () => {
     try {
@@ -109,7 +111,10 @@ export async function appendJournal(kind: string, text: string, details: unknown
         message: text,
         details
       };
-      const updated = [entry, ...(Array.isArray(kmJournal) ? kmJournal : [])].slice(0, JOURNAL_MAX);
+      const past = (Array.isArray(kmJournal) ? kmJournal : []) as Array<Partial<typeof entry>>;
+      // During an outage the same error comes back at every cycle: it must not push the rest out of the journal.
+      const isRepeat = (kind === 'error' || kind === 'warn') && past[0]?.type === kind && past[0]?.message === text;
+      const updated = [entry, ...(isRepeat ? past.slice(1) : past)].slice(0, JOURNAL_MAX);
       const patch: Record<string, unknown> = { kmJournal: updated };
       if (kind === 'buy' && !d?.dryRun) {
         const buyEntry = {

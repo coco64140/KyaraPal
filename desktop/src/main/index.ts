@@ -178,7 +178,8 @@ async function boot(): Promise<void> {
       gamesTabOpen: meta.gamesTabOpen,
       needsLogin,
       isGuest,
-      lastError: meta.lastError
+      lastError: meta.lastError,
+      pilotIssue: acc.mode === 'manual' ? null : bridge.getPilotIssue(accountId)
     };
   };
 
@@ -296,6 +297,11 @@ async function boot(): Promise<void> {
     },
     openExternalUrl: (url) => { if (/^https?:/i.test(url)) void shell.openExternal(url); },
     notify: (title, msg) => powerTray.showNotification(title, msg),
+    recoverView: (accId) => {
+      if (!views.getViewMeta(accId).lastError) return false;
+      views.reloadAccount(accId);
+      return true;
+    },
     onStateDirty: () => schedulePushState()
   });
 

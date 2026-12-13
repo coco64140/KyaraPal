@@ -269,9 +269,12 @@ export class AccountViewsManager {
       else onPatch({ url: displayUrl(url) });
     });
     wc.on('did-navigate-in-page', (_e, url) => onPatch({ url: displayUrl(url) }));
-    wc.on('did-fail-load', (_e, errorCode, errorDesc, validatedUrl) => {
-      if (errorCode === -3) return;
+    wc.on('did-fail-load', (_e, errorCode, errorDesc, validatedUrl, isMainFrame) => {
+      if (errorCode === -3 || !isMainFrame) return;
       onPatch({ loading: false, lastError: `${validatedUrl || 'Kyara'}: ${errorDesc || errorCode}` });
+    });
+    wc.on('render-process-gone', (_e, { reason }) => {
+      if (reason !== 'clean-exit') onPatch({ loading: false, lastError: `Kyara: ${reason}` });
     });
     wc.on('dom-ready', () => {
       const url = wc.getURL() || '';

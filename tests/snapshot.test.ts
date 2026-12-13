@@ -75,6 +75,20 @@ describe('snapshot integrity', () => {
     expect(data.kmLiveListings).toMatchObject({ items: [] });
   });
 
+  it('keeps the last known data during an outage, and only a refused session disconnects the account', async () => {
+    const { data } = mockChrome({ kmDashboard: { authenticated: true, me: { chakra: 42 } } });
+    const { KyaraApiError } = await import('../src/content/errors');
+    const { refreshDashboardSnapshot } = await import('../src/content/snapshot');
+    mocks.api.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(refreshDashboardSnapshot()).rejects.toThrow('injoignable');
+    mocks.api.mockRejectedValue(new KyaraApiError('HTTP 502', 502, 'http_502'));
+    await expect(refreshDashboardSnapshot()).rejects.toThrow('HTTP 502');
+    expect(data.kmDashboard).toMatchObject({ authenticated: true, me: { chakra: 42 } });
+    mocks.api.mockRejectedValue(new KyaraApiError('unauthorized', 401, 'unauthorized'));
+    expect((await refreshDashboardSnapshot()).authenticated).toBe(false);
+    expect(data.kmDashboard).toMatchObject({ authenticated: false });
+  });
+
   it('treats an unlinked guest Kyara session as unauthenticated instead of activating autopilot', async () => {
     const { data } = mockChrome();
     mocks.api.mockImplementation(async (path) => {

@@ -3,11 +3,18 @@ import type { WebContents } from 'electron';
 import type { AccountStore, StorageArea } from './accounts';
 import { planNextDispatch, type ScheduledTask } from './scheduler';
 import type { ArcadeSummary } from '../../../src/types/kyara';
+import type { PilotIssue } from '../shared/types';
 import { isMarketBuyEnabled, pilotSettings, type KyaraSettings } from '../../../src/types/settings';
 
 const GAMES_COOLDOWN_MS = 3 * 60 * 1000;
 /** Same pace as the extension's own market watcher (src/content/automation/market-watcher.ts). */
 const MARKET_WATCH_INTERVAL_MS = 6_000;
+
+/** A cycle that opens many boosters can be long; a late answer must not count as a failure. */
+const CYCLE_TIMEOUT_MS = 5 * 60_000;
+/** A pilot is reported as stuck after this many failed cycles in a row, over at least this long. */
+const STUCK_AFTER_FAILURES = 3;
+const STUCK_AFTER_MS = 5 * 60_000;
 
 type TaskKind = 'cycle' | 'market' | 'games';
 
@@ -17,6 +24,8 @@ export interface BridgeReply {
   error?: string;
   busy?: boolean;
   blocked?: unknown;
+  skipped?: boolean;
+  problem?: string;
   tradeId?: string;
   arcade?: ArcadeState | null;
   [key: string]: unknown;
@@ -57,6 +66,8 @@ export interface BridgeHooks {
   openKyaraUrlForAccount: (accountId: string, url?: string) => void;
   openExternalUrl: (url: string) => void;
   notify: (title: string, message: string) => void;
+  /** Loads the account's page again if it failed to load or crashed; true when it did. */
+  recoverView: (accountId: string) => boolean;
   onStateDirty: () => void;
 }
 
@@ -76,6 +87,8 @@ export class ChromeBridge {
   private gamesActiveCounts = new Map<string, number>();
   private schedulerTimer: ReturnType<typeof setTimeout> | null = null;
   private hooks!: BridgeHooks;
+  /** Failed cycles in a row, per account. */
+  private failures = new Map<string, PilotIssue & { count: number; notified: boolean }>();
 
   constructor(private readonly store: AccountStore) {}
 
@@ -94,10 +107,39 @@ export class ChromeBridge {
             this.hooks.closeGamesView(accountId);
           }
         }
+        if (nextSettings && !nextSettings.masterEnabled) this.failures.delete(accountId);
         this.wakeScheduler();
       }
       this.hooks.onStateDirty();
     });
+  }
+
+  /** What keeps the pilot of this account from working, once it has lasted. */
+  getPilotIssue(accountId: string): PilotIssue | null {
+    const f = this.failures.get(accountId);
+    if (!f || f.count < STUCK_AFTER_FAILURES || Date.now() - f.since < STUCK_AFTER_MS) return null;
+    return { since: f.since, message: f.message, isDown: f.isDown };
+  }
+
+  private recordCycle(accountId: string, reply: BridgeReply | undefined): void {
+    if (reply?.ok && reply.skipped) return;
+    const message = !reply ? 'La page Kyara ne répond pas.' : reply.ok ? reply.problem : reply.error || 'Le cycle du pilote a échoué.';
+    if (!message) {
+      if (this.failures.delete(accountId)) this.hooks.onStateDirty();
+      return;
+    }
+    const prev = this.failures.get(accountId);
+    const next = { since: prev?.since ?? Date.now(), count: (prev?.count ?? 0) + 1, message, isDown: !reply?.ok, notified: prev?.notified ?? false };
+    this.failures.set(accountId, next);
+    if (!this.getPilotIssue(accountId)) return;
+    if (!next.notified) {
+      next.notified = true;
+      const { settings } = this.store.storageGet(accountId, 'local', 'settings');
+      if (settings?.notificationsEnabled !== false) {
+        this.hooks.notify(`${this.store.getAccount(accountId)?.name || 'KyaraPal'} : pilote bloqué`, message);
+      }
+    }
+    this.hooks.onStateDirty();
   }
 
   isGamesRunActive(accountId: string): boolean {
@@ -204,7 +246,10 @@ export class ChromeBridge {
     if (message.type === 'km:update-check' || message.type === 'km:update-dismiss' || message.type === 'km:update-open-store') {
       return { ok: true };
     }
-    return this.sendToAccountRole(accountId, 'kyara', message);
+    const reply = await this.sendToAccountRole(accountId, 'kyara', message);
+    // "Réessayer" on the alert: a cycle that works again clears it at once.
+    if (message.type === 'km:cmd:run-cycle' && reply?.ok && !reply.problem) this.recordCycle(accountId, reply);
+    return reply;
   }
 
   handleTabsCreate(accountId: string, url?: string): { ok: boolean } {
@@ -294,7 +339,16 @@ export class ChromeBridge {
 
   private dispatchTask(accountId: string, kind: TaskKind): void {
     if (kind === 'cycle') {
-      void this.sendToAccountRole(accountId, 'kyara', { type: 'km:alarm-tick' }).catch(() => {});
+      if (this.hooks.recoverView(accountId)) {
+        this.recordCycle(accountId, undefined);
+        return;
+      }
+      void this.sendToAccountRole(accountId, 'kyara', { type: 'km:alarm-tick' }, CYCLE_TIMEOUT_MS)
+        .catch(() => undefined)
+        .then((reply) => {
+          // The player may have paused the pilot, or closed the app, while the cycle was running.
+          if (this.schedulerStarted && this.store.storageGet(accountId, 'local', 'settings').settings?.masterEnabled) this.recordCycle(accountId, reply);
+        });
       return;
     }
     if (kind === 'market') {

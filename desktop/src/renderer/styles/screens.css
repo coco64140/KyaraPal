@@ -157,7 +157,9 @@
 .goal__table td, .goal__table tbody th { vertical-align: middle; }
 .goal__table td:nth-child(2), .goal__table thead th:nth-child(2) { text-align: right; }
 .goal__table .opt__num { justify-content: flex-end; }
-.goal .config__act { margin-top: 0; }
+.goal .config__act, .notice .config__act { margin-top: 0; }
+.notice .config__act { max-width: 50%; }
+.notice .config__act .sub:empty { display: none; }
 .prog--big { height: 8px; border-radius: 4px; }
 .prog i.is-goal { background: var(--acc); }
 .notice--info { margin: 12px 0; background: var(--acc-soft); box-shadow: inset 3px 0 var(--acc); }

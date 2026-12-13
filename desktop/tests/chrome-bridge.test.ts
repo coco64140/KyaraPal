@@ -59,6 +59,7 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
       openKyaraUrlForAccount: vi.fn(),
       openExternalUrl: vi.fn(),
       notify: vi.fn(),
+      recoverView: () => false,
       onStateDirty: vi.fn()
     });
 
@@ -99,6 +100,7 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
       openKyaraUrlForAccount: vi.fn(),
       openExternalUrl: vi.fn(),
       notify: vi.fn(),
+      recoverView: () => false,
       onStateDirty: vi.fn()
     });
 
@@ -155,6 +157,7 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
         openKyaraUrlForAccount: vi.fn(),
         openExternalUrl: vi.fn(),
         notify: vi.fn(),
+        recoverView: () => false,
         onStateDirty: vi.fn()
       });
 
@@ -174,6 +177,52 @@ describe('ChromeBridge multi-account isolation & helpers', () => {
       const market = log.filter((e) => e.type === 'km:cmd:run-market-watch');
       expect(market.every((e) => e.acc === acc1.id && e.manual === false)).toBe(true);
       expect(market.length).toBeGreaterThanOrEqual(9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports a pilot whose cycles keep failing, once, until one works again', async () => {
+    vi.useFakeTimers();
+    try {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'km-bridge-stuck-'));
+      tmpDirs.push(dir);
+      const store = new AccountStore(dir);
+      const { id } = store.getAccounts()[0];
+      store.storageSet(id, 'local', { settings: { masterEnabled: true, loopIntervalSec: 60, autoGamesEnabled: false } });
+      const bridge = new ChromeBridge(store);
+      const answers = { down: { ok: false, error: 'Kyara est injoignable.' }, task: { ok: true, problem: 'Vente refusée' }, busy: { ok: true, skipped: true }, fine: { ok: true } };
+      let mode: keyof typeof answers = 'down';
+      const { wc } = createFakeWc((payload) => bridge.resolveReply(payload.reqId, answers[mode]));
+      const notify = vi.fn();
+      let isPageDead = false;
+      bridge.attachHooks({
+        getTargetWebContents: () => wc, ensureGamesWebContents: async () => wc, closeGamesView: vi.fn(), getAllAccountWebContents: () => [],
+        openKyaraUrlForAccount: vi.fn(), openExternalUrl: vi.fn(), notify, recoverView: () => isPageDead, onStateDirty: vi.fn()
+      });
+      bridge.startScheduler();
+
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      expect(bridge.getPilotIssue(id)).toBeNull();
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(bridge.getPilotIssue(id)).toMatchObject({ message: 'Kyara est injoignable.', isDown: true });
+      mode = 'busy';
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(bridge.getPilotIssue(id)).not.toBeNull();
+      mode = 'task';
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(bridge.getPilotIssue(id)).toMatchObject({ message: 'Vente refusée', isDown: false });
+      expect(notify).toHaveBeenCalledTimes(1);
+      mode = 'fine';
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(bridge.getPilotIssue(id)).toBeNull();
+
+      isPageDead = true;
+      await vi.advanceTimersByTimeAsync(8 * 60_000);
+      expect(bridge.getPilotIssue(id)).not.toBeNull();
+      store.storageSet(id, 'local', { settings: { masterEnabled: false } });
+      expect(bridge.getPilotIssue(id)).toBeNull();
+      bridge.dispose();
     } finally {
       vi.useRealTimers();
     }

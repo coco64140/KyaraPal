@@ -211,11 +211,14 @@ async function buildDashboardSnapshot({
       kyaraApi<unknown>('/me/renaissance').catch(() => kyaraApi<unknown>('/me/rebirth').catch(() => null))
     ]);
   } catch (err) {
-    return commitUnauth(
-      errorStatus(err) === 401
-        ? 'Session expirée ou non connectée sur kyara.games.'
-        : `Connexion à kyara.games en cours (${errorText(err) || "vérifie l'onglet"})…`
-    );
+    if (errorStatus(err) === 401) return commitUnauth('Session expirée ou non connectée sur kyara.games.');
+    // An outage says nothing about the session: the last known data stays.
+    if (errorStatus(err)) throw new Error(`Kyara a renvoyé une erreur (${errorText(err)}).`);
+    // What fetch throws without an answer: no network, or the 20 s limit of kyaraApi.
+    if (err instanceof Error && ['TypeError', 'TimeoutError', 'AbortError'].includes(err.name)) {
+      throw new Error('Kyara est injoignable. Vérifie ta connexion internet.');
+    }
+    throw err;
   }
 
   // Older payloads put the player at the top level instead of under `me`.

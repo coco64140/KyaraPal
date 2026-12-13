@@ -1,3 +1,5 @@
+import { approvalState } from '../../lib/approvals';
+import { readApprovals } from '../approvals';
 import { kyaraApi } from '../api';
 import { state } from '../state';
 import { appendJournal } from '../journal';
@@ -87,6 +89,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
   const { kmPinnedCards = [] } = await chrome.storage.local.get('kmPinnedCards');
   const pinned = new Set<number>((Array.isArray(kmPinnedCards) ? kmPinnedCards : []).map(Number));
   const recycleRarities: string[] = Array.isArray(settings.autoRecycleRarities) ? settings.autoRecycleRarities : ['C', 'U'];
+  const approvals = await readApprovals();
   const dupById = new Map<number, DuplicateCard>(duplicates.map((d) => [Number(d.characterId), d]));
   const listedIds = new Set<number>(book.listings.map((l) => listingCharacterId(l)).filter(Boolean));
 
@@ -106,6 +109,10 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     if (!Number.isFinite(createdMs) || pinned.has(characterId)) continue;
     const dup = dupById.get(characterId);
     if (rarity && !dup?.flip && !isRarityAllowedForAutoSell(rarity as Rarity, settings)) continue;
+
+    // Taken down, it could not go back on sale without the player's consent.
+    const sale = { kind: 'sell' as const, characterId, rarity: String(rarity || ''), amount: Number(listing.price), qty: 1 };
+    if (approvalState(approvals, sale, settings) !== 'go') continue;
 
     const profile = resolveListingProfile(dup, listing, settings);
     const ageMinutes = (now - createdMs) / 60000;

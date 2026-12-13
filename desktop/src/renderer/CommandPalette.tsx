@@ -103,6 +103,14 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
       run: () => params.onNavigateTab('goals')
     },
     {
+      id: 'nav-approvals',
+      group: 'Écrans',
+      title: 'À valider',
+      subtitle: 'Actions du pilote qui attendent ton accord, et plafond par jour',
+      keywords: 'accord accepter refuser demander plafond budget limite regles',
+      run: () => params.onNavigateTab('approvals')
+    },
+    {
       id: 'nav-economy',
       group: 'Écrans',
       title: 'Économie des dernières 24 heures',
@@ -168,14 +176,14 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   ];
 
   if (isMulti) {
-    items.splice(7, 0, {
+    items.splice(8, 0, {
       id: 'act-toggle-all',
       group: 'Actions',
       title: params.activeCount > 0 ? 'Tout mettre en pause' : 'Tout relancer',
       keywords: 'pause start resume tout',
       run: params.onToggleAllActive
     });
-    items.splice(8, 0, {
+    items.splice(9, 0, {
       id: 'act-trades',
       group: 'Actions',
       title: 'Échanger maintenant entre mes comptes',

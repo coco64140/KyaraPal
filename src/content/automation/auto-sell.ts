@@ -1,5 +1,6 @@
 import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
+import { mayProceed } from '../approvals';
 import { errorCode, errorText } from '../errors';
 import { state } from '../state';
 import { runtimeCache } from '../cache';
@@ -216,6 +217,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
         );
         continue;
       }
+      if (!(await mayProceed({ kind: 'sell', characterId: cand.characterId, name: cand.name, rarity: cand.rarity, qty: 1, amount: price }))) continue;
       if (!book.reserve(cand.characterId, 1, 'list')) continue;
       try {
         const created = await kyaraApi<{ id?: string | number; endsAt?: string; createdAt?: string } | null>('/market/listings', {

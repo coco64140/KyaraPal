@@ -35,7 +35,7 @@ export const QuickGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         <h2>Raccourcis</h2>
         <dl className="facts">
           <dt>Rechercher un compte, une carte ou une action</dt><dd>Ctrl K</dd>
-          <dt>Comptes, Collection, Activité, Affaires, Objectifs</dt><dd>Ctrl 1 à 5</dd>
+          <dt>Comptes, Collection, Activité, Affaires, Objectifs, À valider</dt><dd>Ctrl 1 à 6</dd>
           <dt>Fenêtre compacte</dt><dd>Ctrl M</dd>
         </dl>
       </section>

@@ -199,6 +199,14 @@ function makeAccount(
       : id === 'acc-2'
         ? [{ id: 'd4', characterId: 301, name: 'Denji', rarity: 'L', paid: 210, target: 320, at: now - 10_800_000 }]
         : [],
+    approvals: id === 'acc-1'
+      ? [
+          { kind: 'sell', characterId: 102, name: 'Yuji Itadori', rarity: 'L', qty: 1, amount: 240, at: now - 60_000, status: 'pending' },
+          { kind: 'buy', characterId: 203, name: 'Levi Ackerman', rarity: 'L', qty: 1, amount: 2100, target: 2900, at: now - 120_000, status: 'pending' },
+          { kind: 'recycle', characterId: 204, name: 'Armin Arlert', rarity: 'E', qty: 2, amount: 24, at: now - 86_400_000, status: 'refused' }
+        ]
+      : [],
+    buySpent: { day: new Date().toDateString(), amount: 320 },
     pinnedCards: [],
     wishlist: [],
     ownedIds: opts.ownedIds,

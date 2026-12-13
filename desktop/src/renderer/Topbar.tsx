@@ -3,19 +3,21 @@ import type { UpdaterStatus } from '../shared/types';
 import { UpdateTopbarPill } from './UpdateOverlay';
 import { Menu, type MenuItem } from './ui';
 
-export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals' | 'goals';
+export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals' | 'goals' | 'approvals';
 export const MAIN_TABS: Array<[MainTab, string]> = [
   ['accounts', 'Comptes'],
   ['collections', 'Collection'],
   ['activity', 'Activité'],
   ['deals', 'Affaires'],
-  ['goals', 'Objectifs']
+  ['goals', 'Objectifs'],
+  ['approvals', 'À valider']
 ];
 
 interface TopbarProps {
   activeTab: MainTab;
   accountsCount: number;
   activeCount: number;
+  pendingApprovals: number;
   isOnboarding: boolean;
   updater: UpdaterStatus;
   menuItems: MenuItem[];
@@ -31,6 +33,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   activeTab,
   accountsCount,
   activeCount,
+  pendingApprovals,
   isOnboarding,
   updater,
   menuItems,
@@ -74,6 +77,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             onClick={() => onTabChange(id)}
           >
             {label}
+            {id === 'approvals' && pendingApprovals > 0 && <span className="tab__count">{pendingApprovals}</span>}
           </button>
         ))}
       </div>

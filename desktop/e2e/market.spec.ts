@@ -165,3 +165,44 @@ test.describe('objectif : finir une série', () => {
     await expect.poll(async () => (await desktopState(ctx.shell)).accounts[0].settings).toMatchObject({ goal: null, autoMarketEnabled: true, autoBuyMissingEnabled: true });
   });
 });
+
+test.describe('à valider', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  const writes = (path: string) => ctx.run.fake.writes.filter((w) => w.method === 'POST' && w.path.endsWith(path));
+  test.beforeAll(async () => {
+    const price = (median: number) => ({ median7d: median, median30d: median, sales7d: 40 });
+    ctx = await startLoggedIn({
+      users: [user('t-ask', 'Prudent', [{ characterId: 1, qty: 1 }, { characterId: 5, qty: 2 }], 5_000)],
+      market: {
+        prices: { 4: price(50), 5: price(500) },
+        listings: { 4: [{ id: 'ask-4', price: 52 }], 5: [{ id: 'other-5', price: 520 }] }
+      }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test("attend l'accord avant de vendre et d'acheter", async () => {
+    const { shell, accountId } = ctx;
+    await shell.getByRole('tab', { name: 'À valider' }).click();
+    await shell.getByRole('group', { name: 'Me demander avant de vendre' }).getByRole('checkbox', { name: 'Épique' }).click();
+    const above = shell.getByRole('spinbutton', { name: "Me demander avant d'acheter à plus de" });
+    await above.fill('10');
+    await above.press('Enter');
+    await expect.poll(async () => (await desktopState(shell)).accounts[0].settings).toMatchObject({ askBeforeSellRarities: ['E'], askBeforeBuyAbove: 10 });
+    await patchSettings(shell, accountId, { masterEnabled: true, goal: { kind: 'series', series: 'Saga' } });
+
+    const sell = shell.getByRole('row').filter({ hasText: 'Vendre à' });
+    const buy = shell.getByRole('row').filter({ hasText: 'Acheter à 52 ◆' });
+    await expect(sell).toBeVisible({ timeout: 60_000 });
+    await expect(buy).toBeVisible({ timeout: 60_000 });
+    await expect(shell.getByRole('tab', { name: 'À valider' })).toContainText('2');
+    expect([...writes('/market/listings'), ...writes('/buy')]).toEqual([]);
+
+    await buy.getByRole('button', { name: /^Accepter :/ }).click();
+    await expect.poll(() => writes('/buy').map((w) => w.path), { timeout: 20_000 }).toEqual(['/api/market/listings/ask-4/buy']);
+    await sell.getByRole('button', { name: /^Accepter :/ }).click();
+    await expect(shell.getByText(/^Vente acceptée jusqu'au/)).toBeVisible();
+    await shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:run-cycle' }), accountId);
+    await expect.poll(() => writes('/market/listings').map((w) => w.body), { timeout: 40_000 }).toMatchObject([{ characterId: 5 }]);
+  });
+});

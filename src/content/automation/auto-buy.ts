@@ -1,6 +1,7 @@
 import type { DashboardInput } from '../../types/kyara';
 import { isMarketBuyEnabled } from '../../types/settings';
 import { kyaraApi } from '../api';
+import { addSpentToday, mayProceed, readSpentToday } from '../approvals';
 import { errorCode, errorStatus, errorText } from '../errors';
 import { runtimeCache } from '../cache';
 import { state } from '../state';
@@ -270,6 +271,8 @@ export async function executeAutoBuy(
   }
 
   const minReserve = Math.max(0, Number(s.autoBuyMinChakraReserve ?? 500));
+  const dailyBudget = Number(s.dailyBuyBudget) || 0;
+  let spentToday = dailyBudget > 0 ? await readSpentToday() : 0;
   let boughtCount = 0;
   let resellable = 0;
   const boughtByRarity: Partial<Record<Rarity, number>> = {};
@@ -298,6 +301,13 @@ export async function executeAutoBuy(
     if (currentChakra - deal.buyPrice < minReserve) {
       continue;
     }
+    if (dailyBudget > 0 && spentToday + deal.buyPrice > dailyBudget) continue;
+    if (!s.dryRun) {
+      const target = ownedSet.has(deal.characterId) && deal.targetResalePrice ? { target: deal.targetResalePrice } : {};
+      if (!(await mayProceed({
+        kind: 'buy', characterId: deal.characterId, name: deal.name, rarity: deal.rarity, qty: 1, amount: deal.buyPrice, listingId: String(deal.listingId), ...target
+      }))) continue;
+    }
 
     try {
       const [freshListing, bootstrap] = await Promise.all([
@@ -317,6 +327,7 @@ export async function executeAutoBuy(
       if (s.dryRun) {
         boughtCount += 1;
         currentChakra -= freshPrice;
+        spentToday += freshPrice;
         const wasUnowned = !ownedSet.has(deal.characterId);
         ownedSet.add(deal.characterId);
         if (wasUnowned && remainingByRarity[rarity] !== undefined) {
@@ -339,6 +350,8 @@ export async function executeAutoBuy(
       });
       boughtCount += 1;
       currentChakra = Number(buyRes?.user?.chakra ?? currentChakra - freshPrice);
+      spentToday += freshPrice;
+      await addSpentToday(freshPrice);
       const wasUnowned = !ownedSet.has(deal.characterId);
       ownedSet.add(deal.characterId);
       if (!wasUnowned && deal.targetResalePrice) {

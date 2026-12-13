@@ -98,6 +98,13 @@ export interface KyaraSettings {
   soundEnabled: boolean;
   dryRun: boolean;
   language: Language;
+  /** The pilot asks before selling or recycling these rarities. */
+  askBeforeSellRarities?: Rarity[];
+  askBeforeRecycleRarities?: Rarity[];
+  /** The pilot asks before paying more than this for a card. 0 never asks. */
+  askBeforeBuyAbove?: number;
+  /** Most chakra the pilot spends on purchases in one day. 0 for no limit. */
+  dailyBuyBudget?: number;
   /** What the pilot saves and spends chakra for. While set, it buys nothing else. */
   goal?: Goal | null;
   renaissanceFocusEnabled?: boolean;
@@ -174,6 +181,10 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   soundEnabled: false,
   dryRun: false,
   language: 'fr',
+  askBeforeSellRarities: [],
+  askBeforeRecycleRarities: [],
+  askBeforeBuyAbove: 0,
+  dailyBuyBudget: 0,
   goal: null,
   renaissanceFocusEnabled: false,
   renaissanceTargetRarities: ['C', 'U', 'R', 'E'],
@@ -264,6 +275,13 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
     cleanMaxRecycleNet[r] = Math.max(1, Math.min(5000, Math.round(val)));
   }
   settings.autoRecycleMaxNetByRarity = cleanMaxRecycleNet;
+  for (const key of ['askBeforeSellRarities', 'askBeforeRecycleRarities'] as const) {
+    const list = settings[key];
+    settings[key] = Array.isArray(list) ? VALID_RARITIES.filter((r) => list.includes(r)) : [];
+  }
+  for (const key of ['askBeforeBuyAbove', 'dailyBuyBudget'] as const) {
+    settings[key] = Math.max(0, Math.floor(Number(settings[key]) || 0));
+  }
   settings.goal = normalizeGoal(settings.goal);
   settings.renaissanceFocusEnabled = Boolean(settings.renaissanceFocusEnabled ?? false);
   const rawFocus = Array.isArray(settings.renaissanceTargetRarities)

@@ -6,7 +6,7 @@
 .bar { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
 .bar__brand { font-weight: 650; margin-right: 16px; }
 .bar__tabs { display: flex; gap: 4px; margin-right: auto; }
-.tab { height: 32px; padding: 0 12px; border-radius: 6px; color: var(--ink-2); }
+.tab { flex: none; white-space: nowrap; height: 32px; padding: 0 12px; border-radius: 6px; color: var(--ink-2); }
 .tab:hover { background: var(--hover); }
 .tab[aria-selected="true"] { background: var(--acc-soft); color: var(--acc); font-weight: 600; }
 .bar__search { width: 220px; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--field); border: 1px solid var(--line); color: var(--ink-3); display: flex; align-items: center; justify-content: space-between; }
@@ -161,6 +161,19 @@
 .prog--big { height: 8px; border-radius: 4px; }
 .prog i.is-goal { background: var(--acc); }
 .notice--info { margin: 12px 0; background: var(--acc-soft); box-shadow: inset 3px 0 var(--acc); }
+
+/* À valider */
+.tab__count { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-size: 13px; font-weight: 600; }
+.asks caption { padding-bottom: 8px; text-align: left; font-size: 20px; font-weight: 600; }
+.asks--decided { margin-top: 36px; }
+.asks--decided caption { font-size: inherit; }
+.asks td:nth-child(2) { white-space: normal; }
+.asks td:last-child .btn + .btn { margin-left: 8px; }
+.asks .link { display: block; margin-top: 4px; }
+.asks__error { margin-bottom: 20px; }
+.detail > .select { flex: none; }
+.detail .picks { justify-content: flex-start; }
+.detail .opt__num + .sub { margin-top: 6px; }
 
 /* Site Kyara intégré */
 .site { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }

@@ -1,5 +1,6 @@
 import type { DashboardInput, DuplicateCard, RecycleResponse } from '../../types/kyara';
 import { kyaraApi } from '../api';
+import { forgetApproval, mayProceed } from '../approvals';
 import { errorText } from '../errors';
 import { state } from '../state';
 import { recordCumulativeMetric, appendJournal } from '../journal';
@@ -18,9 +19,14 @@ export async function recycleCopies(
     await appendJournal('recycle', `[SIMULATION] Recyclerait ${card.name} [${card.rarity}] ×${qty} (+${qty * card.recycleValue} ◆)`);
     return { qty, gained: qty * card.recycleValue };
   }
+  if (!(await mayProceed({ kind: 'recycle', characterId: card.characterId, name: card.name, rarity: card.rarity, qty, amount: qty * card.recycleValue }))) {
+    book.release(card.characterId, qty, 'recycle');
+    return null;
+  }
   try {
     const res = await kyaraApi<RecycleResponse | null>(`/me/collection/${card.characterId}/recycle`, { method: 'POST', body: { qty } });
     const gained = Number(res?.gained ?? qty * card.recycleValue);
+    await forgetApproval({ kind: 'recycle', characterId: card.characterId });
     await recordCumulativeMetric({ chakraFromRecycle: gained, cardsRecycled: qty });
     await appendJournal('recycle', `${label} : ${card.name} [${card.rarity}] ×${qty} (+${gained} ◆)`);
     return { qty, gained };

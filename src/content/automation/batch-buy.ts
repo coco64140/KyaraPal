@@ -1,4 +1,5 @@
 import { kyaraApi } from '../api';
+import { addSpentToday, mayProceed, readSpentToday } from '../approvals';
 import { errorCode, errorText } from '../errors';
 import { ensureCollectionPrices, runtimeCache } from '../cache';
 import { appendJournal } from '../journal';
@@ -253,7 +254,11 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
   if (candidates.length === 0) {
     stoppedReason = `Aucune carte manquante en vente ≤ ${maxUnitPrice} ◆`;
   }
+  // The daily limit is for what the pilot buys by itself, not for a batch started by hand.
+  const dailyBudget = req.goalSeries ? Number(state.currentSettings.dailyBuyBudget) || 0 : 0;
+  const spentToday = dailyBudget > 0 ? await readSpentToday() : 0;
   const checkBudget = (price: number): string | undefined => {
+    if (dailyBudget > 0 && spentToday + totalSpent + price > dailyBudget) return 'Plafond du jour atteint';
     if (maxTotalBudget && totalSpent + price > maxTotalBudget) return 'Budget max atteint';
     if (currentChakra - price < minReserve) {
       return minReserve > 0 ? `Réserve Chakra (${minReserve} ◆) atteinte` : `Solde Chakra insuffisant (${currentChakra} ◆)`;
@@ -267,6 +272,9 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     if (ownedSet.has(item.characterId) || item.price > maxUnitPrice) continue;
     if (req.goalSeries && !isFairPrice(item)) continue;
     if ((stoppedReason = checkBudget(item.price))) break;
+    if (req.goalSeries && !state.currentSettings.dryRun && !(await mayProceed({
+      kind: 'buy', characterId: item.characterId, name: item.name, rarity: item.rarity, qty: 1, amount: item.price, listingId: String(item.listingId)
+    }))) continue;
 
     let freshPrice = item.price;
     try {
@@ -307,6 +315,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
       boughtCount += 1; totalSpent += freshPrice;
       currentChakra = Number(res?.user?.chakra ?? currentChakra - freshPrice);
       ownedSet.add(item.characterId); boughtNames.push(item.name);
+      if (req.goalSeries) await addSpentToday(freshPrice);
     } catch (err) {
       failedCount += 1;
       lastErrorMsg = errorText(err);

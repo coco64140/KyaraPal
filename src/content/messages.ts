@@ -1,6 +1,8 @@
-import type { ApiListing, DashboardState, RecycleResponse } from '../types/kyara';
+import type { ApiListing, DashboardState, Rarity, RecycleResponse, ResaleDeal } from '../types/kyara';
+import type { Approval } from '../lib/approvals';
 import type { WishlistEntry } from './scanner';
 import { kyaraApi } from './api';
+import { addSpentToday, answerApproval, findPending, forgetApproval } from './approvals';
 import { errorText } from './errors';
 import { state } from './state';
 import { appendJournal, DEFAULT_CUMULATIVE_STATS, recordCumulativeMetric } from './journal';
@@ -19,6 +21,34 @@ import { getCardAvailability, isInterrupted, loadCardLedger, positiveInteger } f
 import { fulfilled, mapLimit } from '../lib/concurrency';
 import { mergeSettings, pilotSettings, type KyaraSettings } from '../types/settings';
 import { handleTradeCommand } from './trade-commands';
+
+/** Buys a listing if it is still there at no more than `maxPrice`, and returns the price paid. */
+async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target'> & { rarity?: string }): Promise<number> {
+  const listing = await kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(listingId)}`);
+  const paid = Number(listing?.type === 'fixed' ? listing.price : listing?.buyoutPrice);
+  if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(paid) || paid <= 0 || paid > maxPrice) {
+    throw new Error('Annonce indisponible ou prix modifié. Actualise le marché.');
+  }
+  await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
+  if (resale) {
+    await recordFlip({ characterId: resale.characterId, name: resale.name, rarity: resale.rarity as Rarity, paid, target: resale.target });
+  }
+  return paid;
+}
+
+/** Buys at once, since a good listing does not wait for the pilot's next pass. */
+async function buyApproved(request: Approval): Promise<void> {
+  if (state.currentSettings.dryRun) throw new Error("Simulation active : rien n'est acheté.");
+  const bootstrap = await kyaraApi<{ me?: { chakra?: number } } | null>('/me/bootstrap');
+  const reserve = Number(state.currentSettings.autoMarketReserveChakra) || 0;
+  if (!(Number(bootstrap?.me?.chakra) - request.amount >= reserve)) throw new Error(`Cet achat entamerait ta réserve de ${reserve} ◆.`);
+  // Dropped whatever happens: if the card is still for sale, the pilot asks again.
+  await forgetApproval(request);
+  const paid = await buyListing(String(request.listingId), request.amount, request.target ? { ...request, target: request.target } : undefined);
+  await addSpentToday(paid);
+  await appendJournal('buy', `Achat accepté : ${request.name} [${request.rarity}] pour ${paid} ◆`);
+  await refreshDashboardSnapshot({ forcePrices: false });
+}
 
 function getLiveBoosterGameBlockError(): string | null {
   if (state.isGamesRunning) {
@@ -251,20 +281,28 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:cmd:buy-listing') {
           const { listingId, name = 'Carte', price = 0 } = message;
           positiveInteger(price, 'Prix');
-          const listing = await kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(listingId)}`);
-          const actualPrice = Number(listing?.type === 'fixed' ? listing.price : listing?.buyoutPrice);
-          if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(actualPrice) || actualPrice <= 0 || actualPrice > Number(price)) {
-            throw new Error('Annonce indisponible ou prix modifié. Actualise le marché.');
-          }
           const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
           const deal = kmDashboard?.deals?.find((d) => String(d.listingId) === String(listingId));
-          await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
-          if (deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice) {
-            await recordFlip({ characterId: deal.characterId, name: deal.name, rarity: deal.rarity, paid: actualPrice, target: deal.targetResalePrice });
-          }
-          await appendJournal('buy', `Achat direct : ${name} achetée pour ${price} ◆`);
+          const isResale = deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice;
+          const paid = await buyListing(listingId, Number(price), isResale ? { ...deal, target: deal.targetResalePrice! } : undefined);
+          await appendJournal('buy', `Achat direct : ${name} achetée pour ${paid} ◆`);
           const dashboard = await refreshAfterAction({ forcePrices: false, scanMarketDeals: true });
           sendResponse({ ok: true, dashboard });
+          return;
+        }
+
+        if (message.type === 'km:cmd:decide-approval') {
+          const { kind, characterId, amount, decision } = message;
+          if (decision === 'forget') {
+            await forgetApproval({ kind, characterId });
+          } else {
+            const request = await findPending({ kind, characterId }, amount);
+            if (decision === 'refuse') await answerApproval(request, 'refused');
+            else if (kind === 'buy') await buyApproved(request);
+            // The pilot sells or recycles it at its next pass, at the right price and when a slot is free.
+            else await answerApproval(request, 'accepted');
+          }
+          sendResponse({ ok: true });
           return;
         }
 
@@ -469,7 +507,7 @@ export function setupMessageListener(): () => void {
       'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove'
     ].includes(message?.type);
     const resolveDomain = (type?: string): TaskDomain => {
-      if (type === 'km:cmd:buy-listing' || type === 'km:cmd:execute-batch-buy' || type === 'km:cmd:place-buy-order' || type === 'km:cmd:place-batch-buy-orders') {
+      if (type === 'km:cmd:buy-listing' || type === 'km:cmd:decide-approval' || type === 'km:cmd:execute-batch-buy' || type === 'km:cmd:place-buy-order' || type === 'km:cmd:place-batch-buy-orders') {
         return 'market-buy';
       }
       if (type === 'km:cmd:open-pack' || type === 'km:cmd:open-recommended') {

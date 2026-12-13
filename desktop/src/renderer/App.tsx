@@ -19,6 +19,8 @@ import { AccountsView } from './AccountsView';
 import { ActivityPanel, type ActivityView } from './ActivityPanel';
 import { CollectionsPanel } from './CollectionsPanel';
 import { DealsPanel } from './DealsPanel';
+import { ApprovalsPanel } from './ApprovalsPanel';
+import { listApprovals } from './approvals-report';
 import { GoalsPanel } from './GoalsPanel';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
@@ -319,6 +321,7 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         accountsCount={data.accounts.length}
         activeCount={activeCount}
+        pendingApprovals={listApprovals(data.accounts).pending.length}
         isOnboarding={isFirstTimeOnboarding}
         updater={updater}
         onTabChange={goToTab}
@@ -414,6 +417,23 @@ export const App: React.FC = () => {
           />
         ) : activeTab === 'deals' ? (
           <DealsPanel accounts={data.accounts} />
+        ) : activeTab === 'approvals' ? (
+          <ApprovalsPanel
+            accounts={data.accounts}
+            snap={selected}
+            onSelect={(id) => void window.kyaraDesktop.selectAccount(id)}
+            onPatch={patchSettings}
+            onDecide={async (row, decision) => {
+              try {
+                const res = (await window.kyaraDesktop.sendAccountCommand(row.accountId, {
+                  type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
+                })) as CommandResponse | null;
+                return res?.ok ? null : res?.error || "La réponse n'a pas pu être enregistrée.";
+              } catch (err) {
+                return err instanceof Error ? err.message : String(err);
+              }
+            }}
+          />
         ) : activeTab === 'goals' ? (
           <GoalsPanel
             accounts={data.accounts}

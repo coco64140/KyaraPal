@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { AccountStore } from './accounts';
 import { AccountViewsManager } from './account-views';
@@ -9,12 +9,14 @@ import { PowerAndTrayManager } from './power-and-tray';
 import { SharedMarketHub } from './shared-market-hub';
 import { DiscordDropNotifier } from './discord-webhook';
 import { AutoTraderService } from './auto-trader';
+import { TelegramRemote } from './telegram';
 import { DesktopUpdater } from './updater';
 import { registerIpc } from './ipc';
 import { PriceHistory } from './price-history';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
+import type { CommandResponse } from '../../../src/types/messages';
 import type { AccountSnapshot, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 setupE2eMode();
@@ -223,6 +225,7 @@ async function boot(): Promise<void> {
       store.flushPendingWrites();
       updater.dispose();
       autoTrader.dispose();
+      telegram.dispose();
       bridge.dispose();
       powerTray.dispose();
       views.disposeAll();
@@ -242,6 +245,7 @@ async function boot(): Promise<void> {
     updater: updater.getStatus(),
     sharedHub: sharedHub.getStats(),
     autoTradeStatus: autoTrader.getStatus(),
+    telegram: telegram.getStatus(),
     miniMode
   });
 
@@ -269,6 +273,7 @@ async function boot(): Promise<void> {
       }
     });
     syncLayout();
+    void telegram.sync();
   };
 
   schedulePushState = () => {
@@ -310,6 +315,35 @@ async function boot(): Promise<void> {
     store.storageSet(accId, 'local', { settings: { ...cur, ...patch } });
   };
 
+  const pauseAll = () => {
+    for (const a of store.getAccounts()) patchSettings(a.id, { masterEnabled: false });
+    pushStateNow();
+  };
+  const resumeAll = () => {
+    for (const a of store.getAccounts()) if (a.mode !== 'manual') patchSettings(a.id, { masterEnabled: true });
+    pushStateNow();
+  };
+
+  const telegram = new TelegramRemote({
+    file: path.join(app.getPath('userData'), 'telegram.json'),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error('Ce PC ne peut pas chiffrer la clé du bot.');
+      return safeStorage.encryptString(text).toString('base64');
+    },
+    decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+    fetchImpl: (url, init) => net.fetch(url, init),
+    getAccounts: () => store.getAccounts().map((a) => buildSnapshot(a.id)).filter((s): s is AccountSnapshot => Boolean(s)),
+    decide: async (row, decision) => {
+      const res = (await bridge.handleRuntimeMessage(row.accountId, 'shell', {
+        type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
+      })) as CommandResponse | null;
+      return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
+    },
+    pauseAll,
+    resumeAll,
+    onStatus: () => schedulePushState()
+  });
+
   let contentScriptCache: string | null = null;
   registerIpc({
     store,
@@ -317,6 +351,7 @@ async function boot(): Promise<void> {
     bridge,
     sharedHub,
     discordNotifier,
+    telegram,
     autoTrader,
     updater,
     extensionDir,
@@ -421,8 +456,8 @@ async function boot(): Promise<void> {
   powerTray.setupTray({
     iconPath: iconFile,
     getWindow: () => mainWindow,
-    onPauseAll: () => { for (const a of store.getAccounts()) patchSettings(a.id, { masterEnabled: false }); pushStateNow(); },
-    onResumeAll: () => { for (const a of store.getAccounts()) { if (a.mode !== 'manual') patchSettings(a.id, { masterEnabled: true }); } pushStateNow(); },
+    onPauseAll: pauseAll,
+    onResumeAll: resumeAll,
     onQuit: () => { isQuitting = true; app.quit(); }
   });
 
@@ -436,6 +471,7 @@ async function boot(): Promise<void> {
   await mainWindow.loadFile(rendererHtml, { hash: store.getConfig().theme });
   bridge.startScheduler();
   autoTrader.start();
+  void telegram.start();
   updater.start();
   pushStateNow();
 
@@ -451,6 +487,7 @@ async function boot(): Promise<void> {
     store.flushPendingWrites();
     updater.dispose();
     autoTrader.dispose();
+    telegram.dispose();
     bridge.dispose();
     powerTray.dispose();
     views.disposeAll();

@@ -2,7 +2,7 @@ import { DECISION_MS, isApprovalLive, type Approval } from '../../../src/lib/app
 import type { Rarity } from '../../../src/types/kyara';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
-import { chakra, num } from './ui';
+import { chakra, num } from '../shared/format';
 
 export interface ApprovalRow extends Approval {
   accountId: string;

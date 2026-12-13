@@ -1,5 +1,5 @@
 import type { CommandResponse } from '../../../src/types/messages';
-import { chakra, plural } from './ui';
+import { chakra, plural } from '../shared/format';
 
 export type AccountAction = 'cycle' | 'boosters' | 'sell' | 'recycle' | 'buy' | 'games' | 'unblock';
 

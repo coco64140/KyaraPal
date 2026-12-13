@@ -1,8 +1,8 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { sinceLabel, type AwayReport } from './away-report';
+import { awayFigures, sinceLabel, type AwayReport } from './away-report';
 import type { InspectableCard } from './CardSheet';
-import { CardTile, chakra, num, plural, toInspectable } from './ui';
+import { CardTile, chakra, num, toInspectable } from './ui';
 
 /** What the pilot did since the last visit, all accounts together. */
 export const AwaySummary: React.FC<{
@@ -12,15 +12,7 @@ export const AwaySummary: React.FC<{
   onInspectCard: (card: InspectableCard) => void;
   onOpenActivity: () => void;
 }> = ({ report: r, isMulti, onClose, onInspectCard, onOpenActivity }) => {
-  const figures = ([
-    [r.sold, plural(r.sold, 'carte vendue', 'cartes vendues')],
-    [r.recycled, plural(r.recycled, 'carte recyclée', 'cartes recyclées')],
-    [r.opened, plural(r.opened, 'booster ouvert', 'boosters ouverts')],
-    [r.newCards, plural(r.newCards, 'nouvelle carte', 'nouvelles cartes')],
-    [r.mythics, plural(r.mythics, 'mythique')],
-    [r.legendaries, plural(r.legendaries, 'légendaire')],
-    [r.bought, `${r.partial ? 'au moins ' : ''}${plural(r.bought, 'carte achetée', 'cartes achetées')} pour ${chakra(r.spent)}`]
-  ] as Array<[number, string]>).filter(([n]) => n > 0);
+  const figures = awayFigures(r);
   const shown = r.problems.slice(0, 3);
 
   return (
@@ -33,7 +25,7 @@ export const AwaySummary: React.FC<{
         <button type="button" className="icon" aria-label="Fermer le résumé" title="Fermer" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </div>
       <p className={`away__gain ${r.gained > 0 ? 'ok' : ''}`}>{r.gained > 0 ? `+${chakra(r.gained)} gagnés` : 'Aucun chakra gagné'}</p>
-      {figures.length > 0 && <ul className="away__figures">{figures.map(([, text]) => <li key={text}>{text}</li>)}</ul>}
+      {figures.length > 0 && <ul className="away__figures">{figures.map((text) => <li key={text}>{text}</li>)}</ul>}
       {r.pulls.length > 0 && (
         <div className="cards strip">
           {r.pulls.map(({ pull, accountName }) => {

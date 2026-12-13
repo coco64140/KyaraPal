@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, X } from 'lucide-react';
 import type { Rarity } from '../../../src/types/kyara';
+import { chakra, num, plural } from '../shared/format';
 import type { StoredBestPull } from '../shared/types';
 import type { InspectableCard } from './CardSheet';
 import { useDialogA11y } from './useUiPolish';
 
-export const num = (n: number): string => n.toLocaleString('fr-FR');
-export const chakra = (n: number): string => `${num(n)} ◆`;
-export const plural = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n > 1 ? many : one}`;
+export { chakra, num, plural };
 export const pct = (n: number): string => `${num(n)} %`;
 export const clock = (ts: number): string =>
   new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });

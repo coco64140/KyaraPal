@@ -2,7 +2,7 @@ import type { RenaissanceSummary, SeriesProgress } from '../../../src/types/kyar
 import { normalizeSettings, type Goal } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import { buildEconomyReport } from './economy-analytics';
-import { chakra } from './ui';
+import { chakra } from '../shared/format';
 
 const DAY_MS = 86_400_000;
 

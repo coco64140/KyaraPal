@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
-import type { AccountSnapshot } from '../shared/types';
+import type { AccountSnapshot, TelegramStatus } from '../shared/types';
 import { NumberField, Rarities } from './AccountSettings';
 import { alwaysAccept, decisionLabel, listApprovals, requestLabel, spentToday, type ApprovalRow } from './approvals-report';
 import type { InspectableCard } from './CardSheet';
+import { telegramHint } from './TelegramModal';
 import { CardLink, chakra } from './ui';
 
 export type Decision = 'accept' | 'refuse' | 'forget';
@@ -11,6 +12,8 @@ export type Decision = 'accept' | 'refuse' | 'forget';
 interface ApprovalsPanelProps {
   accounts: AccountSnapshot[];
   snap: AccountSnapshot;
+  telegram: TelegramStatus;
+  onOpenTelegram: () => void;
   onSelect: (id: string) => void;
   onPatch: (id: string, patch: Partial<KyaraSettings>) => void;
   /** Resolves to an error message, or null when the answer was taken. */
@@ -19,7 +22,7 @@ interface ApprovalsPanelProps {
 }
 
 /** What the pilot waits for, the answers still in force, and the rules that make it ask. */
-export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, onSelect, onPatch, onDecide, onInspectCard }) => {
+export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, telegram, onOpenTelegram, onSelect, onPatch, onDecide, onInspectCard }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { pending, decided } = listApprovals(accounts);
@@ -106,6 +109,11 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
       </div>
 
       <aside className="detail scroll" aria-label="Quand demander">
+        <section>
+          <h2>Répondre du téléphone</h2>
+          <p className={telegram.error ? 'warn' : 'sub'}>{telegramHint(telegram)}</p>
+          <button type="button" className="btn" onClick={onOpenTelegram}>{telegram.state === 'off' ? 'Relier Telegram' : 'Gérer'}</button>
+        </section>
         {isMulti && (
           <select className="select" aria-label="Compte à régler" value={snap.account.id} onChange={(e) => onSelect(e.target.value)}>
             {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}

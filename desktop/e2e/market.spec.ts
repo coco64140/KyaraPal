@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import {
   desktopState,
@@ -205,6 +207,43 @@ test.describe('à valider', () => {
     await expect(shell.getByText(/^Vente acceptée jusqu'au/)).toBeVisible();
     await shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:run-cycle' }), accountId);
     await expect.poll(() => writes('/market/listings').map((w) => w.body), { timeout: 40_000 }).toMatchObject([{ characterId: 5 }]);
+  });
+
+  test('envoie la demande au téléphone relié et obéit à sa réponse', async () => {
+    const { shell, run, accountId } = ctx;
+    const calls = (method: string) => run.fake.telegram.calls.filter((c) => c.method === method).map((c) => c.body);
+    await shell.getByRole('tab', { name: 'À valider' }).click();
+    await shell.getByRole('button', { name: 'Relier Telegram' }).click();
+    const dialog = shell.getByRole('dialog', { name: 'Répondre du téléphone' });
+    await dialog.getByLabel('Clé du bot').fill('123456:e2e-fake-token-not-a-real-one');
+    await dialog.getByRole('button', { name: 'Continuer' }).click();
+    await expect(dialog.getByRole('img', { name: /@e2e_bot/ })).toBeVisible();
+    const link = await dialog.getByLabel(/ouvre ce lien/).inputValue();
+
+    const from = (id: number, text: string) => ({ message: { date: Date.now() / 1_000, text, chat: { id, type: 'private' } } });
+    run.fake.telegram.push(from(666, '/start wrong'));
+    run.fake.telegram.push(from(77, `/start ${link.split('start=')[1]}`));
+    await expect(dialog).toContainText('Relié à @e2e_bot');
+    await shell.keyboard.press('Escape');
+
+    // The answer given in the previous test is withdrawn, so the pilot asks again.
+    await shell.getByRole('button', { name: 'Annuler la réponse : Epsilon' }).click();
+    await shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:run-cycle' }), accountId);
+    const request = () => calls('sendMessage').find((b) => String(b.text).includes('Epsilon, Épique')) as
+      { chat_id: number; reply_markup: { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } } | undefined;
+    await expect.poll(request, { timeout: 60_000 }).toMatchObject({ chat_id: 77 });
+
+    const refuse = request()!.reply_markup.inline_keyboard[0].find((b) => b.text === 'Refuser')!;
+    run.fake.telegram.push({ callback_query: { id: 'q1', from: { id: 77 }, data: refuse.callback_data } });
+    await expect(shell.getByText(/^Ni vendue ni recyclée jusqu'au/)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => calls('editMessageText').map((b) => b.text)).toContainEqual(expect.stringMatching(/Refusé\.$/));
+
+    run.fake.telegram.push(from(77, '/pause'));
+    await expect.poll(async () => (await desktopState(shell)).accounts[0].settings.masterEnabled).toBe(false);
+    expect(calls('sendMessage').every((b) => b.chat_id === 77)).toBe(true);
+    // The key never reaches the window, and the profile only holds it encrypted.
+    expect(JSON.stringify(await desktopState(shell))).not.toContain('e2e-fake-token');
+    expect(fs.readFileSync(path.join(run.profileDir, 'userData', 'telegram.json'), 'utf8')).not.toContain('e2e-fake-token');
   });
 
   test("résume ce qui s'est passé pendant l'absence, jusqu'à sa fermeture", async () => {

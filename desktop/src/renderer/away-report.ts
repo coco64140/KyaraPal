@@ -1,4 +1,5 @@
 import type { JournalItem } from '../../../src/types/journal';
+import { chakra, plural } from '../shared/format';
 import type { AccountSnapshot, StoredBestPull } from '../shared/types';
 
 const COUNTERS = [
@@ -100,6 +101,17 @@ export function buildAwayReport(accounts: AccountSnapshot[], visit: Visit): Away
     isEmpty: COUNTERS.every((k) => sum[k] === 0) && bought === 0 && pulls.length === 0 && problems.size === 0
   };
 }
+
+/** One short line per kind of event, without those that did not happen. */
+export const awayFigures = (r: AwayReport): string[] => ([
+  [r.sold, plural(r.sold, 'carte vendue', 'cartes vendues')],
+  [r.recycled, plural(r.recycled, 'carte recyclée', 'cartes recyclées')],
+  [r.opened, plural(r.opened, 'booster ouvert', 'boosters ouverts')],
+  [r.newCards, plural(r.newCards, 'nouvelle carte', 'nouvelles cartes')],
+  [r.mythics, plural(r.mythics, 'mythique')],
+  [r.legendaries, plural(r.legendaries, 'légendaire')],
+  [r.bought, `${r.partial ? 'au moins ' : ''}${plural(r.bought, 'carte achetée', 'cartes achetées')} pour ${chakra(r.spent)}`]
+] as Array<[number, string]>).filter(([n]) => n > 0).map(([, text]) => text);
 
 /** "hier à 22:14", "à 09:30" or "le 3 décembre à 18:00". */
 export function sinceLabel(at: number, now = Date.now()): string {

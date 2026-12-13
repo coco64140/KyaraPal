@@ -67,7 +67,7 @@ export interface AccountStoreOptions {
   changeBatchMs?: number;
 }
 
-function safeReadJson<T>(filePath: string, fallback: T): T {
+export function safeReadJson<T>(filePath: string, fallback: T): T {
   try {
     if (!fs.existsSync(filePath)) return fallback;
     return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
@@ -76,7 +76,7 @@ function safeReadJson<T>(filePath: string, fallback: T): T {
   }
 }
 
-function atomicWriteJson(filePath: string, data: unknown, compact = false): void {
+export function atomicWriteJson(filePath: string, data: unknown, compact = false): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, compact ? JSON.stringify(data) : JSON.stringify(data, null, 2), 'utf8');

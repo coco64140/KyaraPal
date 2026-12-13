@@ -1,7 +1,7 @@
 import { normalizeSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import { extractAccountMetrics } from './dashboard-metrics';
-import { chakra, num } from './ui';
+import { chakra, num } from '../shared/format';
 
 export type AgendaKind = 'booster' | 'listing' | 'tickets' | 'advent';
 

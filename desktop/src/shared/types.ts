@@ -259,6 +259,15 @@ export interface MobileTransferQrPayload {
   };
 }
 
+export interface TelegramStatus {
+  /** `pairing`: the bot is known, the player has not opened it yet. */
+  state: 'off' | 'pairing' | 'linked';
+  botName: string | null;
+  link: string | null;
+  qrSvg: string | null;
+  error: string | null;
+}
+
 export interface DesktopStatePayload {
   appVersion: string;
   accounts: AccountSnapshot[];
@@ -266,5 +275,6 @@ export interface DesktopStatePayload {
   updater: UpdaterStatus;
   sharedHub: SharedHubStats;
   autoTradeStatus?: AutoTradeStatus;
+  telegram: TelegramStatus;
   miniMode?: boolean;
 }

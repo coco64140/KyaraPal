@@ -287,6 +287,7 @@ export function installDevPreviewIfNeeded(): void {
     },
     updater: { status: 'idle', currentVersion: '1.2.0-preview' },
     sharedHub: { hits: 148, misses: 19, entries: 82, sisterListingsTracked: 9, selfUndercutPrevented: 4 },
+    telegram: { state: 'off', botName: null, link: null, qrSvg: null, error: null },
     autoTradeStatus: {
       running: false,
       lastRunAt: Date.now() - 120000,
@@ -351,6 +352,15 @@ export function installDevPreviewIfNeeded(): void {
     installUpdateNow: async () => false,
     openExternal: async () => {},
     testDiscordWebhook: async () => ({ ok: true, message: 'Test OK (preview)' }),
+    connectTelegram: async () => {
+      state.telegram = { state: 'linked', botName: 'apercu_bot', link: null, qrSvg: null, error: null };
+      emit();
+      return { ok: true, message: '' };
+    },
+    disconnectTelegram: async () => {
+      state.telegram = { state: 'off', botName: null, link: null, qrSvg: null, error: null };
+      emit();
+    },
     setMiniMode: async (enabled: boolean) => { state.miniMode = Boolean(enabled); emit(); return Boolean(state.miniMode); },
     importExtensionConfig: async () => ({ ok: true, message: 'Importé en preview.' }),
     exportBackup: async () => ({ ok: false, message: 'Indisponible en preview.' }),

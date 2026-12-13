@@ -233,3 +233,4 @@
 @media (max-width: 1240px) {
   .row, .rowhead { grid-template-columns: minmax(0, 1fr) 84px 76px 100px 40px; gap: 12px; }
 }
+.detail section > .sub + .btn, .detail section > .warn + .btn { margin-top: 8px; }

@@ -38,6 +38,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Vente au rythme du marché : une annonce attend le temps habituel entre deux ventes de la carte avant d'être remise moins chère, car chaque mise en vente coûte des frais. Les frais des annonces sans acheteur sont retirés des gains. Une carte invendue n'est recyclée que si la vente ne rapporte pas plus. Achat pour revendre limité aux cartes déjà possédées et revendables, une à la fois, avec au moins 3 ventes sur 7 jours.
 - Pannes signalées : une panne de Kyara ou du réseau ne fait plus passer le compte pour déconnecté, les dernières données restent affichées. Un pilote en échec depuis 5 minutes est signalé dans « À regarder » et par une notification Windows. Une page Kyara plantée ou mal chargée est relancée toute seule.
 - Protections par défaut : le pilote demande avant de vendre une épique, une légendaire ou une mythique, avant de recycler une épique et avant d'acheter à plus de 100 ◆, avec 500 ◆ d'achats maximum par jour. Ajoutées une fois aux comptes existants sans règle. « Tout mettre en pause » arrête aussi les échanges automatiques entre comptes.
+- Répondre du téléphone : le joueur relie son propre bot Telegram, reçoit chaque demande d'accord avec Accepter et Refuser, et peut envoyer /etat, /pause et /lancer. Seul le compte Telegram relié par le QR code est obéi. La clé du bot est chiffrée par Windows, jamais envoyée à la fenêtre ni dans la sauvegarde. Le PC doit rester allumé. À confirmer avec un vrai bot.
 
 ## Avant la première release
 

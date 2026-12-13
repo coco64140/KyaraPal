@@ -28,6 +28,7 @@ import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { UpdateOverlay } from './UpdateOverlay';
 import { DiscordModal } from './DiscordModal';
+import { TelegramModal } from './TelegramModal';
 import { MobileTransferModal } from './MobileTransferModal';
 import { QuickGuideModal } from './QuickGuideModal';
 import { MAIN_TABS, Topbar, type MainTab } from './Topbar';
@@ -68,6 +69,8 @@ declare global {
       installUpdateNow: (opts?: { force?: boolean }) => Promise<boolean>;
       openExternal: (url: string) => Promise<void>;
       testDiscordWebhook: (config?: Partial<DiscordConfig>) => Promise<{ ok: boolean; message: string }>;
+      connectTelegram: (token: string) => Promise<{ ok: boolean; message: string }>;
+      disconnectTelegram: () => Promise<void>;
       setMiniMode: (enabled: boolean) => Promise<boolean>;
       importExtensionConfig: (accountId: string, rawJson: string) => Promise<{ ok: boolean; message: string }>;
       exportBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
@@ -89,6 +92,7 @@ export const App: React.FC = () => {
   const [deletingAcc, setDeletingAcc] = useState<{ id: string; name: string } | null>(null);
   const [showPrefsModal, setShowPrefsModal] = useState(false);
   const [showDiscordModal, setShowDiscordModal] = useState(false);
+  const [showTelegramModal, setShowTelegramModal] = useState(false);
   const [showMobileTransferModal, setShowMobileTransferModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -289,6 +293,7 @@ export const App: React.FC = () => {
     Boolean(deletingAcc) ||
     showPrefsModal ||
     showDiscordModal ||
+    showTelegramModal ||
     showMobileTransferModal ||
     showGuideModal ||
     menuOpen ||
@@ -441,6 +446,8 @@ export const App: React.FC = () => {
             accounts={data.accounts}
             snap={selected}
             onSelect={(id) => void window.kyaraDesktop.selectAccount(id)}
+            telegram={data.telegram}
+            onOpenTelegram={() => setShowTelegramModal(true)}
             onPatch={patchSettings}
             onDecide={(row, decision) => sendCardCommand(row.accountId, {
               type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
@@ -505,6 +512,7 @@ export const App: React.FC = () => {
         <PreferencesModal
           appVersion={data.appVersion}
           config={data.config}
+          telegram={data.telegram}
           accounts={data.accounts}
           updater={updater}
           onTogglePreventSleep={(preventSleep) => void window.kyaraDesktop.updateConfig({ preventSleep })}
@@ -516,6 +524,10 @@ export const App: React.FC = () => {
           onOpenDiscord={() => {
             setShowPrefsModal(false);
             setShowDiscordModal(true);
+          }}
+          onOpenTelegram={() => {
+            setShowPrefsModal(false);
+            setShowTelegramModal(true);
           }}
           onOpenMobileTransfer={() => {
             setShowPrefsModal(false);
@@ -537,6 +549,14 @@ export const App: React.FC = () => {
           onSave={(discord) => void window.kyaraDesktop.updateConfig({ discord })}
           onTest={(discord) => window.kyaraDesktop.testDiscordWebhook(discord)}
           onClose={() => setShowDiscordModal(false)}
+        />
+      )}
+      {showTelegramModal && (
+        <TelegramModal
+          status={data.telegram}
+          onConnect={(token) => window.kyaraDesktop.connectTelegram(token)}
+          onDisconnect={() => void window.kyaraDesktop.disconnectTelegram()}
+          onClose={() => setShowTelegramModal(false)}
         />
       )}
       {showMobileTransferModal && (

@@ -41,6 +41,9 @@ export const kyaraDesktopApi = {
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('km:desktop:open-external', url),
   testDiscordWebhook: (config?: Partial<DiscordConfig>): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('km:desktop:test-discord', config),
+  connectTelegram: (token: string): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('km:desktop:telegram-connect', { token }),
+  disconnectTelegram: (): Promise<void> => ipcRenderer.invoke('km:desktop:telegram-disconnect'),
   setMiniMode: (enabled: boolean): Promise<boolean> =>
     ipcRenderer.invoke('km:desktop:set-mini-mode', { enabled }),
   importExtensionConfig: (accountId: string, rawJson: string): Promise<{ ok: boolean; message: string }> =>

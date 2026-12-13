@@ -5,6 +5,7 @@ import type { AccountViewsManager, ViewContextInfo } from './account-views';
 import type { ChromeBridge } from './chrome-bridge';
 import type { SharedMarketHub } from './shared-market-hub';
 import type { DiscordDropNotifier } from './discord-webhook';
+import type { TelegramRemote } from './telegram';
 import type { AutoTraderService } from './auto-trader';
 import type { DesktopUpdater } from './updater';
 import { parseExtensionMigrationJson } from './migration';
@@ -42,6 +43,7 @@ export interface IpcDeps {
   bridge: ChromeBridge;
   sharedHub: SharedMarketHub;
   discordNotifier: DiscordDropNotifier;
+  telegram: TelegramRemote;
   autoTrader: AutoTraderService;
   updater: DesktopUpdater;
   extensionDir: string;
@@ -324,6 +326,8 @@ export function registerIpc(d: IpcDeps): void {
   shellHandle('km:desktop:test-discord', (raw) =>
     d.discordNotifier.sendTestDrop(raw === undefined || raw === null ? undefined : asRecord(raw))
   );
+  shellHandle('km:desktop:telegram-connect', (raw) => d.telegram.connect(asString(asRecord(raw).token, 256)));
+  shellHandle('km:desktop:telegram-disconnect', () => d.telegram.disconnect());
   shellHandle('km:desktop:set-mini-mode', (raw) => d.applyMiniMode(asRecord(raw).enabled === true));
   shellHandle('km:desktop:build-mobile-transfer-qr', (raw) =>
     buildMobileTransferQr(store, { includeDiscord: asRecord(raw).includeDiscord !== false })

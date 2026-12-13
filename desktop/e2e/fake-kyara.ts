@@ -44,6 +44,8 @@ export interface FakeKyara {
   requests: string[];
   /** Every request that would change server state (anything but GET/HEAD), with its sender and body. */
   writes: FakeWrite[];
+  /** What the app's bot sent to Telegram, and a way to send it updates. */
+  telegram: { calls: Array<{ method: string; body: Record<string, unknown> }>; push: (update: Record<string, unknown>) => void };
   close: () => Promise<void>;
 }
 
@@ -120,6 +122,8 @@ function writeRoute(path: string, seq: number): { status: number; body: unknown 
 export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER] }): Promise<FakeKyara> {
   const requests: string[] = [];
   const writes: FakeWrite[] = [];
+  const telegramCalls: FakeKyara['telegram']['calls'] = [];
+  const updates: Array<Record<string, unknown> & { update_id: number }> = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://fake');
     requests.push(`${req.method} ${url.pathname}${url.search}`);
@@ -127,6 +131,21 @@ export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
+    if (url.pathname.startsWith('/telegram/')) {
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => {
+        const method = url.pathname.split('/').pop()!;
+        const body = JSON.parse(raw) as Record<string, unknown>;
+        if (method === 'getUpdates') {
+          setTimeout(() => json(200, { ok: true, result: updates.filter((u) => u.update_id >= Number(body.offset)) }), 100);
+          return;
+        }
+        telegramCalls.push({ method, body });
+        json(200, { ok: true, result: method === 'getMe' ? { username: 'e2e_bot' } : { message_id: telegramCalls.length } });
+      });
+      return;
+    }
     if (!url.pathname.startsWith('/api/')) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end('<!doctype html><html><head><title>Fake Kyara</title></head><body><main id="fake-kyara">fake kyara</main></body></html>');
@@ -157,6 +176,7 @@ export async function startFakeKyara(scenario: FakeScenario = { users: [E2E_USER
     origin: `http://127.0.0.1:${port}`,
     requests,
     writes,
+    telegram: { calls: telegramCalls, push: (update) => { updates.push({ update_id: updates.length + 1, ...update }); } },
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import type { AccountSnapshot, DesktopConfig, UpdaterStatus } from '../shared/types';
+import type { AccountSnapshot, DesktopConfig, TelegramStatus, UpdaterStatus } from '../shared/types';
+import { telegramHint } from './TelegramModal';
 import { Dialog, Switch } from './ui';
 
 interface PreferencesModalProps {
   appVersion: string;
   config: DesktopConfig;
+  telegram: TelegramStatus;
   accounts: AccountSnapshot[];
   updater: UpdaterStatus;
   onTogglePreventSleep: (next: boolean) => void;
@@ -14,6 +16,7 @@ interface PreferencesModalProps {
   onImportBackup: (password: string) => Promise<{ ok: boolean; message: string }>;
   onImportExtensionConfig: (accountId: string, rawJson: string) => Promise<{ ok: boolean; message: string }>;
   onOpenDiscord: () => void;
+  onOpenTelegram: () => void;
   onOpenMobileTransfer: () => void;
   onCheckUpdates: () => void;
   onClose: () => void;
@@ -27,6 +30,7 @@ const Feedback: React.FC<{ value: { ok: boolean; message: string } | null; hint:
 export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   appVersion,
   config,
+  telegram,
   accounts,
   updater,
   onTogglePreventSleep,
@@ -36,6 +40,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   onImportBackup,
   onImportExtensionConfig,
   onOpenDiscord,
+  onOpenTelegram,
   onOpenMobileTransfer,
   onCheckUpdates,
   onClose
@@ -90,6 +95,14 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
             <Switch on={on} label={label} onToggle={toggle} />
           </div>
         ))}
+
+        <div className="pref">
+          <div className="grow">
+            Répondre du téléphone
+            <div className={telegram.error ? 'warn' : 'sub'}>{telegramHint(telegram)}</div>
+          </div>
+          <button type="button" className="btn" onClick={onOpenTelegram}>Configurer</button>
+        </div>
 
         <div className="pref">
           <div className="grow">

@@ -22,6 +22,7 @@ import { DealsPanel } from './DealsPanel';
 import { ApprovalsPanel } from './ApprovalsPanel';
 import { listApprovals } from './approvals-report';
 import { GoalsPanel } from './GoalsPanel';
+import { useAwayReport } from './useAwayReport';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { UpdateOverlay } from './UpdateOverlay';
@@ -127,6 +128,8 @@ export const App: React.FC = () => {
       unsubUpd();
     };
   }, [dismissedVersion]);
+
+  const away = useAwayReport(data?.accounts);
 
   const theme = data?.config.theme;
   useEffect(() => {
@@ -396,6 +399,12 @@ export const App: React.FC = () => {
             onOpenGoals={(id) => {
               void window.kyaraDesktop.selectAccount(id);
               goToTab('goals');
+            }}
+            away={away.report}
+            onCloseAway={away.close}
+            onOpenJournal={() => {
+              setActivityView('journal');
+              setActiveTab('activity');
             }}
             onOpenActivity={() => {
               setActivityView('cards');

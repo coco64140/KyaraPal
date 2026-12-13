@@ -162,6 +162,18 @@
 .prog i.is-goal { background: var(--acc); }
 .notice--info { margin: 12px 0; background: var(--acc-soft); box-shadow: inset 3px 0 var(--acc); }
 
+/* Pendant ton absence */
+.away { margin: 24px -12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); display: grid; gap: 12px; }
+.away__head { display: flex; align-items: flex-start; gap: 12px; }
+.away__gain { font-size: 24px; line-height: 1.2; font-weight: 600; }
+.away__figures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--ink-2); }
+.away__problems { display: grid; gap: 6px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--line); }
+.away__problems h3 { font-size: inherit; font-weight: 600; color: var(--warn); }
+.away__problems ul { margin: 0; padding-left: 18px; }
+
+.alerts + .away { margin-top: 8px; }
+.away + .rows { margin-top: 20px; }
+
 /* À valider */
 .tab__count { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-size: 13px; font-weight: 600; }
 .asks caption { padding-bottom: 8px; text-align: left; font-size: 20px; font-weight: 600; }

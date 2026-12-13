@@ -5,6 +5,8 @@ import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { AccountDetail } from './AccountDetail';
 import type { SettingsSection } from './AccountSettings';
+import { AwaySummary } from './AwaySummary';
+import type { AwayReport } from './away-report';
 import { attentionItems } from './attention';
 import type { InspectableCard } from './CardFoilModal';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
@@ -26,6 +28,9 @@ interface AccountsViewProps {
   onOpenSettings: (section: SettingsSection) => void;
   onInspectCard: (card: InspectableCard) => void;
   onOpenActivity: () => void;
+  onOpenJournal: () => void;
+  away: AwayReport | null;
+  onCloseAway: () => void;
   onOpenGoals: (id: string) => void;
 }
 
@@ -131,6 +136,10 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </section>
         )}
 
+        {props.away && (
+          <AwaySummary report={props.away} isMulti={isMulti} onClose={props.onCloseAway} onInspectCard={onInspectCard} onOpenActivity={props.onOpenJournal} />
+        )}
+
         <div className="rows">
           <div className="rowhead" aria-hidden="true">
             <span>Compte</span>
@@ -151,7 +160,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           <button type="button" className="link row__add" onClick={props.onAdd}>Ajouter un compte</button>
         </div>
 
-        {rarePulls.length > 0 && (
+        {rarePulls.length > 0 && !props.away?.pulls.length && (
           <section>
             <div className="sechead">
               <h2>Derniers tirages rares</h2>

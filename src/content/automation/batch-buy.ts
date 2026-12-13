@@ -334,6 +334,8 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
   }
   const prefix = state.currentSettings.dryRun ? '[SIMULATION] ' : '';
-  await appendJournal('buy', `${prefix}${req.goalSeries ? `Objectif « ${req.goalSeries} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`);
+  await appendJournal('buy', `${prefix}${req.goalSeries ? `Objectif « ${req.goalSeries} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`, {
+    price: totalSpent, qty: boughtCount, dryRun: state.currentSettings.dryRun
+  });
   return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
 }

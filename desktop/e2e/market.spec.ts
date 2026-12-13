@@ -205,4 +205,20 @@ test.describe('à valider', () => {
     await shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:run-cycle' }), accountId);
     await expect.poll(() => writes('/market/listings').map((w) => w.body), { timeout: 40_000 }).toMatchObject([{ characterId: 5 }]);
   });
+
+  test("résume ce qui s'est passé pendant l'absence, jusqu'à sa fermeture", async () => {
+    const { shell } = ctx;
+    const summary = shell.getByRole('region', { name: 'Pendant ton absence' });
+    await expect(summary).toHaveCount(0);
+    await shell.evaluate(() => localStorage.setItem('kyarapal-last-visit', JSON.stringify({ at: Date.now() - 2 * 3_600_000, accounts: {} })));
+    await shell.reload();
+    await shell.getByRole('tab', { name: 'Comptes' }).hover();
+    await expect(summary).toContainText(/1\scarte achetée pour 52\s◆/);
+    await summary.getByRole('button', { name: 'Fermer le résumé' }).click();
+    await expect(summary).toHaveCount(0);
+    await shell.reload();
+    await shell.getByRole('tab', { name: 'Comptes' }).hover();
+    await expect(shell.getByRole('button', { name: 'Ajouter un compte' })).toBeVisible();
+    await expect(summary).toHaveCount(0);
+  });
 });

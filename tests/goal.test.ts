@@ -66,7 +66,7 @@ describe('buying for a series', () => {
     expect((await executeAutoBuy(null)).boughtCount).toBe(1);
     // 4 is fairly priced, but 500 - 54 - 290 would go under the reserve.
     expect(mocks.api.mock.calls.filter(([, o]) => o?.method === 'POST').map(([p]) => p)).toEqual(['/market/listings/l2/buy']);
-    expect(mocks.journal).toHaveBeenCalledWith('buy', expect.stringContaining('Objectif « Saga »'));
+    expect(mocks.journal).toHaveBeenCalledWith('buy', expect.stringContaining('Objectif « Saga »'), { price: 54, qty: 1, dryRun: false });
     const calls = mocks.api.mock.calls.length;
     expect((await executeAutoBuy(null)).boughtCount).toBe(0);
     expect(mocks.api.mock.calls).toHaveLength(calls);

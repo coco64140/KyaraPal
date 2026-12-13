@@ -46,7 +46,7 @@ async function buyApproved(request: Approval): Promise<void> {
   await forgetApproval(request);
   const paid = await buyListing(String(request.listingId), request.amount, request.target ? { ...request, target: request.target } : undefined);
   await addSpentToday(paid);
-  await appendJournal('buy', `Achat accepté : ${request.name} [${request.rarity}] pour ${paid} ◆`);
+  await appendJournal('buy', `Achat accepté : ${request.name} [${request.rarity}] pour ${paid} ◆`, { characterId: request.characterId, name: request.name, rarity: request.rarity, price: paid });
   await refreshDashboardSnapshot({ forcePrices: false });
 }
 
@@ -285,7 +285,7 @@ export function setupMessageListener(): () => void {
           const deal = kmDashboard?.deals?.find((d) => String(d.listingId) === String(listingId));
           const isResale = deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice;
           const paid = await buyListing(listingId, Number(price), isResale ? { ...deal, target: deal.targetResalePrice! } : undefined);
-          await appendJournal('buy', `Achat direct : ${name} achetée pour ${paid} ◆`);
+          await appendJournal('buy', `Achat direct : ${name} achetée pour ${paid} ◆`, { name, price: paid });
           const dashboard = await refreshAfterAction({ forcePrices: false, scanMarketDeals: true });
           sendResponse({ ok: true, dashboard });
           return;

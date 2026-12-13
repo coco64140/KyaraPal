@@ -170,6 +170,8 @@ function makeAccount(
           { ts: now - 140000, type: 'sold', message: 'Carte vendue : Satoru Gojo pour 950 ◆ (net +902 ◆)' },
           { ts: now - 210000, type: 'recycle', message: 'Recyclage Turbo groupé terminé : 9 carte(s) recyclée(s) (+215 ◆ générés)' },
           { ts: now - 280000, type: 'open', message: 'Booster « Pack Classique » ×1 ouvert : 1 nouveau(x) perso(s) (L×1 R×3)' },
+          { ts: now - 300000, type: 'buy', message: 'Achat auto : Armin Arlert [E] pour 40 ◆', details: { price: 40 } },
+          { ts: now - 320000, type: 'warn', message: 'Échec mise en vente Denji : Trop d\'annonces actives' },
           { ts: now - 360000, type: 'info', message: 'Salle de Jeux : +8 tickets Arcade récupérés automatiquement.' },
           { ts: now - 540000, type: 'info', message: 'Cycle terminé — prochaine vérification dans 2 min.' }
         ],

@@ -27,6 +27,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Plus aucun `any` dans les tests de l'extension (`tests/`, 180 ramenés à 0) : le faux `chrome` de test type son stockage (`TestStorage`) et ses onglets (`FakeTab`). `no-explicit-any` est désormais une erreur dans tout le dépôt, sans exception.
 - Interface du bureau refaite : trois écrans (Comptes, Collection, Activité), fiche de compte à droite, palette de recherche, thème sombre ou clair. Les 12 feuilles de style sont remplacées par 3, sans dégradés, halos ni polices distantes. Les réglages complets et les barres affichées dans la page Kyara, partagés avec l'extension, suivent le même style.
 - Menu de droite et fenêtre Kyara repensés (desktop) : chaque réglage n'existe plus qu'à un endroit, dans une page par thème (Boosters, Vente, Recyclage, Achats, Jeux et récompenses, Général), enregistré aussitôt. Le site s'affiche en pleine largeur, avec un bouton Outils (doublons, marché, envies, boosters) et l'interrupteur du pilote dans le bandeau. Les profils Prudent et Complet et le mode Jeu libre disparaissent au profit des interrupteurs.
+- Couleurs porteuses de sens : bleu pour l'endroit où l'on est et l'action principale, vert pour ce qui tourne ou rapporte, orange pour ce qui demande une action. Bandeau « À regarder » sur l'écran Comptes (connexion à faire, réserve de boosters pleine). Contrastes calculés pour les deux thèmes : 4,5 pour les textes de couleur, 3 pour les interrupteurs et les bords de champs.
 
 ## Avant la première release
 

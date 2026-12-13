@@ -162,7 +162,7 @@
 }
 .metric-cell__val--gain { color: var(--ok); }
 .metric-cell__val--rec { color: var(--cyan); }
-.metric-cell__val--buy { color: var(--acc); }
+.metric-cell__val--buy { color: var(--fg); }
 
 .inventory-card__footer, .deal-card__footer, .wishlist-card__footer {
   display: flex;

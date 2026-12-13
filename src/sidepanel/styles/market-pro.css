@@ -17,7 +17,7 @@
 }
 .market-subtab:hover { color: var(--fg); background: rgb(from var(--fg) r g b / 0.04); }
 .market-subtab[aria-selected="true"], .market-subtab.is-active {
-  background: var(--raise); color: var(--fg); border-color: var(--line2);
+  background: var(--acc-soft); color: var(--acc);
 }
 .market-subtab[aria-selected="true"]::after {
   content: ""; position: absolute; inset: auto 18% 0; border-block-end: 2px solid var(--acc);

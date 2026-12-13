@@ -96,7 +96,7 @@
 }
 
 .km-hud__seal:focus-visible {
-  outline: 2px solid #ececee;
+  outline: 2px solid #7da4ff;
   outline-offset: 2px;
 }
 
@@ -210,7 +210,7 @@
 }
 
 .km-hud__btn:focus-visible {
-  outline: 2px solid #ececee;
+  outline: 2px solid #7da4ff;
   outline-offset: 2px;
 }
 
@@ -221,17 +221,17 @@
 }
 
 .km-hud__btn--primary {
-  background: #ececee;
-  border-color: #ececee;
-  color: #1b1c1f;
+  background: #7da4ff;
+  border-color: #7da4ff;
+  color: #0e1730;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-weight: 800;
   padding: 0 11px;
 }
 
 .km-hud__btn--primary:hover:not(:disabled) {
-  background: #fff;
-  border-color: #fff;
+  background: #93b4ff;
+  border-color: #93b4ff;
 }
 
 .km-hud__btn--icon {
@@ -313,8 +313,8 @@
   --km-toast-progress-dur: 1.25s;
 }
 .km-update-toast__progress::-webkit-progress-bar { background: transparent; }
-.km-update-toast__progress::-webkit-progress-value { background: #ececee; border-radius: 999px; }
-.km-update-toast__progress::-moz-progress-bar { background: #ececee; border-radius: 999px; }
+.km-update-toast__progress::-webkit-progress-value { background: #7da4ff; border-radius: 999px; }
+.km-update-toast__progress::-moz-progress-bar { background: #7da4ff; border-radius: 999px; }
 .km-update-toast__progress:indeterminate::-webkit-progress-value { animation: km-toast-progress var(--km-toast-progress-dur) infinite ease-in-out; }
 .km-update-toast__progress:indeterminate::-moz-progress-bar { animation: km-toast-progress var(--km-toast-progress-dur) infinite ease-in-out; }
 @keyframes km-toast-progress {

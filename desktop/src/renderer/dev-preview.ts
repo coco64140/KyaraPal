@@ -33,13 +33,14 @@ function makeAccount(
     dryRun?: boolean;
     market?: boolean;
     needsLogin?: boolean;
+    full?: boolean;
   }
 ): AccountSnapshot {
   const now = Date.now();
   return {
     account: { id, name, mode: 'silent', createdAt: now - 86400000 },
     settings: {
-      masterEnabled: !opts.needsLogin,
+      masterEnabled: !opts.needsLogin && !opts.full,
       autoBoosterEnabled: true,
       autoSellEnabled: true,
       autoGamesEnabled: true,
@@ -56,9 +57,9 @@ function makeAccount(
             pseudo,
             chakra: opts.chakra,
             chakraHeld: 420,
-            freePacks: 4,
+            freePacks: opts.full ? 10 : 4,
             freePacksMax: 10,
-            nextFreeAt: new Date(now + 4 * 60000 + 20_000).toISOString(),
+            nextFreeAt: opts.full ? null : new Date(now + 4 * 60000 + 20_000).toISOString(),
             bonusPacks: 2,
             pity: opts.pity,
             goldenIn: 1,
@@ -215,7 +216,9 @@ export function installDevPreviewIfNeeded(): void {
               ownedIds: [104, 203, 301, 302, 402],
               ownedCounts: { 104: 2, 301: 2 },
               market: true
-            })
+            }),
+            makeAccount('acc-3', 'Compte 3', 'Reserve', { chakra: 210, pity: 40, ownedIds: [104], ownedCounts: {}, full: true }),
+            makeAccount('acc-4', 'Compte 4', '', { chakra: 0, pity: 0, ownedIds: [], ownedCounts: {}, needsLogin: true })
           ];
 
   const state: DesktopStatePayload = {

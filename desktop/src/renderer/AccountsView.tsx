@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
+import { CircleAlert } from 'lucide-react';
 import type { KyaraSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { AccountDetail } from './AccountDetail';
 import type { SettingsSection } from './AccountSettings';
+import { attentionItems } from './attention';
 import type { InspectableCard } from './CardFoilModal';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { buildEconomyReport } from './economy-analytics';
@@ -49,7 +51,7 @@ const AccountRow: React.FC<{
             <span className="sub warn">{m.synced ? 'Session expirée' : 'Connexion à faire'}</span>
           ) : (
             <span className="sub">
-              {!isOn ? 'En pause' : settings.dryRun ? 'Simulation' : 'Le pilote joue'}
+              {!isOn ? 'En pause' : settings.dryRun ? <span className="warn">Simulation</span> : <span className="ok">Le pilote joue</span>}
               {m.isGoldenReady && <>, <span className="ok">pack doré prêt</span></>}
             </span>
           )}
@@ -58,7 +60,7 @@ const AccountRow: React.FC<{
       {m.synced ? (
         <>
           <span className="num">{chakra(display)}</span>
-          <span className="num" title={m.bonusPacks > 0 ? `${m.bonusPacks} en bonus` : undefined}>
+          <span className={`num ${m.freePacks >= m.freePacksMax ? 'warn' : ''}`} title={m.bonusPacks > 0 ? `${m.bonusPacks} en bonus` : undefined}>
             {m.freePacks} sur {m.freePacksMax}
           </span>
           <span>
@@ -85,6 +87,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const last24h = useMemo(() => buildEconomyReport(accounts).last24hTotal, [accounts]);
   const total = useAnimatedNumber(totals.totalChakra);
   const isMulti = accounts.length >= 2;
+  const alerts = attentionItems(accounts);
 
   const rarePulls = useMemo(
     () =>
@@ -108,8 +111,22 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         <p className="total">{chakra(total.display)}</p>
         <p>
           {totals.totalChakraHeld > 0 && `${chakra(totals.totalChakraHeld)} en vente, `}
-          {chakra(last24h)} gagnés ces dernières 24 heures
+          <span className={last24h > 0 ? 'ok' : undefined}>{chakra(last24h)} gagnés</span> ces dernières 24 heures
         </p>
+
+        {alerts.length > 0 && (
+          <section className="alerts" aria-label="À regarder">
+            {alerts.map((a) => (
+              <div key={a.accountId} className="notice">
+                <CircleAlert size={18} aria-hidden="true" />
+                <span className="grow"><b>{a.title}</b><span className="sub detail__sub">{a.detail}</span></span>
+                {a.action === 'connect'
+                  ? <button type="button" className="btn" onClick={() => props.onConnect(a.accountId)}>Se connecter</button>
+                  : <button type="button" className="btn" onClick={() => props.onPatchSettings(a.accountId, { masterEnabled: true })}>Lancer le pilote</button>}
+              </div>
+            ))}
+          </section>
+        )}
 
         <div className="rows">
           <div className="rowhead" aria-hidden="true">

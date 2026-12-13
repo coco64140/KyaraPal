@@ -111,7 +111,7 @@ export const HybridViewport: React.FC<Props> = ({
         <span className="grow" />
         {!snapshot.needsLogin && (
           <>
-            <span className="site__pilot">
+            <span className={`site__pilot ${pilotOn ? 'is-on' : ''}`}>
               {pilotOn ? 'Le pilote joue' : 'Pilote en pause'}
               <Switch on={pilotOn} label={`Pilote de ${account.name}`} onToggle={togglePilot} />
             </span>
@@ -123,7 +123,7 @@ export const HybridViewport: React.FC<Props> = ({
       </div>
 
       {snapshot.needsLogin ? (
-        <div className="site__help">
+        <div className="site__help is-todo">
           <span className="grow">
             {snapshot.isGuest
               ? 'Tu es en session invité. Connecte-toi à ton vrai compte Kyara ci-dessous, le pilote attend.'

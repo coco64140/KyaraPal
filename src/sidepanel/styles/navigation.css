@@ -73,8 +73,8 @@
 }
 
 .tab-btn.is-active {
-  background: var(--raise);
-  color: var(--fg);
+  background: var(--acc-soft);
+  color: var(--acc);
 }
 
 .tab-badge {

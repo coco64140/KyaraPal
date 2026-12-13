@@ -35,3 +35,13 @@
 .km-mode-tools .wishlist-add-bar .input--num { flex: 1 1 100px; text-align: left; }
 .km-mode-tools .toolbar .select { flex-basis: 170px; }
 .km-mode-tools .renaissance-panel .switch-row { margin: 12px 0; }
+
+/* Une seule action pleine par écran ; celles des lignes sont teintées, sinon tout crie en même temps */
+.km-mode-tools :is(.inventory-card, .deal-card, .wishlist-card, .series-card, .bo-row, .booster-list li) .btn--primary {
+  background: var(--acc-soft); border-color: transparent; color: var(--acc);
+}
+.km-mode-tools :is(.inventory-card, .deal-card, .wishlist-card, .series-card, .bo-row, .booster-list li) .btn--primary:hover:not(:disabled) { border-color: var(--acc); }
+.km-mode-tools .turbo-banner__title { color: var(--fg); }
+.km-mode-tools .metric-cell__label { font-size: 10.5px; font-weight: 400; }
+.km-mode-tools .metric-cell__val { font-size: 12px; }
+.km-mode-tools .btn { min-height: 26px; }

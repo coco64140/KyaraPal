@@ -1,10 +1,11 @@
-/* Règle de couleur : l'interface est neutre. Une couleur signale toujours une rareté ou un état. */
+/* Règle de couleur : le fond et le texte sont neutres. Bleu : où tu es et l'action principale.
+   Vert : ça tourne ou ça rapporte. Orange : à regarder. Rouge : destructif. Le reste : une rareté. */
 :root {
   --bg: #1b1c1f; --side: #212226; --hover: #292a2f; --sel: #303238; --field: #26272c;
   --line: #313339; --line-strong: #454850;
   --ink: #ececee; --ink-2: #b3b5bc; --ink-3: #8f929b;
-  --btn: #ececee; --btn-ink: #1b1c1f;
-  --ok: #5cb87f; --warn: #e0a64a; --danger: #e8756a; --off: #555862; --focus: #7fb2e8;
+  --edge: #6f737e; --acc: #7da4ff; --acc-ink: #0e1730;
+  --ok: #5cb87f; --warn: #e0a64a; --danger: #e8756a; --off: #7f838e;
   --C: #9a9da6; --U: #62b583; --R: #5f9fe0; --E: #a887e0; --L: #dba945; --M: #e2665a;
   color-scheme: dark;
 }
@@ -12,12 +13,14 @@
   --bg: #fbfbfc; --side: #f3f4f6; --hover: #eeeff2; --sel: #e4e6ea; --field: #ffffff;
   --line: #e0e2e6; --line-strong: #c3c6cd;
   --ink: #1c1d21; --ink-2: #4c4f58; --ink-3: #656973;
-  --btn: #1c1d21; --btn-ink: #fbfbfc;
-  --ok: #2a8450; --warn: #95600a; --danger: #bd3a2b; --off: #9ea2ab; --focus: #2d70b8;
+  --edge: #858993; --acc: #1a56c8; --acc-ink: #ffffff;
+  --ok: #1b6b3d; --warn: #7f5006; --danger: #bd3a2b; --off: #747883;
   --C: #6f737d; --U: #2a8450; --R: #2d70b8; --E: #7a53bd; --L: #95690a; --M: #bd3a2b;
   color-scheme: light;
 }
 
+:root, [data-theme="light"] { --acc-soft: color-mix(in srgb, var(--acc) 14%, transparent); --warn-soft: color-mix(in srgb, var(--warn) 13%, transparent); accent-color: var(--acc); }
+[data-theme="light"] { --warn-soft: #fdf0d8; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body {
@@ -30,7 +33,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: l
 button:disabled { opacity: .5; cursor: default; }
 h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
 h2 { font-size: 14px; font-weight: 600; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
 .sub { color: var(--ink-3); font-size: 13px; }
 .mut { color: var(--ink-3); }
@@ -51,16 +54,16 @@ h2 { font-size: 14px; font-weight: 600; }
 
 .btn { height: 32px; padding: 0 12px; flex: none; border-radius: 6px; border: 1px solid var(--line-strong); white-space: nowrap; text-align: center; }
 .btn:hover:not(:disabled) { background: var(--hover); }
-.btn.is-on { background: var(--sel); font-weight: 600; }
-.btn--primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); font-weight: 600; }
-.btn--primary:hover:not(:disabled) { background: var(--btn); opacity: .88; }
+.btn.is-on { background: var(--acc-soft); border-color: var(--acc); color: var(--acc); font-weight: 600; }
+.btn--primary { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); font-weight: 600; }
+.btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--acc) 88%, var(--ink)); }
 .btn--danger { color: var(--danger); border-color: var(--danger); }
 .icon { width: 32px; height: 32px; flex: none; border-radius: 6px; display: grid; place-items: center; color: var(--ink-2); }
 .icon:hover { background: var(--hover); color: var(--ink); }
 .link { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .link:hover { color: var(--ink); }
 
-.input, .select { height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--field); }
+.input, .select { height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--edge); background: var(--field); }
 .input { width: 100%; }
 .input::placeholder { color: var(--ink-3); }
 .input--num { width: 88px; }
@@ -70,10 +73,12 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .seg { display: flex; flex: none; padding: 2px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line); }
 .seg button { flex: 1; height: 26px; padding: 0 12px; border-radius: 5px; text-align: center; color: var(--ink-2); white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--sel); color: var(--ink); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc); font-weight: 600; }
 
 .sw { width: 36px; height: 20px; flex: none; border-radius: 10px; background: var(--off); position: relative; transition: background .12s; }
 .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .12s ease-out; }
+/* Zone de clic plus haute que le dessin */
+.sw::before { content: ""; position: absolute; inset: -8px -6px; }
 .sw[aria-checked="true"] { background: var(--ok); }
 .sw[aria-checked="true"]::after { transform: translateX(16px); }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Gamepad2, Package, Recycle, Settings, ShoppingCart, Tag, type LucideIcon } from 'lucide-react';
 import type { KyaraSettings } from '../../../src/types/settings';
 import { normalizeSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
@@ -8,6 +8,10 @@ import type { SettingsSection } from './AccountSettings';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { chakra, clock, Menu, num, pct, plural, Switch } from './ui';
 import { useLiveCountdown } from './useGameFeel';
+
+const THEME_ICONS: Record<SettingsSection, LucideIcon> = {
+  boosters: Package, sell: Tag, recycle: Recycle, buy: ShoppingCart, games: Gamepad2, general: Settings
+};
 
 interface AccountDetailProps {
   snap: AccountSnapshot;
@@ -60,8 +64,8 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
   const neverConnected = snap.needsLogin && !m.synced;
   const buys = [s.autoMarketEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
 
-  const themes: Array<{ id: SettingsSection; label: string; now: string; on?: boolean; key?: keyof KyaraSettings }> = [
-    { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine' },
+  const themes: Array<{ id: SettingsSection; label: string; now: string; on?: boolean; key?: keyof KyaraSettings; warn?: boolean }> = [
+    { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine', warn: !countdown },
     {
       id: 'sell', label: 'Vente', key: 'autoSellEnabled', on: s.autoSellEnabled,
       now: `${plural(m.listingsUsed, 'annonce')} en cours, ${num(m.sellableCount)} à vendre`
@@ -126,18 +130,22 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
             <h2>Ce que fait le pilote</h2>
             <p className="sub">{s.masterEnabled ? 'Clique sur un thème pour le régler.' : 'En pause. Lance-le avec l\'interrupteur du compte.'}</p>
             <div className="themes">
-              {themes.map((t) => (
+              {themes.map((t) => {
+                const Icon = THEME_ICONS[t.id];
+                return (
                 <div key={t.id} className="theme">
                   <button type="button" className="theme__open" aria-label={`Régler : ${t.label}`} onClick={() => onOpenSettings(t.id)}>
+                    <Icon size={18} aria-hidden="true" className={`theme__icon ${s.masterEnabled && (t.on || (t.id === 'buy' && buys > 0)) ? 'is-on' : ''}`} />
                     <span className="grow">
                       {t.label}
-                      <span className="sub cut">{t.key && !t.on ? 'Éteint' : t.now}</span>
+                      <span className={`sub cut ${t.warn && t.on ? 'warn' : ''}`}>{t.key && !t.on ? 'Éteint' : t.now}</span>
                     </span>
                     {!t.key && <ChevronRight size={16} aria-hidden="true" />}
                   </button>
                   {t.key && <Switch on={Boolean(t.on)} label={`${t.label} automatique`} onToggle={(next) => onPatch({ [t.key!]: next })} />}
                 </div>
-              ))}
+                );
+              })}
             </div>
             {!snap.needsLogin && <ActionButton label="Lancer le pilote une fois" action="cycle" onRun={onRun} />}
           </section>

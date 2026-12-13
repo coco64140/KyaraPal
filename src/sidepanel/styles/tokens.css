@@ -15,11 +15,11 @@
   --fg3: #c9cbd1;
   --mut: #8f929b;
   --dim: #6f727b;
-  /* Neutral interface: the accent is the ink itself. Colour is kept for states and rarities. */
-  --acc: #ececee;
-  --acc2: #ececee;
-  --acc-ink: #1b1c1f;
-  --acc-soft: rgb(236 236 238 / 0.08);
+  /* Blue: where you are and the main action. Green: running or earning. Amber: look here. */
+  --acc: #7da4ff;
+  --acc2: #7da4ff;
+  --acc-ink: #0e1730;
+  --acc-soft: rgb(125 164 255 / 0.14);
   --cyan: #b3b5bc;
   --purple: #b3b5bc;
   --gold: #e0a64a;
@@ -72,16 +72,16 @@
   --fg3: #35373e;
   --mut: #656973;
   --dim: #8a8e98;
-  --acc: #1c1d21;
-  --acc2: #1c1d21;
-  --acc-ink: #fbfbfc;
-  --acc-soft: rgb(28 29 33 / 0.06);
+  --acc: #1a56c8;
+  --acc2: #1a56c8;
+  --acc-ink: #ffffff;
+  --acc-soft: rgb(31 95 214 / 0.12);
   --cyan: #4c4f58;
   --purple: #4c4f58;
-  --gold: #95600a;
+  --gold: #7f5006;
   --gold-soft: rgb(149 96 10 / 0.1);
-  --ok: #2a8450;
-  --warn: #95600a;
+  --ok: #1b6b3d;
+  --warn: #7f5006;
   --danger: #bd3a2b;
   --tier-fast: #4c4f58;
   --tier-normal: #4c4f58;

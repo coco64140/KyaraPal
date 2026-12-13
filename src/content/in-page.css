@@ -103,14 +103,14 @@
 }
 
 .km-inpage-btn--primary {
-  background: #ececee;
-  border-color: #ececee;
-  color: #1b1c1f;
+  background: #7da4ff;
+  border-color: #7da4ff;
+  color: #0e1730;
   font-weight: 800;
 }
 
 .km-inpage-btn--primary:hover:not(:disabled) {
-  background: #fff;
+  background: #93b4ff;
 }
 
 .km-inpage-btn.is-active {

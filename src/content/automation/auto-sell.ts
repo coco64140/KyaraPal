@@ -222,7 +222,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
         );
         continue;
       }
-      if (!(await mayProceed({ kind: 'sell', characterId: cand.characterId, name: cand.name, rarity: cand.rarity, qty: 1, amount: price }))) continue;
+      if (!(await mayProceed({ kind: 'sell', characterId: cand.characterId, name: cand.name, rarity: cand.rarity, qty: 1, amount: price, ...(ev.flip ? { target: ev.flip.target } : {}) }))) continue;
       if (!book.reserve(cand.characterId, 1, 'list')) continue;
       try {
         const created = await kyaraApi<{ id?: string | number; endsAt?: string; createdAt?: string } | null>('/market/listings', {

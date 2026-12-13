@@ -114,6 +114,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
         <section>
           <h2>Me demander avant de vendre</h2>
           <Rarities label="Me demander avant de vendre" allowed="CUREML" value={s.askBeforeSellRarities!} onChange={(next) => onPatch(snap.account.id, { askBeforeSellRarities: next })} />
+          <p className="sub">Sauf les cartes achetées pour être revendues.</p>
         </section>
         <section>
           <h2>Me demander avant de recycler</h2>

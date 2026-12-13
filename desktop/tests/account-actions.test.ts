@@ -12,7 +12,7 @@ describe('describeResult', () => {
   });
 
   it('says when nothing changed or the action failed', () => {
-    expect(text('sell', { ok: true, sellRes: { listedCount: 0 } })).toBe('Aucune carte à vendre pour le moment.');
+    expect(text('sell', { ok: true, sellRes: { listedCount: 0 } })).toBe('Rien de nouveau en vente. Les cartes qui attendent ton accord sont dans À valider.');
     expect(text('boosters', { ok: false, error: 'Kyara est déconnecté' })).toBe('Kyara est déconnecté');
     expect(text('buy', null)).toBe("L'action n'a pas abouti.");
   });

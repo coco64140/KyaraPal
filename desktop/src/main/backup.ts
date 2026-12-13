@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { AccountMode, DesktopConfig } from '../shared/types';
 import type { AccountStore } from './accounts';
+import { SAFETY_FLAG, withSafetyDefaults } from '../shared/safety';
 
 /**
  * Password-encrypted backup of the whole app configuration (accounts, their settings, wishlist and
@@ -9,7 +10,7 @@ import type { AccountStore } from './accounts';
  */
 export const BACKUP_FORMAT = 'kyarapal-backup-v1';
 export const MIN_BACKUP_PASSWORD_LENGTH = 8;
-const BACKUP_STORAGE_KEYS = ['settings', 'kmWishlist', 'kmPinnedCards'] as const;
+const BACKUP_STORAGE_KEYS = ['settings', 'kmWishlist', 'kmPinnedCards', SAFETY_FLAG] as const;
 
 export interface BackupAccount {
   id: string;
@@ -111,7 +112,11 @@ export function applyBackup(store: AccountStore, payload: BackupPayload): { upda
     const storage = acc.storage && typeof acc.storage === 'object' ? acc.storage : {};
     const items: Record<string, unknown> = {};
     for (const key of BACKUP_STORAGE_KEYS) if (key in storage) items[key] = storage[key];
-    if (items.settings && typeof items.settings === 'object') items.settings = { ...(items.settings as object), masterEnabled: false };
+    if (items.settings && typeof items.settings === 'object') {
+      const settings = items.settings as Record<string, unknown>;
+      // A backup made before the protections existed does not know them.
+      items.settings = { ...(items[SAFETY_FLAG] ? settings : withSafetyDefaults(settings)), masterEnabled: false };
+    }
     else delete items.settings;
     store.storageSet(target.id, 'local', items);
   }

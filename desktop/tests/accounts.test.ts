@@ -98,8 +98,8 @@ describe('AccountStore', () => {
     const initial = store.getAccounts()[0];
     const created = store.createAccount('Nouveau Smurf', 'hybrid');
 
-    expect(store.storageGet(initial.id, 'local', 'settings')).toEqual({ settings: { masterEnabled: false } });
-    expect(store.storageGet(created.id, 'local', 'settings')).toEqual({ settings: { masterEnabled: false } });
+    expect(store.storageGet(initial.id, 'local', 'settings')).toMatchObject({ settings: { masterEnabled: false } });
+    expect(store.storageGet(created.id, 'local', 'settings')).toMatchObject({ settings: { masterEnabled: false } });
   });
 
   it('coalesces rapid async local writes, stores compact JSON, and flushes synchronously on demand', async () => {

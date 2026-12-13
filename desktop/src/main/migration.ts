@@ -1,3 +1,5 @@
+import { SAFETY_KEYS } from '../shared/safety';
+
 export type ParsedExtensionMigration =
   | { ok: true; settings: Record<string, unknown>; pinnedCards: number[]; wishlist: Record<string, unknown>[] }
   | { ok: false; error: string };
@@ -38,6 +40,8 @@ export function parseExtensionMigrationJson(rawText: string): ParsedExtensionMig
 
   const settings = { ...rawSettings };
   delete settings.masterEnabled;
+  // The extension has no screen for these: its empty values would only remove the account's protections.
+  for (const key of SAFETY_KEYS) delete settings[key];
 
   const pinnedCards: number[] = Array.isArray(parsed.pinnedCards)
     ? Array.from(new Set<number>(parsed.pinnedCards.map(Number).filter((n) => Number.isFinite(n) && n > 0)))

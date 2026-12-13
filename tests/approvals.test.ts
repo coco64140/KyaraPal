@@ -21,6 +21,8 @@ describe('approvalState', () => {
     expect(approvalState([], card({ kind: 'buy', amount: 100 }), rules)).toBe('go');
     expect(approvalState([], card({ kind: 'buy', amount: 101 }), rules)).toBe('ask');
     expect(approvalState([], card(), {})).toBe('go');
+    expect(approvalState([], card({ target: 600 }), rules)).toBe('go'); // bought to be resold
+    expect(approvalState([card({ status: 'refused' })], card({ target: 600 }), rules)).toBe('no');
   });
 
   it('keeps an answer for seven days, for that action only', () => {

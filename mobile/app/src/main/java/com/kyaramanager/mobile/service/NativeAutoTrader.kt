@@ -86,7 +86,8 @@ class NativeAutoTrader(
         try {
             val cfg = autoTradeStore.getConfig()
             if (!manual && !cfg.enabled) return getStatus()
-            val accounts = store.getAccounts()
+            // Automatic trades stop with the pilot; only a run the player starts goes on without it.
+            val accounts = store.getAccounts().filter { manual || isPilotOn(it) }
             if (accounts.size < 2) {
                 if (manual) lastMessage = "Ajoute au moins 2 comptes connectés pour échanger."
                 return getStatus()
@@ -345,6 +346,9 @@ class NativeAutoTrader(
         }
         return out
     }
+
+    private fun isPilotOn(acc: AccountRecord): Boolean =
+        store.storageGet(acc.id, "local", listOf("settings")).optJSONObject("settings")?.optBoolean("masterEnabled", false) == true
 
     private fun buildStates(accounts: List<AccountRecord>, catalog: List<NativeCatalogCard>): List<NativeAccountTradeState> {
         val catalogSeries = catalog.associate { it.id to it.series.ifBlank { "Autre" } }

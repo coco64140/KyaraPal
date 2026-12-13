@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DEFAULT_DISCORD_CONFIG, normalizeDiscordConfig } from './discord-webhook';
 import type { AccountMode, AutoTradeConfig, DesktopConfig, DesktopConfigPatch, KyaraAccount, StoredData } from '../shared/types';
+import { SAFETY_DEFAULTS, SAFETY_FLAG, withSafetyDefaults } from '../shared/safety';
 
 export type StorageArea = 'local' | 'session';
 export type StorageChanges = { [K in keyof StoredData]?: { oldValue?: StoredData[K]; newValue?: StoredData[K] } };
@@ -128,14 +129,25 @@ export class AccountStore {
       atomicWriteJson(this.accountsFile, this.accounts);
       for (const acc of this.accounts) this.seedNewAccountSettings(acc.id);
     }
+    for (const acc of this.accounts) this.addSafetyDefaults(acc.id);
   }
 
   private seedNewAccountSettings(accountId: string): void {
     const store = this.getAreaMap(accountId, 'local');
     if (!store.settings) {
-      store.settings = { masterEnabled: false };
+      store.settings = { masterEnabled: false, ...SAFETY_DEFAULTS };
+      store[SAFETY_FLAG] = true;
       this.persistLocal(accountId);
     }
+  }
+
+  /** Once per account created before the protections existed; turning them all off afterwards stays possible. */
+  private addSafetyDefaults(accountId: string): void {
+    const store = this.getAreaMap(accountId, 'local');
+    if (store[SAFETY_FLAG]) return;
+    store.settings = withSafetyDefaults((store.settings || {}) as Record<string, unknown>);
+    store[SAFETY_FLAG] = true;
+    this.persistLocal(accountId);
   }
 
   private makeDefaultAccount(name: string, mode: AccountMode = 'silent'): KyaraAccount {

@@ -25,11 +25,11 @@ function makeSnap(
   name: string,
   ownedIds: number[],
   ownedCounts: Record<number, number>,
-  opts: { chakra?: number; dryRun?: boolean; mode?: 'silent' | 'manual' } = {}
+  opts: { chakra?: number; dryRun?: boolean; paused?: boolean; mode?: 'silent' | 'manual' } = {}
 ): AccountSnapshot {
   return {
     account: { id, name, mode: opts.mode || 'silent', createdAt: 1 },
-    settings: { dryRun: Boolean(opts.dryRun) },
+    settings: { dryRun: Boolean(opts.dryRun), masterEnabled: !opts.paused },
     dashboard: {
       authenticated: true,
       me: { id: userId, chakra: opts.chakra ?? 400 },
@@ -115,6 +115,31 @@ describe('AutoTraderService', () => {
     expect(stReloaded.quotaUsed48h).toBe(119);
     expect(stReloaded.completedTotal).toBe(2);
     expect(stReloaded.cardsTransferredTotal).toBe(3);
+  });
+
+  it('makes no automatic trade while a pilot is paused, even one paused midway', async () => {
+    const run = async (manual: boolean, smurfPaused: boolean, pauseAfterFirst = false) => {
+      const smurf = makeSnap('a2', 'uid-2', 'Smurf', [102], { 102: 2 }, { paused: smurfPaused });
+      let created = 0;
+      const service = new AutoTraderService({
+        baseDir: makeTempDir(),
+        getConfig: () => DEFAULT_CFG,
+        getSnapshots: () => [makeSnap('a1', 'uid-1', 'Main', [101, 103], { 101: 2, 103: 2 }), smurf],
+        getCatalog: () => CATALOG,
+        sendCommand: async (_acc, cmd) => {
+          if (cmd.type === 'km:cmd:trade-create') created += 1;
+          if (pauseAfterFirst) smurf.settings.masterEnabled = false;
+          return { ok: true, tradeId: `tr-${created}` };
+        },
+        onStateChanged: () => {}
+      });
+      const status = await service.runCycle({ manual });
+      return { created, message: status.lastMessage };
+    };
+    expect((await run(false, false)).created).toBe(2);
+    expect(await run(false, true)).toMatchObject({ created: 0, message: expect.stringContaining('En pause') });
+    expect((await run(false, false, true)).created).toBe(1);
+    expect((await run(true, true)).created).toBe(2);
   });
 
   it('rolls back pending trade via trade-cancel if accept fails, and ignores dryRun accounts', async () => {

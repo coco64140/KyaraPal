@@ -17,6 +17,8 @@ function compactSettings(rawSettings: Partial<KyaraSettings> | undefined): Recor
   const compact: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rawSettings)) {
     if (key === 'masterEnabled' || value === undefined) continue;
+    // The phone has no screen to answer these requests: the cards would wait forever.
+    if (key.startsWith('askBefore')) continue;
     if (key in DEFAULT_SETTINGS && JSON.stringify(value) === JSON.stringify(DEFAULT_SETTINGS[key as keyof KyaraSettings])) continue;
     compact[key] = value;
   }

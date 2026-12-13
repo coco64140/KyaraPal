@@ -5,6 +5,7 @@ import type { KyaraGameId, KyaraSettings } from '../../../src/types/settings';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
+import { SAFETY_DEFAULTS } from '../shared/safety';
 import { ActionButton, isAdventSeason } from './AccountDetail';
 import { goalLabel } from './goals-report';
 import { Dialog, RARITY_NAMES, Seg, Switch } from './ui';
@@ -333,7 +334,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
               type="button" className="btn btn--primary"
               onClick={() => {
                 // Resetting options must never start the pilot nor turn a simulation into real sales.
-                onPatch({ ...DEFAULT_SETTINGS, masterEnabled: s.masterEnabled, dryRun: s.dryRun });
+                onPatch({ ...DEFAULT_SETTINGS, ...SAFETY_DEFAULTS, masterEnabled: s.masterEnabled, dryRun: s.dryRun });
                 setConfirmReset(false);
               }}
             >

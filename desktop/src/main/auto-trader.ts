@@ -50,6 +50,9 @@ function isEligibleForAutoTrade(snap: AccountSnapshot): boolean {
   return typeof uid === 'string' && uid.length > 0;
 }
 
+/** Automatic trades stop with the pilot; only a trade run the player starts goes on without it. */
+const isPilotOn = (snap: AccountSnapshot): boolean => Boolean(snap.settings?.masterEnabled);
+
 function isQuotaError(msg: string): boolean {
   const low = msg.toLowerCase();
   return low.includes('3000') || low.includes('48') || low.includes('quota') || low.includes('limite') || low.includes('limit');
@@ -284,10 +287,15 @@ export class AutoTraderService {
     if (!opts.manual && !cfg.enabled) return this.getStatus();
 
     const snapshots = this.deps.getSnapshots();
-    const eligible = snapshots.filter(isEligibleForAutoTrade);
+    const ready = snapshots.filter(isEligibleForAutoTrade);
+    const eligible = opts.manual ? ready : ready.filter(isPilotOn);
     const catalog = this.deps.getCatalog();
 
     if (eligible.length < 2 || catalog.length === 0) {
+      if (!opts.manual && ready.length >= 2 && eligible.length < 2) {
+        this.lastMessage = 'En pause : lance le pilote sur au moins 2 comptes.';
+        this.deps.onStateChanged();
+      }
       if (opts.manual) {
         this.lastMessage = 'Connecte au moins 2 comptes (hors simulation).';
         this.deps.onStateChanged();
@@ -321,6 +329,11 @@ export class AutoTraderService {
 
       const batch: Array<PlannedSwapTrade | PlannedGiftTrade> = [...plan.swaps, ...plan.gifts].slice(0, cfg.maxTradesPerCycle);
       for (const item of batch) {
+        if (!opts.manual) {
+          const ids = item.kind === 'swap' ? [item.accountAId, item.accountBId] : [item.fromAccountId, item.toAccountId];
+          const isPaused = this.deps.getSnapshots().some((s) => ids.includes(s.account.id) && !isPilotOn(s));
+          if (isPaused) continue;
+        }
         if (item.kind === 'swap') {
           const res = await this.executeSwap(item);
           if (res.ok) {

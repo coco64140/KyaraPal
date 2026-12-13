@@ -33,7 +33,7 @@ export function describeResult(action: AccountAction, res: Partial<CommandRespon
         [res.sellRes?.listedCount, 'carte mise en vente', 'cartes mises en vente'],
         [res.sellRes?.repriced, 'annonce remise à jour', 'annonces remises à jour'],
         [res.sellRes?.recycledCopies, 'carte recyclée', 'cartes recyclées']
-      ], 'Aucune carte à vendre pour le moment.');
+      ], 'Rien de nouveau en vente. Les cartes qui attendent ton accord sont dans À valider.');
     case 'recycle':
       return res.recRes?.recycledCopies
         ? `${plural(res.recRes.recycledCopies, 'carte recyclée', 'cartes recyclées')}, ${chakra(res.recRes.chakraGained ?? 0)} gagnés`

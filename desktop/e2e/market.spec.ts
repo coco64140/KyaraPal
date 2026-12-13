@@ -46,7 +46,7 @@ test.describe('vente automatique', () => {
   test.afterAll(async () => { await ctx?.run.stop(); });
 
   test('vend les doublons épiques au-dessus du plancher, garde un exemplaire et ne vend jamais de légendaire', async () => {
-    await patchSettings(ctx.shell, ctx.accountId, { masterEnabled: true });
+    await patchSettings(ctx.shell, ctx.accountId, { masterEnabled: true, askBeforeSellRarities: [] });
     const listings = () => ctx.run.fake.writes.filter((w) => w.method === 'POST' && w.path === '/api/market/listings');
     await expect.poll(() => listings().length, { timeout: 40_000 }).toBeGreaterThan(0);
     await ctx.shell.waitForTimeout(3_000);
@@ -184,7 +184,8 @@ test.describe('à valider', () => {
   test("attend l'accord avant de vendre et d'acheter", async () => {
     const { shell, accountId } = ctx;
     await shell.getByRole('tab', { name: 'À valider' }).click();
-    await shell.getByRole('group', { name: 'Me demander avant de vendre' }).getByRole('checkbox', { name: 'Épique' }).click();
+    // Epics, legendaries and mythics are protected from the start.
+    for (const name of ['Légendaire', 'Mythique']) await shell.getByRole('group', { name: 'Me demander avant de vendre' }).getByRole('checkbox', { name }).click();
     const above = shell.getByRole('spinbutton', { name: "Me demander avant d'acheter à plus de" });
     await above.fill('10');
     await above.press('Enter');

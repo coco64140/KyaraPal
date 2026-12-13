@@ -12,7 +12,7 @@ export interface Approval {
   /** Asking price, purchase price, or chakra gained by recycling. */
   amount: number;
   listingId?: string;
-  /** Resale price aimed at, for a card bought to be resold. */
+  /** Resale price aimed at, for a card bought to be resold (kind 'buy') or being resold (kind 'sell'). */
   target?: number;
   /** Last time the pilot asked, then the time of the answer. */
   at: number;
@@ -31,8 +31,10 @@ export function isApprovalLive(a: Approval, now = Date.now()): boolean {
 export const isSameSlot = (a: Pick<Approval, 'kind' | 'characterId'>, b: Pick<Approval, 'kind' | 'characterId'>): boolean =>
   a.characterId === b.characterId && (a.kind === 'buy') === (b.kind === 'buy');
 
-function hasRule(r: Pick<Approval, 'kind' | 'rarity' | 'amount'>, s: Partial<KyaraSettings>): boolean {
+function hasRule(r: Pick<Approval, 'kind' | 'rarity' | 'amount' | 'target'>, s: Partial<KyaraSettings>): boolean {
   if (r.kind === 'buy') return Number(s.askBeforeBuyAbove) > 0 && r.amount > Number(s.askBeforeBuyAbove);
+  // Reselling is what the card was bought for.
+  if (r.kind === 'sell' && r.target) return false;
   const rarities: readonly string[] = (r.kind === 'sell' ? s.askBeforeSellRarities : s.askBeforeRecycleRarities) || [];
   return rarities.includes(r.rarity);
 }
@@ -43,7 +45,7 @@ function hasRule(r: Pick<Approval, 'kind' | 'rarity' | 'amount'>, s: Partial<Kya
  */
 export function approvalState(
   list: Approval[],
-  r: Pick<Approval, 'kind' | 'characterId' | 'rarity' | 'amount' | 'qty'>,
+  r: Pick<Approval, 'kind' | 'characterId' | 'rarity' | 'amount' | 'qty' | 'target'>,
   settings: Partial<KyaraSettings>,
   now = Date.now()
 ): 'go' | 'ask' | 'no' {

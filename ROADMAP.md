@@ -34,6 +34,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Écran À valider : le pilote demande ton accord avant de vendre ou recycler les raretés choisies, ou d'acheter au-dessus d'un prix. Une réponse vaut 7 jours. Un plafond limite ses achats par jour.
 - Résumé Pendant ton absence : après une heure sans toucher la fenêtre, l'écran Comptes montre le chakra gagné, les ventes, les achats, les cartes rares tirées et les problèmes depuis la dernière visite.
 - Fiche carte : depuis toutes les listes de cartes, exemplaires par compte, prix, historique, et boutons Vendre, Protéger, Ajouter aux envies et alerte de prix.
+- Écran Agenda : prochains boosters gratuits, fins d'annonces, remise à zéro des tickets (heure estimée, minuit UTC) et cases de l'Avent, tous comptes réunis.
 
 ## Avant la première release
 

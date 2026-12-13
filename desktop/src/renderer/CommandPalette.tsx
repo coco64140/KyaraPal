@@ -111,6 +111,14 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
       run: () => params.onNavigateTab('approvals')
     },
     {
+      id: 'nav-agenda',
+      group: 'Écrans',
+      title: 'Agenda',
+      subtitle: 'Prochains boosters, fins d\'annonces et remises à zéro',
+      keywords: 'calendrier planning echeance expire avent tickets heure',
+      run: () => params.onNavigateTab('agenda')
+    },
+    {
       id: 'nav-economy',
       group: 'Écrans',
       title: 'Économie des dernières 24 heures',
@@ -176,14 +184,14 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
   ];
 
   if (isMulti) {
-    items.splice(8, 0, {
+    items.splice(9, 0, {
       id: 'act-toggle-all',
       group: 'Actions',
       title: params.activeCount > 0 ? 'Tout mettre en pause' : 'Tout relancer',
       keywords: 'pause start resume tout',
       run: params.onToggleAllActive
     });
-    items.splice(9, 0, {
+    items.splice(10, 0, {
       id: 'act-trades',
       group: 'Actions',
       title: 'Échanger maintenant entre mes comptes',

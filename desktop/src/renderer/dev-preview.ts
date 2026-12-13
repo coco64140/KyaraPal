@@ -74,7 +74,11 @@ function makeAccount(
             sellableDuplicatesCount: 8,
             sellableNetTotal: 340
           },
-          activeListings: [{ characterId: 301, price: 330 }, ...new Array(5).fill({})],
+          activeListings: [
+            { id: `${id}-1`, characterId: 301, name: 'Denji', rarity: 'L', price: 330, endsAt: new Date(now + 2_400_000).toISOString() },
+            { id: `${id}-2`, characterId: 403, name: 'Nami', rarity: 'E', price: 62, endsAt: new Date(now + 45 * 3_600_000).toISOString() },
+            ...new Array(4).fill({})
+          ],
           duplicates: Object.entries(opts.ownedCounts).map(([cid, qty]) => ({
             characterId: Number(cid),
             spare: Math.max(0, qty - 1)
@@ -209,6 +213,9 @@ function makeAccount(
         ]
       : [],
     buySpent: { day: new Date().toDateString(), amount: 320 },
+    advent: id === 'acc-2'
+      ? { adventId: 'avent-2026', endsAt: now + 864_000_000, notifiedChoiceKey: `avent-2026:${new Date().getDate()}` }
+      : { adventId: 'avent-2026', endsAt: now + 864_000_000, nextAt: now + 30_000_000 },
     pinnedCards: [],
     wishlist: [],
     ownedIds: opts.ownedIds,

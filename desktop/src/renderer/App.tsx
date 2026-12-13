@@ -21,6 +21,7 @@ import { CollectionsPanel } from './CollectionsPanel';
 import { DealsPanel } from './DealsPanel';
 import { ApprovalsPanel } from './ApprovalsPanel';
 import { listApprovals } from './approvals-report';
+import { AgendaPanel } from './AgendaPanel';
 import { GoalsPanel } from './GoalsPanel';
 import { useAwayReport } from './useAwayReport';
 import { HybridViewport } from './HybridViewport';
@@ -232,6 +233,11 @@ export const App: React.FC = () => {
     void window.kyaraDesktop.updateAccount(id, { mode: 'hybrid' });
   }, []);
 
+  const openAdvent = useCallback((id: string) => {
+    openAccountLogin(id);
+    void window.kyaraDesktop.navigateAccount(id, 'https://kyara.games/avent');
+  }, [openAccountLogin]);
+
   const commandItems = useMemo(() => {
     if (!data) return [];
     const active = data.accounts.filter((a) => a.settings?.masterEnabled && a.account.mode !== 'manual').length;
@@ -264,14 +270,9 @@ export const App: React.FC = () => {
       },
       onRefreshAccount: (id) => void window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:refresh' }),
       onInspectCard: (card) => setInspectedCard(card),
-      onOpenAdvent: selected
-        ? () => {
-            openAccountLogin(selected.account.id);
-            void window.kyaraDesktop.navigateAccount(selected.account.id, 'https://kyara.games/avent');
-          }
-        : undefined
+      onOpenAdvent: selected ? () => openAdvent(selected.account.id) : undefined
     });
-  }, [data, rareGallery, soundEnabled, selected, toggleSound, openAccountLogin, goToTab]);
+  }, [data, rareGallery, soundEnabled, selected, toggleSound, openAccountLogin, openAdvent, goToTab]);
 
   if (!data) {
     return <p className="loading">Chargement de KyaraPal…</p>;
@@ -433,6 +434,8 @@ export const App: React.FC = () => {
           />
         ) : activeTab === 'deals' ? (
           <DealsPanel accounts={data.accounts} onInspectCard={setInspectedCard} />
+        ) : activeTab === 'agenda' ? (
+          <AgendaPanel accounts={data.accounts} onInspectCard={setInspectedCard} onOpenAdvent={openAdvent} />
         ) : activeTab === 'approvals' ? (
           <ApprovalsPanel
             accounts={data.accounts}

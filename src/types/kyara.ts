@@ -380,6 +380,15 @@ export interface RecycleResponse {
   gained?: number;
 }
 
+/** What the pilot last read of the Advent calendar. `nextAt` is absent while a door waits for the player's choice. */
+export interface AdventCache {
+  adventId?: string;
+  nextAt?: number;
+  endsAt?: number;
+  notifiedChoiceKey?: string;
+  lastErrorAt?: number;
+}
+
 export interface ArcadeSummary {
   enabled: boolean;
   blocked?: string | null;

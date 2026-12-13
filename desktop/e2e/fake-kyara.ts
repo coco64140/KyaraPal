@@ -4,8 +4,10 @@ import type { AddressInfo } from 'node:net';
 export interface FakeUser {
   /** Session token the spec puts in the page's localStorage (`kyara_token`). */
   token: string;
-  me: { id: string; pseudo: string; discord: { id: string; username: string }; chakra?: number };
+  me: { id: string; pseudo: string; discord: { id: string; username: string }; chakra?: number; freePacks?: number; freePacksMax?: number; nextFreeAt?: string };
   collection: Array<{ characterId: number; qty: number }>;
+  /** The user's own listings: GET /me/market. */
+  listings?: Array<Record<string, unknown>>;
 }
 
 export interface FakeMarket {
@@ -94,7 +96,7 @@ function readRoute(user: FakeUser | null, url: URL, scenario: FakeScenario): unk
   if (!user) return null;
   if (p === '/api/me/bootstrap') return { me: user.me, packs: null, progress: null };
   if (p === '/api/me/collection') return user.collection;
-  if (p === '/api/me/market') return { listings: [] };
+  if (p === '/api/me/market') return { listings: user.listings ?? [] };
   return null;
 }
 

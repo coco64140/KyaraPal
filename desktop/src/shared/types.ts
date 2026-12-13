@@ -1,5 +1,5 @@
 import type { Approval } from '../../../src/lib/approvals';
-import type { AutopilotPullRecord, DashboardInput, ResaleDeal, WishlistItem } from '../../../src/types/kyara';
+import type { AdventCache, AutopilotPullRecord, DashboardInput, ResaleDeal, WishlistItem } from '../../../src/types/kyara';
 import type { CumulativeStats, JournalItem } from '../../../src/types/journal';
 import type { KyaraSettings } from '../../../src/types/settings';
 
@@ -55,6 +55,7 @@ export interface StoredData {
   kmDeals?: ResaleDeal[];
   kmApprovals?: Approval[];
   kmBuySpent?: { day: string; amount: number };
+  kmAdventCache?: AdventCache;
   kmPinnedCards?: number[];
   kmWishlist?: Partial<WishlistItem>[];
   kmOwnedIds?: unknown[];
@@ -81,6 +82,7 @@ export interface AccountSnapshot {
   approvals?: Approval[];
   /** Chakra the pilot spent on purchases on `day`. */
   buySpent?: { day: string; amount: number } | null;
+  advent?: AdventCache | null;
   pinnedCards: number[];
   wishlist: Partial<WishlistItem>[];
   ownedIds?: number[];

@@ -3,14 +3,7 @@ import { errorStatus, errorText } from '../errors';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 import { notifyDesktop } from '../utils';
-
-interface AdventCache {
-  adventId?: string;
-  nextAt?: number;
-  endsAt?: number;
-  notifiedChoiceKey?: string;
-  lastErrorAt?: number;
-}
+import type { AdventCache } from '../../types/kyara';
 
 /** Cadeau d'une case du calendrier, tel que l'API le renvoie. */
 interface AdventGift {

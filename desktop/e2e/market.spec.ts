@@ -265,3 +265,33 @@ test.describe('fiche carte', () => {
     expect((await account()).wishlist).toMatchObject([{ characterId: 3, name: 'Gamma', rarity: 'L', series: 'Saga', budgetChakra: 250, autoBuy: false }]);
   });
 });
+
+test.describe('agenda', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  test.beforeAll(async () => {
+    const soon = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+    const player = user('t-agenda', 'Agenda', [{ characterId: 5, qty: 3 }], 500);
+    ctx = await startLoggedIn({
+      users: [{
+        ...player,
+        me: { ...player.me, freePacks: 4, freePacksMax: 10, nextFreeAt: soon(30) },
+        listings: [{ id: 'mine-5', characterId: 5, character: { id: 5, name: 'Epsilon', rarity: 'E' }, type: 'fixed', price: 480, status: 'active', endsAt: soon(50) }]
+      }],
+      arcade: { enabled: true, balance: 10, today: 24, dayCap: 60, week: 40, weekCap: 300 }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test('annonce le prochain booster, la fin des annonces et la remise à zéro des tickets', async () => {
+    const { shell } = ctx;
+    await shell.getByRole('tab', { name: 'Agenda' }).click();
+    const items = shell.getByRole('listitem');
+    await expect(items).toHaveCount(3, { timeout: 20_000 });
+    await expect(items.filter({ hasText: 'Booster gratuit' })).toContainText('4 sur 10 en réserve');
+    await expect(items.filter({ hasText: 'Remise à zéro' })).toContainText('Encore 36 à gagner');
+    await shell.getByRole('button', { name: 'Annonces' }).click();
+    await expect(items).toHaveCount(1);
+    await items.getByRole('button', { name: 'Epsilon' }).click();
+    await expect(shell.getByRole('dialog', { name: 'Epsilon' })).toBeVisible();
+  });
+});

@@ -3,14 +3,15 @@ import type { UpdaterStatus } from '../shared/types';
 import { UpdateTopbarPill } from './UpdateOverlay';
 import { Menu, type MenuItem } from './ui';
 
-export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals' | 'goals' | 'approvals';
+export type MainTab = 'accounts' | 'collections' | 'activity' | 'deals' | 'goals' | 'approvals' | 'agenda';
 export const MAIN_TABS: Array<[MainTab, string]> = [
   ['accounts', 'Comptes'],
   ['collections', 'Collection'],
   ['activity', 'Activité'],
   ['deals', 'Affaires'],
   ['goals', 'Objectifs'],
-  ['approvals', 'À valider']
+  ['approvals', 'À valider'],
+  ['agenda', 'Agenda']
 ];
 
 interface TopbarProps {
@@ -85,7 +86,7 @@ export const Topbar: React.FC<TopbarProps> = ({
       {!isOnboarding && (
         <button type="button" className="bar__search" onClick={onOpenCommandPalette}>
           <span>Rechercher</span>
-          <span>{isMac ? '⌘K' : 'Ctrl K'}</span>
+          <span className="bar__hint">{isMac ? '⌘K' : 'Ctrl K'}</span>
         </button>
       )}
       {!isOnboarding && accountsCount >= 2 && (

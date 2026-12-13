@@ -187,6 +187,13 @@
 .detail .picks { justify-content: flex-start; }
 .detail .opt__num + .sub { margin-top: 6px; }
 
+/* Agenda */
+.agenda .sechead { margin-bottom: 24px; }
+.agenda section { margin-bottom: 28px; max-width: 860px; }
+.agenda ul { list-style: none; }
+.agenda .log { align-items: center; }
+.agenda__detail { display: block; }
+
 /* Site Kyara intégré */
 .site { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
 .site__help { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
@@ -214,6 +221,8 @@
 .mini__drop { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--side); }
 
 @media (max-width: 1120px) {
+  .tab { padding: 0 10px; }
+  .bar__hint { display: none; }
   .view--side { grid-template-columns: minmax(0, 1fr) 330px; }
   .view--collection { grid-template-columns: 250px minmax(0, 1fr); }
   .pane, .album__scroll { padding: 24px; }

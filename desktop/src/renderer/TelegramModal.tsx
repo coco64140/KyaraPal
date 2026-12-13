@@ -78,9 +78,13 @@ export const TelegramModal: React.FC<{
             <p>Relié à <b>@{status.botName}</b>. Seul ton compte Telegram peut lui donner des ordres.</p>
             <dl className="orders">
               <dt>/etat</dt><dd>où en sont les comptes et ce qui s'est passé</dd>
+              <dt>/demandes</dt><dd>renvoie les demandes en attente</dd>
+              <dt>/ventes</dt><dd>annonces en cours et dernières ventes</dd>
+              <dt>/carte</dt><dd>cherche une carte, pour la vendre ou la protéger</dd>
               <dt>/pause</dt><dd>met tous les pilotes en pause</dd>
               <dt>/lancer</dt><dd>lance tous les pilotes</dd>
             </dl>
+            <p>Le bot t'écrit aussi pour une Mythique tirée, un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
             <p className="sub">Le PC doit être allumé et KyaraPal lancé pour que tes réponses soient prises en compte.</p>
           </>
         )}

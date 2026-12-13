@@ -3,9 +3,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { computeNetProceeds } from '../../../src/lib/analytics/fees';
 import type { ExtensionCommand } from '../../../src/types/messages';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
-import { listCardAccounts, listCardEvents, type CardAccountRow, type CardEvent } from './card-report';
+import { cardStateLabel, listCardAccounts, listCardEvents, type CardAccountRow, type CardEvent } from './card-report';
 import { PriceHistoryPanel, type PriceHistoryResult } from './PriceHistoryPanel';
-import { chakra, Dialog, num, plural, RARITY_NAMES } from './ui';
+import { chakra, Dialog, num, RARITY_NAMES } from './ui';
 import { useFoilTilt } from './useGameFeel';
 
 /** What a list knows about a card; the sheet completes the rest. */
@@ -34,19 +34,6 @@ interface CardSheetProps {
 
 const EVENT_LIMIT = 30;
 const day = (ts: number) => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-
-function stateLabel(row: CardAccountRow): string {
-  if (row.needsLogin) return 'Connexion à faire';
-  const wish = row.wish && `dans les envies, ${chakra(row.wish.budget)} au plus${row.wish.autoBuy ? ', achat automatique' : ''}`;
-  if (row.owned === 0) return ['Pas dans la collection', wish].filter(Boolean).join(', ');
-  return [
-    plural(row.owned, 'exemplaire'),
-    row.listed.length > 0 && `en vente à ${row.listed.map(chakra).join(' et ')}`,
-    row.isPinned && 'protégée',
-    row.owned > 1 && row.spare === 0 && !row.isPinned && row.listed.length === 0 && 'aucun ne peut être vendu pour le moment',
-    wish
-  ].filter(Boolean).join(', ');
-}
 
 /** One account: what it has of this card, and what can be done with it. */
 const CardAccount: React.FC<{
@@ -88,7 +75,7 @@ const CardAccount: React.FC<{
   return (
     <li>
       <div className="sheet__row">
-        <span className="grow">{row.accountName}<span className="sub sheet__state">{stateLabel(row)}</span></span>
+        <span className="grow">{row.accountName}<span className="sub sheet__state">{cardStateLabel(row)}</span></span>
         {!row.needsLogin && (
           <>
             {row.spare > 0 && !row.isPinned && (

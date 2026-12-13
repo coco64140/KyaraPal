@@ -238,6 +238,12 @@ test.describe('à valider', () => {
     await expect(shell.getByText(/^Ni vendue ni recyclée jusqu'au/)).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => calls('editMessageText').map((b) => b.text)).toContainEqual(expect.stringMatching(/Refusé\.$/));
 
+    run.fake.telegram.push(from(77, 'epsilon'));
+    await expect.poll(() => calls('sendMessage').at(-1)?.text).toMatch(/^Epsilon, Épique[^]*exemplaire/);
+    const card = calls('sendMessage').at(-1) as { reply_markup: { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } };
+    run.fake.telegram.push({ callback_query: { id: 'q2', from: { id: 77 }, message: { message_id: 1 }, data: card.reply_markup.inline_keyboard[0].find((b) => b.text === 'Protéger')!.callback_data } });
+    await expect.poll(async () => (await desktopState(shell)).accounts[0].pinnedCards, { timeout: 20_000 }).toEqual([5]);
+
     run.fake.telegram.push(from(77, '/pause'));
     await expect.poll(async () => (await desktopState(shell)).accounts[0].settings.masterEnabled).toBe(false);
     expect(calls('sendMessage').every((b) => b.chat_id === 77)).toBe(true);

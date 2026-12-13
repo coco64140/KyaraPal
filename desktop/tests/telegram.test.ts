@@ -14,7 +14,8 @@ let approvals: Approval[];
 let calls: Array<{ method: string; body: Record<string, any> }>; // oxlint-disable-line no-explicit-any
 let updates: Array<Record<string, unknown> & { update_id: number }>;
 let fail: (method: string) => { error_code: number; description: string } | null;
-const decide = vi.fn<(row: Approval, decision: string) => Promise<string | null>>();
+const sendCommand = vi.fn<(accountId: string, command: object) => Promise<string | null>>();
+let snap: AccountSnapshot;
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -36,12 +37,18 @@ const make = () => new TelegramRemote({
     calls.push({ method, body });
     return Response.json({ ok: true, result: method === 'getMe' ? { username: 'unit_bot' } : { message_id: calls.length } });
   },
-  getAccounts: () => [{ account: { id: 'a', name: 'Principal', mode: 'silent' }, settings: { masterEnabled: true }, approvals } as unknown as AccountSnapshot],
-  decide, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
+  getAccounts: () => [{ ...snap, approvals }],
+  getCatalog: () => [
+    { id: 5, name: 'Epsilon', series: 'Saga', rarity: 'E' },
+    { id: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M' },
+    { id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }
+  ],
+  getPrice: () => ({ median: 480, lowest: 520 }),
+  sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
 const say = (text: string, id = OWNER, ageSec = 0) => push({ message: { date: Date.now() / 1_000 - ageSec, text, chat: { id, type: 'private' } } });
-const press = (data: string, id = OWNER) => push({ callback_query: { id: 'q', from: { id }, data } });
+const press = (data: string, id = OWNER) => push({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 99 } } });
 const texts = (method: string) => calls.filter((c) => c.method === method).map((c) => String(c.body.text));
 const button = (label: string): string => calls.filter((c) => c.body.reply_markup?.inline_keyboard?.length).at(-1)!
   .body.reply_markup.inline_keyboard[0].find((b: { text: string }) => b.text === label).callback_data;
@@ -58,7 +65,12 @@ beforeEach(() => {
   updates = [];
   fail = () => null;
   vi.clearAllMocks();
-  decide.mockResolvedValue(null);
+  sendCommand.mockResolvedValue(null);
+  snap = {
+    account: { id: 'a', name: 'Principal', mode: 'silent' }, settings: { masterEnabled: true }, needsLogin: false,
+    bestPulls: [], pinnedCards: [], wishlist: [], ownedIds: [5], ownedCounts: { 5: 2 },
+    dashboard: { duplicates: [{ characterId: 5, spare: 1 }], activeListings: [] }
+  } as unknown as AccountSnapshot;
   remote = make();
 });
 afterEach(() => {
@@ -85,7 +97,7 @@ it('only obeys the player who opened the pairing link', async () => {
   say('/pause');
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalled());
   expect(pauseAll).toHaveBeenCalledTimes(1);
-  expect(decide).not.toHaveBeenCalled();
+  expect(sendCommand).not.toHaveBeenCalled();
   expect(fs.readFileSync(path.join(dir, 'telegram.json'), 'utf8')).not.toContain(TOKEN);
 });
 
@@ -102,7 +114,7 @@ it('asks once per request, even after a restart, and takes the answer', async ()
 
   press(button('Accepter'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Accepté.'));
-  expect(decide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ characterId: 5, amount: 480, accountId: 'a' }), 'accept');
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:decide-approval', kind: 'sell', characterId: 5, amount: 480, decision: 'accept' });
 });
 
 it('never accepts an amount the player did not see', async () => {
@@ -114,7 +126,7 @@ it('never accepts an amount the player did not see', async () => {
   approvals = [ask({ kind: 'buy', amount: 900 })];
   press(seen);
   await vi.waitFor(() => expect(texts('editMessageText').some((t) => t.includes('Pas fait'))).toBe(true));
-  expect(decide).not.toHaveBeenCalled();
+  expect(sendCommand).not.toHaveBeenCalled();
 });
 
 it('shows why an answer failed and lets the player try again', async () => {
@@ -122,7 +134,7 @@ it('shows why an answer failed and lets the player try again', async () => {
   approvals = [ask({ kind: 'buy' })];
   await remote.sync();
   await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.startsWith('Acheter'))).toBe(true));
-  decide.mockResolvedValueOnce('Pas assez de chakra.');
+  sendCommand.mockResolvedValueOnce('Pas assez de chakra.');
   press(button('Accepter'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Pas fait : Pas assez de chakra.'));
   await remote.sync();
@@ -156,4 +168,81 @@ it('reports a revoked key and stops, without showing the key', async () => {
   await remote.connect(TOKEN);
   await vi.waitFor(() => expect(remote.getStatus().error).toContain('refuse cette clé'));
   expect(JSON.stringify(remote.getStatus())).not.toContain(TOKEN);
+});
+
+it('/demandes sends the waiting requests again and removes the older messages', async () => {
+  await pair();
+  say('/demandes');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Aucune demande en attente.'));
+  approvals = [ask()];
+  const requests = () => calls.filter((c) => c.method === 'sendMessage' && c.body.text.startsWith('Vendre'));
+  await vi.waitFor(() => expect(requests()).toHaveLength(1));
+  say('/demandes');
+  await vi.waitFor(() => expect(requests()).toHaveLength(2));
+  expect(calls.filter((c) => c.method === 'deleteMessage')).toHaveLength(1);
+  press(button('Refuser'));
+  await vi.waitFor(() => expect(sendCommand).toHaveBeenCalledWith('a', expect.objectContaining({ decision: 'refuse' })));
+});
+
+it('/ventes lists what is on the market and the latest sales', async () => {
+  Object.assign(snap.dashboard!, { activeListings: [{ characterId: 5, name: 'Epsilon', price: 480, endsAt: new Date(Date.now() + 5.5 * 3_600_000).toISOString() }] });
+  snap.journal = [{ ts: Date.now(), type: 'sold', message: 'Carte vendue : Alpha pour 10 ◆ (net +9 ◆)' }];
+  await pair();
+  say('/ventes');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Epsilon : 480\s◆, encore 5 h[^]*Alpha pour 10 ◆/));
+});
+
+it('finds a card without accents and lists it for sale once, after a confirmation', async () => {
+  await pair();
+  say('epsilon');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Laquelle ?'));
+  press(button('Epsilon, Épique'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Principal : 2\sexemplaires/));
+  press(calls.at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Mettre Epsilon en vente'));
+  expect(sendCommand).not.toHaveBeenCalled();
+  const confirm = button('Mettre en vente');
+  press(confirm);
+  press(confirm);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('est en vente à'));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:single-sell', characterId: 5, price: 480 });
+});
+
+it('protects a card, and a second tap does not undo it', async () => {
+  await pair();
+  sendCommand.mockImplementation(async () => { snap.pinnedCards = [5]; return null; });
+  say('/carte epsilon');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Laquelle ?'));
+  press(button('Epsilon, Épique'));
+  await vi.waitFor(() => expect(texts('editMessageText')).toHaveLength(1));
+  const protect = calls.at(-1)!.body.reply_markup.inline_keyboard[0][1].callback_data;
+  press(protect);
+  press(protect);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('protégée'));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(sendCommand).toHaveBeenCalledTimes(1);
+});
+
+it('tells once about a mythic, a stuck pilot and a login lost for a minute', async () => {
+  snap.bestPulls = [{ characterId: 6, name: 'Vieille Mythique', rarity: 'M', pulledAt: Date.now() - 60_000 }];
+  await pair();
+  await remote.sync();
+  const count = (text: string) => texts('sendMessage').filter((t) => t.includes(text)).length;
+  snap.bestPulls = [{ characterId: 6, name: 'Nouvelle Mythique', rarity: 'M', pulledAt: Date.now() + 1_000 }, ...snap.bestPulls];
+  snap.pilotIssue = { since: Date.now(), message: 'La page Kyara ne répond pas.', isDown: true };
+  await vi.waitFor(() => expect(count('pilote bloqué')).toBe(1));
+  await vi.waitFor(() => expect(count('Nouvelle Mythique')).toBe(1));
+  snap.needsLogin = true;
+  await remote.sync();
+  expect(count('déconnecté')).toBe(0);
+  const later = Date.now() + 61_000;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+  try {
+    await vi.waitFor(() => expect(count('déconnecté')).toBe(1));
+    await remote.sync();
+  } finally {
+    clock.mockRestore();
+  }
+  expect([count('déconnecté'), count('pilote bloqué'), count('Nouvelle Mythique'), count('Vieille Mythique')]).toEqual([1, 1, 1, 0]);
 });

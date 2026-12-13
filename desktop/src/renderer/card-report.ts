@@ -1,5 +1,6 @@
 import type { JournalItem } from '../../../src/types/journal';
 import { normalizeSettings } from '../../../src/types/settings';
+import { chakra, plural } from '../shared/format';
 import type { AccountSnapshot } from '../shared/types';
 
 export interface CardAccountRow {
@@ -72,6 +73,19 @@ export function listCardAccounts(characterId: number, accounts: AccountSnapshot[
       buysWishes: s.wishlistAutoBuyEnabled && !s.goal
     };
   });
+}
+
+export function cardStateLabel(row: CardAccountRow): string {
+  if (row.needsLogin) return 'Connexion à faire';
+  const wish = row.wish && `dans les envies, ${chakra(row.wish.budget)} au plus${row.wish.autoBuy ? ', achat automatique' : ''}`;
+  if (row.owned === 0) return ['Pas dans la collection', wish].filter(Boolean).join(', ');
+  return [
+    plural(row.owned, 'exemplaire'),
+    row.listed.length > 0 && `en vente à ${row.listed.map(chakra).join(' et ')}`,
+    row.isPinned && 'protégée',
+    row.owned > 1 && row.spare === 0 && !row.isPinned && row.listed.length === 0 && 'aucun ne peut être vendu pour le moment',
+    wish
+  ].filter(Boolean).join(', ');
 }
 
 /** Everything that happened to one card on every account, newest first. */

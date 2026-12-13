@@ -109,12 +109,12 @@ async function boot(): Promise<void> {
       try {
         priceHistory.record(priceEntries);
         for (const hit of priceHistory.checkAlerts(store.getConfig().priceAlerts || [], priceEntries)) {
-          powerTray.showNotification(
-            `Alerte prix : ${hit.alert.name}`,
-            hit.kind === 'below'
-              ? `${hit.price} ◆, sous ton seuil de ${hit.alert.below} ◆.`
-              : `${hit.price} ◆, au-dessus de ton seuil de ${hit.alert.above} ◆.`
-          );
+          const title = `Alerte prix : ${hit.alert.name}`;
+          const detail = hit.kind === 'below'
+            ? `${hit.price} ◆, sous ton seuil de ${hit.alert.below} ◆.`
+            : `${hit.price} ◆, au-dessus de ton seuil de ${hit.alert.above} ◆.`;
+          powerTray.showNotification(title, detail);
+          void telegram.alert(`${title}\n${detail}`);
         }
       } catch {}
     }
@@ -333,10 +333,13 @@ async function boot(): Promise<void> {
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
     fetchImpl: (url, init) => net.fetch(url, init),
     getAccounts: () => store.getAccounts().map((a) => buildSnapshot(a.id)).filter((s): s is AccountSnapshot => Boolean(s)),
-    decide: async (row, decision) => {
-      const res = (await bridge.handleRuntimeMessage(row.accountId, 'shell', {
-        type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
-      })) as CommandResponse | null;
+    getCatalog: () => readCachedCatalog().items,
+    getPrice: (characterId) => {
+      const last = priceHistory?.series(characterId, Date.now() - 30 * 86_400_000).at(-1);
+      return last ? { median: last.median7d, lowest: last.lowestFixed } : null;
+    },
+    sendCommand: async (accountId, command) => {
+      const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
     },
     pauseAll,

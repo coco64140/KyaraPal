@@ -45,30 +45,46 @@ export function isResaleBlocked(entry: CollectionEntry | null | undefined, now =
   return false;
 }
 
-export function computeRecyclableCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
-  if (!entry || entry.pinned) return 0;
-  const qty = Math.max(0, Math.floor(Number(entry.qty) || 0));
-  const keep = Math.max(1, Math.floor(Number(keepCopies) || 1));
-  if (qty <= keep) return 0;
-  const locked = Math.max(0, Math.floor(Number(entry.locked ?? entry.lockedQty) || 0));
-  const listed = Math.max(0, Math.floor(Number(activeListedQty) || 0));
-  return Math.max(0, qty - locked - listed - keep);
+/** Lowest price whose net proceeds pay back `paid`. */
+export function computeBreakEvenPrice(paid: number): number {
+  let price = Math.max(1, Math.ceil(paid));
+  while (computeNetProceeds(price) < paid) price += 1;
+  return price;
 }
 
+const count = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
+
+export function computeRecyclableCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
+  if (!entry || entry.pinned) return 0;
+  // Kyara does not say which copy it recycles: copies bought for resale are off limits until one is sold.
+  const reserved = count(entry.locked ?? entry.lockedQty) + count(entry.flip?.qty);
+  return Math.max(0, count(entry.qty) - reserved - count(activeListedQty) - Math.max(1, count(keepCopies)));
+}
+
+/**
+ * Copies that can be listed now while `keepCopies` stay in the collection.
+ * A copy under resale lock cannot be listed, but it counts as a kept one: with 2 copies, one of them
+ * just bought and locked, the older copy can be sold.
+ */
 export function computeSpareCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
-  if (!entry || entry.pinned || isResaleBlocked(entry)) return 0;
-  if (!Number.isFinite(Number(entry.qty))) return 0;
-  const qty = Math.max(0, Math.floor(Number(entry.qty) || 0));
-  const keep = Math.max(1, Math.floor(Number(keepCopies) || 1));
-  if (qty <= keep) return 0;
-  const locked = Math.max(0, Math.floor(Number(entry.locked ?? entry.lockedQty) || 0));
-  const listed = Math.max(0, Math.floor(Number(activeListedQty) || 0));
-  const resaleLocked =
-    typeof entry.resaleLocked === 'number' ? Math.max(0, Math.floor(entry.resaleLocked)) : 0;
-  const byFormula = Math.max(0, qty - locked - resaleLocked - listed - keep);
-  const serverListable =
-    entry.listable !== undefined && entry.listable !== null
-      ? Math.max(0, Math.min(qty - listed - keep, Math.floor(Number(entry.listable) || 0)))
-      : byFormula;
-  return Math.max(0, Math.min(byFormula, serverListable));
+  if (!entry || entry.pinned) return 0;
+  const qty = count(entry.qty);
+  const listed = count(activeListedQty);
+  const flipQty = count(entry.flip?.qty);
+  const locked = count(entry.locked ?? entry.lockedQty);
+  // `locked` may hold copies engaged elsewhere: only our own resale purchases are known to stay.
+  const lockedElsewhere = Math.max(0, locked - flipQty);
+  const beyondKept = qty - lockedElsewhere - listed - Math.max(1, count(keepCopies));
+
+  const serverListable = entry.listable !== undefined && entry.listable !== null ? count(entry.listable) : null;
+  let available: number;
+  if (serverListable !== null) {
+    available = serverListable;
+  } else if (isResaleBlocked(entry)) {
+    // The lock says nothing about how many copies it holds, unless we bought them ourselves.
+    available = flipQty > 0 ? qty - Math.max(locked, flipQty) - listed : 0;
+  } else {
+    available = qty - locked - (typeof entry.resaleLocked === 'number' ? count(entry.resaleLocked) : 0) - listed;
+  }
+  return Math.max(0, Math.min(beyondKept, available));
 }

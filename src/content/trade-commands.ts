@@ -53,7 +53,8 @@ export async function handleTradeCommand(
     // sister-account shield must not block giving a card to the very sister it was reserved for.
     for (const item of give.cards) {
       const available = await getCardAvailability(item.characterId, { ignoreSisterShield: true });
-      if (available.spare < item.qty) {
+      // Copies bought for resale are meant for the market, not for a trade.
+      if (available.spare - (available.entry?.flip?.qty ?? 0) < item.qty) {
         throw new Error(`Aucun doublon libre pour la carte #${item.characterId} (protégée ou exemplaire unique).`);
       }
     }

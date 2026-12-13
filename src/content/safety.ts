@@ -3,6 +3,7 @@ import { kyaraApi } from './api';
 import { state } from './state';
 import { computeSpareCopies, computeRecyclableCopies } from '../lib/analytics/fees';
 import { extractActiveListings } from './snapshot';
+import { loadFlips, withFlip } from './automation/flips';
 
 export function positiveInteger(value: unknown, label: string): number {
   const number = Number(value);
@@ -113,10 +114,11 @@ export function buildCardLedger(collection: CollectionEntry[], marketListings: A
  * `ignoreSisterShield`: copies reserved for sister accounts stay available, for transfers to those sisters.
  */
 export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}): Promise<CardLedger> {
-  const [collection, market, stored] = await Promise.all([
+  const [collection, market, stored, flips] = await Promise.all([
     kyaraApi<unknown>('/me/collection?lean=1'),
     kyaraApi<{ listings?: unknown } | null>('/me/market'),
-    chrome.storage.local.get(['kmPinnedCards', 'kmSisterNeededIds'])
+    chrome.storage.local.get(['kmPinnedCards', 'kmSisterNeededIds']),
+    loadFlips()
   ]);
   if (!Array.isArray(collection) || !Array.isArray(market?.listings)) {
     throw new Error('Collection ou annonces indisponibles. Action annulée.');
@@ -126,7 +128,7 @@ export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}
     !opts.ignoreSisterShield && Array.isArray(stored.kmSisterNeededIds)
       ? stored.kmSisterNeededIds.map(Number).filter(Number.isFinite)
       : [];
-  return buildCardLedger(collection as CollectionEntry[], market.listings as ApiListing[], Array.from(new Set([...pinnedIds, ...sisterIds])));
+  return buildCardLedger((collection as CollectionEntry[]).map((e) => withFlip(e, flips)), market.listings as ApiListing[], Array.from(new Set([...pinnedIds, ...sisterIds])));
 }
 
 /** Single-card check used by manual commands. */

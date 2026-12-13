@@ -4,6 +4,7 @@ import * as cacheModule from './cache';
 import { state, loadSettings } from './state';
 import { recordConfirmedSale, rehydrateStoredBestPulls } from './journal';
 import { clearRepriceHint } from './automation/reprice';
+import { loadFlips, settleFlip, withFlip } from './automation/flips';
 import { mapLimit } from '../lib/concurrency';
 import { notifyDesktop } from './utils';
 import { updateFloatingHud } from './hud';
@@ -264,6 +265,7 @@ async function buildDashboardSnapshot({
     const net = computeNetProceeds(oldInfo.price);
     if (await recordConfirmedSale(oldId, oldInfo)) {
       await clearRepriceHint(oldInfo.characterId).catch(() => {});
+      await settleFlip(oldInfo.characterId).catch(() => {});
       notifyDesktop('Carte vendue sur Kyara !', `${oldInfo.name} vendue pour ${oldInfo.price} ◆ (+${net} ◆ net)`, 'km-sold');
     }
   }
@@ -365,6 +367,7 @@ async function buildDashboardSnapshot({
     }
   }
 
+  const flips = await loadFlips();
   let deadline = performance.now() + 50;
   const evaluatedDuplicates: DuplicateCard[] = [];
   for (const entry of duplicateEntries) {
@@ -372,7 +375,7 @@ async function buildDashboardSnapshot({
     const card = catalogById.get(cid) || { id: cid, name: `Carte #${cid}`, rarity: 'C', series: '' };
     const stats = runtimeCache.collectionPrices.get(cid) || {};
     const activeQty = activeQtyByChar.get(cid) || 0;
-    const ev = evaluateDuplicate(card, entry, stats, recycleMap, state.currentSettings, activeQty, pinnedSet);
+    const ev = evaluateDuplicate(card, withFlip(entry, flips), stats, recycleMap, state.currentSettings, activeQty, pinnedSet);
     const candRecyclable = ev.recyclableSpare ?? ev.spare;
     if (ev.spare > 0 || candRecyclable > 0 || activeQty > 0 || ev.pinned) {
       evaluatedDuplicates.push(ev);

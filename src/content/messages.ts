@@ -11,6 +11,7 @@ import { executeAutoSell } from './automation/auto-sell';
 import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
+import { recordFlip } from './automation/flips';
 import { placeBatchBuyOrders, placeBuyOrder, scanBuyOrderOpportunities } from './automation/buy-orders';
 import { executeAutoGames } from './automation/games';
 import { isMiniGameRoute, runDomainTask, runSpaPilotTask, type TaskDomain } from './operations';
@@ -255,7 +256,12 @@ export function setupMessageListener(): () => void {
           if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(actualPrice) || actualPrice <= 0 || actualPrice > Number(price)) {
             throw new Error('Annonce indisponible ou prix modifié. Actualise le marché.');
           }
+          const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
+          const deal = kmDashboard?.deals?.find((d) => String(d.listingId) === String(listingId));
           await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
+          if (deal?.isGoodFlip && !deal.isMissing && deal.targetResalePrice) {
+            await recordFlip(deal.characterId, actualPrice, deal.targetResalePrice);
+          }
           await appendJournal('buy', `Achat direct : ${name} achetée pour ${price} ◆`);
           const dashboard = await refreshAfterAction({ forcePrices: false, scanMarketDeals: true });
           sendResponse({ ok: true, dashboard });

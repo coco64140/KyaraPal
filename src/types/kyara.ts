@@ -10,6 +10,14 @@ export interface Card {
   recycleValue?: number;
 }
 
+/** Carte achetée pour être revendue alors qu'un exemplaire était déjà possédé (`qty` achats en attente de revente). */
+export interface Flip {
+  qty: number;
+  paid: number;
+  target: number;
+  at: number;
+}
+
 /** Ligne de `/me/collection` (champs variables selon la route). */
 export interface CollectionEntry {
   [key: string]: unknown;
@@ -26,6 +34,8 @@ export interface CollectionEntry {
   sellBlock?: unknown;
   resaleLocked?: boolean | number;
   resaleUntil?: string;
+  /** Ajouté par KyaraPal, absent des réponses de Kyara. */
+  flip?: Flip;
   name?: string;
   rarity?: string;
   series?: string;
@@ -77,6 +87,7 @@ export interface DuplicateCard {
   score?: number;
   isSlowMover?: boolean;
   hourlyExpectedChakra?: number;
+  flip?: Flip;
   isCrash?: boolean;
   crashDiscountPct?: number;
   liveMedian20?: number | null;

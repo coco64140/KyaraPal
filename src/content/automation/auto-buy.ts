@@ -5,6 +5,7 @@ import { runtimeCache } from '../cache';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
+import { recordFlip } from './flips';
 import { notifyDesktop } from '../utils';
 import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
 import { evaluateDeal } from '../../lib/analytics/deals';
@@ -140,7 +141,7 @@ function syncDashboardRenaissance(
 export async function executeAutoBuy(
   dashboard: DashboardInput | null,
   options: { manual?: boolean } = {}
-): Promise<{ boughtCount: number; dealsFound: number }> {
+): Promise<{ boughtCount: number; dealsFound: number; resellable?: number }> {
   const s = state.currentSettings;
   const marketBuyEnabled = Boolean(
     s.autoBuyFlipEnabled ||
@@ -272,6 +273,7 @@ export async function executeAutoBuy(
 
   const minReserve = Math.max(0, Number(s.autoBuyMinChakraReserve ?? 500));
   let boughtCount = 0;
+  let resellable = 0;
   const boughtByRarity: Partial<Record<Rarity, number>> = {};
 
   for (const deal of deals) {
@@ -338,6 +340,10 @@ export async function executeAutoBuy(
       currentChakra = Number(buyRes?.user?.chakra ?? currentChakra - freshPrice);
       const wasUnowned = !ownedSet.has(deal.characterId);
       ownedSet.add(deal.characterId);
+      if (!wasUnowned && deal.targetResalePrice) {
+        await recordFlip(deal.characterId, freshPrice, deal.targetResalePrice);
+        resellable += 1;
+      }
       if (wasUnowned) {
         boughtByRarity[rarity] = (boughtByRarity[rarity] || 0) + 1;
         if (remainingByRarity[rarity] !== undefined) {
@@ -429,5 +435,5 @@ export async function executeAutoBuy(
     await appendJournal('info', `Observation marché : ${deals.length} opportunité(s) analysée(s), ${boughtCount} achat(s)`);
   }
 
-  return { boughtCount, dealsFound: deals.length };
+  return { boughtCount, dealsFound: deals.length, ...(resellable > 0 ? { resellable } : {}) };
 }

@@ -2,6 +2,7 @@ import type { DashboardState } from '../../types/kyara';
 import { errorText } from '../errors';
 import { state } from '../state';
 import { executeAutoBuy } from './auto-buy';
+import { sellAfterPurchase } from './cycle';
 
 export const MARKET_WATCH_INTERVAL_MS = 6_000;
 let lastAutoTickAt = 0;
@@ -56,7 +57,8 @@ export async function runMarketWatchTick({ manual = false } = {}): Promise<{
   }
 
   try {
-    return await navigator.locks.request('kyara-manager-domain-market-buy', { ifAvailable: !manual }, async (lock) => {
+    let resellable = 0;
+    const result = await navigator.locks.request('kyara-manager-domain-market-buy', { ifAvailable: !manual }, async (lock) => {
       if (!lock) {
         return { ok: true, boughtCount: 0, dealsFound: 0, skipped: true };
       }
@@ -70,11 +72,15 @@ export async function runMarketWatchTick({ manual = false } = {}): Promise<{
       try {
         const { kmDashboard } = (await chrome.storage.local.get('kmDashboard')) as { kmDashboard?: DashboardState };
         const res = await executeAutoBuy(kmDashboard || null, { manual });
+        resellable = res.resellable ?? 0;
         return { ok: true, boughtCount: res.boughtCount, dealsFound: res.dealsFound ?? 0 };
       } finally {
         state.isMarketWatchRunning = false;
       }
     });
+    // Not awaited: a running cycle may hold the sale back, and the next scan must not wait for it.
+    if (resellable > 0) void sellAfterPurchase(manual).catch(() => {});
+    return result;
   } catch (err) {
     return { ok: false, boughtCount: 0, dealsFound: 0, error: errorText(err) };
   }

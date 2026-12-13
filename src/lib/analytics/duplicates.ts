@@ -1,7 +1,7 @@
 import { Rarity, DuplicateCard, DecisionPedagogy, ApiListing, CollectionEntry } from '../../types/kyara';
 import { KyaraSettings, DEFAULT_SETTINGS, PricingStrategy, isRarityAllowedForAutoSell } from '../../types/settings';
 import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS, RARITY_LABELS } from './constants';
-import { computeSpareCopies, computeRecyclableCopies, computeNetProceeds, computeListingFee, computeSaleTax } from './fees';
+import { computeSpareCopies, computeRecyclableCopies, computeBreakEvenPrice, computeNetProceeds, computeListingFee, computeSaleTax } from './fees';
 import { LiveMarketDepth, computeLiveMarketDepth, estimateSaleProbability } from './market-depth';
 import { resolveSellProfile } from './sell-profile';
 
@@ -113,7 +113,9 @@ export function evaluateDuplicate(
       ? Math.min(baseMedianGuardFloor, liveGuardFloor)
       : baseMedianGuardFloor;
 
-  const minSafePrice = Math.max(recycleValue + 1, rarityFloor, effectiveGuardFloor);
+  const flip = collectionEntry?.flip;
+  // A card bought for resale never goes below what it cost.
+  const minSafePrice = Math.max(recycleValue + 1, rarityFloor, flip ? computeBreakEvenPrice(flip.paid) : effectiveGuardFloor);
 
   let rawQuick = referenceMedian ?? rarityFloor;
   if (bestBuyOrder && referenceMedian && bestBuyOrder >= referenceMedian * 0.85) {
@@ -172,10 +174,11 @@ export function evaluateDuplicate(
             : strategy === 'balanced'
               ? balancedPrice
               : quickPrice;
-  const recommendedPrice =
+  const strategyPrice =
     lowestFixed !== null && liveAnchor !== null && liveAnchor <= (referenceMedian || Infinity) * 0.75
       ? Math.min(uncappedRecommended, Math.max(minSafePrice, lowestFixed))
       : uncappedRecommended;
+  const recommendedPrice = flip ? Math.max(flip.target, strategyPrice) : strategyPrice;
 
   const netProceeds = computeNetProceeds(recommendedPrice);
   const listingFee = computeListingFee(recommendedPrice);
@@ -214,6 +217,8 @@ export function evaluateDuplicate(
   if (isPinned) {
     verdict = 'PROTÉGÉ';
     verdictReason = "Carte favorite protégée (exclue de l'auto-vente et de l'auto-recyclage)";
+  } else if (flip) {
+    verdictReason = `Achetée ${flip.paid} ◆ pour être revendue : l'exemplaire que tu avais déjà est vendu à ${recommendedPrice} ◆ (net ${netProceeds} ◆)`;
   } else if (
     actualMarketPrice !== null &&
     actualMarketNet !== null &&
@@ -317,7 +322,7 @@ export function evaluateDuplicate(
     verdict === 'VENDRE' &&
     !isPinned &&
     spare > 0 &&
-    isRarityAllowedForAutoSell(rarity, settings);
+    (Boolean(flip) || isRarityAllowedForAutoSell(rarity, settings));
 
   const hourlyExpectedChakra = Math.round(((netProceeds * ((saleProb.p12h || 0) / 100)) / 12) * 100) / 100;
 
@@ -365,6 +370,7 @@ export function evaluateDuplicate(
     verdict,
     verdictReason,
     pinned: isPinned,
+    flip,
     canAutoSell,
     canAutoRecycle,
     sellTier: profile.tier,

@@ -56,7 +56,7 @@ function resolveListingFloor(
   rarity: string | undefined,
   profile: ReturnType<typeof resolveSellProfile>
 ): number {
-  if (!dup?.sellProfile || dup.sellProfile.tier === profile.tier) {
+  if (!dup?.sellProfile || dup.flip || dup.sellProfile.tier === profile.tier) {
     return Number(dup?.prices?.minSafe) || 0;
   }
   const refMedian = Number(dup?.referenceMedian) > 0 ? Number(dup.referenceMedian) : 0;
@@ -104,9 +104,9 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     const rarity = listing.character?.rarity || listing.rarity || dupById.get(characterId)?.rarity;
     const createdMs = Date.parse(listing.createdAt || '');
     if (!Number.isFinite(createdMs) || pinned.has(characterId)) continue;
-    if (rarity && !isRarityAllowedForAutoSell(rarity as Rarity, settings)) continue;
-
     const dup = dupById.get(characterId);
+    if (rarity && !dup?.flip && !isRarityAllowedForAutoSell(rarity as Rarity, settings)) continue;
+
     const profile = resolveListingProfile(dup, listing, settings);
     const ageMinutes = (now - createdMs) / 60000;
     if (ageMinutes < Math.min(15, profile.staleMinutes)) continue;
@@ -143,7 +143,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     const isStale = ageMinutes >= profile.staleMinutes;
     if (!isUndercut && !isStale) return;
 
-    const canRecycle = profile.recycleStale && settings.autoRecycleEnabled && Boolean(rarity && recycleRarities.includes(rarity));
+    const canRecycle = !dup?.flip && profile.recycleStale && settings.autoRecycleEnabled && Boolean(rarity && recycleRarities.includes(rarity));
     const floor = resolveListingFloor(dup, rarity, profile);
     let isEvicted = false;
 

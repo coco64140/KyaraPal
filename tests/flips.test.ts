@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockChrome, mockLocks } from './chrome';
+import { DEFAULT_SETTINGS } from '../src/types/settings';
+import type { DuplicateCard, Flip } from '../src/types/kyara';
+import { computeBreakEvenPrice, computeNetProceeds, computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
+import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
+
+const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
+vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
+vi.mock('../src/content/snapshot', () => ({ extractActiveListings: (m: { listings: unknown[] }) => m.listings }));
+vi.mock('../src/content/journal', () => ({ appendJournal: mocks.journal, recordCumulativeMetric: mocks.metric }));
+
+const flip: Flip = { qty: 1, paid: 100, target: 180, at: Date.now() };
+
+describe('copies available when one was bought for resale', () => {
+  it('sells the older copy while the bought one is locked, whatever way Kyara reports the lock', () => {
+    expect(computeSpareCopies({ qty: 2, resaleLocked: 1 })).toBe(1);
+    expect(computeSpareCopies({ qty: 2, resaleLocked: true, listable: 1 })).toBe(1);
+    expect(computeSpareCopies({ qty: 2, resaleLocked: true, flip })).toBe(1);
+    expect(computeSpareCopies({ qty: 2, resaleUntil: new Date(Date.now() + 3.6e6).toISOString(), flip })).toBe(1);
+    expect(computeSpareCopies({ qty: 2, locked: 1, flip })).toBe(1);
+  });
+
+  it('never sells the last copy, nor a second one while the first is listed', () => {
+    expect(computeSpareCopies({ qty: 1, flip })).toBe(0);
+    expect(computeSpareCopies({ qty: 2, resaleLocked: true, flip }, 1)).toBe(0);
+    expect(computeSpareCopies({ qty: 2, resaleLocked: true })).toBe(0); // unknown number of locked copies
+    expect(computeSpareCopies({ qty: 2, locked: 1, listable: 1 })).toBe(0); // locked elsewhere, may leave
+  });
+
+  it('keeps both copies out of recycling, but not the other duplicates', () => {
+    expect(computeRecyclableCopies({ qty: 2, flip })).toBe(0);
+    expect(computeRecyclableCopies({ qty: 5, flip })).toBe(3);
+  });
+
+  it('asks at least the announced resale price and never sells at a loss', () => {
+    const market = { median7d: 120, median30d: 120, sales7d: 1, lowestFixed: 60 };
+    const ev = evaluateDuplicate({ id: 7, rarity: 'L' }, { characterId: 7, qty: 2, resaleLocked: true, flip }, market);
+    expect(ev).toMatchObject({ verdict: 'VENDRE', canAutoSell: true, canAutoRecycle: false });
+    expect(ev.prices!.recommended).toBe(180);
+    expect(computeNetProceeds(ev.prices!.minSafe)).toBeGreaterThanOrEqual(100);
+    expect(computeNetProceeds(computeBreakEvenPrice(100) - 1)).toBeLessThan(100);
+  });
+});
+
+describe('resale after a purchase', () => {
+  beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); mockChrome(); mockLocks(); });
+
+  it('records, sells the owned copy first and forgets the purchase once sold', async () => {
+    const { loadFlips, recordFlip, settleFlip } = await import('../src/content/automation/flips');
+    await recordFlip(7, 100, 180);
+    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
+      if (path.startsWith('/me/collection')) return [{ characterId: 7, qty: 2, resaleLocked: true }, { characterId: 8, qty: 3 }];
+      if (path === '/me/market') return { listings: [] };
+      if (o.method === 'POST') return { id: 'new' };
+      if (path.startsWith('/market/prices')) return { median7d: 150, median30d: 150, sales7d: 20 };
+      return { items: [{ price: 170 }] };
+    });
+    const { state } = await import('../src/content/state');
+    state.currentSettings = { ...DEFAULT_SETTINGS, autoSellMaxListings: 1 };
+    const { loadCardLedger } = await import('../src/content/safety');
+    const { executeAutoSell } = await import('../src/content/automation/auto-sell');
+    const dup = (id: number, over = {}) =>
+      ({ characterId: id, name: `Card ${id}`, series: '', rarity: 'E', spare: 1, canAutoSell: true, recycleValue: 5, saleProb: { p12h: 90 }, fees: { netProceeds: 900 }, ...over }) as DuplicateCard;
+    const book = await loadCardLedger();
+    expect(book.reserve(7, 1, 'recycle')).toBe(false);
+    await executeAutoSell({ duplicates: [dup(8), dup(7, { rarity: 'L', flip })] }, book);
+    const sales = mocks.api.mock.calls.filter(([p, o]) => p === '/market/listings' && o?.method === 'POST');
+    expect(sales.map(([, o]) => [o.body.characterId, o.body.price])).toEqual([[7, 180]]);
+
+    await settleFlip(7);
+    expect((await loadFlips()).size).toBe(0);
+  });
+
+  it('waits before trying again when Kyara refuses the sale', async () => {
+    const { recordFlip } = await import('../src/content/automation/flips');
+    await recordFlip(7, 100, 180);
+    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
+      if (path.startsWith('/me/collection')) return [{ characterId: 7, qty: 2 }];
+      if (path === '/me/market') return { listings: [] };
+      if (o.method === 'POST') throw new Error('locked');
+      return path.startsWith('/market/prices') ? { median7d: 150, sales7d: 20 } : { items: [] };
+    });
+    const { state } = await import('../src/content/state');
+    state.currentSettings = { ...DEFAULT_SETTINGS };
+    const { executeAutoSell } = await import('../src/content/automation/auto-sell');
+    const dup = { characterId: 7, name: 'Card 7', series: '', rarity: 'E', spare: 1, canAutoSell: true, recycleValue: 5, flip } as DuplicateCard;
+    await executeAutoSell({ duplicates: [dup] });
+    await executeAutoSell({ duplicates: [dup] });
+    expect(mocks.api.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
+  });
+});

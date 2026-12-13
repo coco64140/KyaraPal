@@ -94,3 +94,35 @@ test.describe('échange entre deux comptes', () => {
     expect(accepted.by).toBe(taker.me.pseudo);
   });
 });
+
+test.describe('bonne affaire sur une carte déjà possédée', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  const bought = () => Boolean(ctx?.run.fake.writes.some((w) => w.path.endsWith('/deal-3/buy')));
+  test.beforeAll(async () => {
+    const seller = user('t-flip', 'Malin', [], 5_000);
+    // After the purchase Kyara reports two copies, with the card under resale lock.
+    seller.collection.push({
+      characterId: 3,
+      get qty() { return bought() ? 2 : 1; },
+      get resaleLocked() { return bought(); }
+    } as (typeof seller.collection)[number]);
+    ctx = await startLoggedIn({
+      users: [seller],
+      market: {
+        prices: { 3: { median7d: 300, median30d: 300, sales7d: 40 } },
+        listings: { get 3() { return bought() ? [{ id: 'other-3', price: 320 }] : [{ id: 'deal-3', price: 100 }, { id: 'other-3', price: 320 }]; } }
+      }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test("achète, remet aussitôt en vente l'exemplaire déjà possédé et ne recycle rien", async () => {
+    await patchSettings(ctx.shell, ctx.accountId, { masterEnabled: true, autoMarketEnabled: true });
+    const listings = () => ctx.run.fake.writes.filter((w) => w.method === 'POST' && w.path === '/api/market/listings');
+    await expect.poll(bought, { timeout: 60_000 }).toBe(true);
+    await expect.poll(() => listings().length, { timeout: 20_000 }).toBe(1);
+    expect(listings()[0].body).toMatchObject({ characterId: 3, type: 'fixed' });
+    expect((listings()[0].body as { price: number }).price).toBeGreaterThan(200);
+    expect(ctx.run.fake.writes.filter((w) => w.path.endsWith('/recycle'))).toEqual([]);
+  });
+});

@@ -27,8 +27,10 @@ export interface SellResult {
 }
 
 const FETCH_CONCURRENCY = 5;
+const FLIP_RETRY_MS = 30 * 60_000;
 
 function sellPriority(d: DuplicateCard): number {
+  if (d.flip) return Infinity; // chakra is already tied up in the copy bought for resale
   const p = d.saleProb?.p12h ?? 10;
   return p * (d.fees?.netProceeds ?? 0);
 }
@@ -117,7 +119,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
     return (
       !d.pinned &&
       d.spare > 0 &&
-      isRarityAllowedForAutoSell((d.rarity || 'C') as Rarity, settings) &&
+      (Boolean(d.flip) || isRarityAllowedForAutoSell((d.rarity || 'C') as Rarity, settings)) &&
       Boolean(
         d.canAutoSell ||
           (d.canAutoRecycle &&
@@ -130,7 +132,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
   const listedChars = new Set<number>(book.listings.map((l) => Number(l.character?.id ?? l.characterId)));
   const rawPool = duplicates
     .filter((d) => !listedChars.has(d.characterId) && (stale.chars.has(d.characterId) || eligible(d)))
-    .sort((a, b) => sellPriority(b) - sellPriority(a));
+    .sort((a, b) => (sellPriority(b) - sellPriority(a)) || 0);
 
   // Exclude candidates currently in eviction cooldown so evicted cards are not immediately re-listed.
   const now = Date.now();
@@ -192,7 +194,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
       let price = ev.prices.recommended;
       const hint = hints.get(cand.characterId);
       if (hint && Date.now() - hint.at < HINT_TTL_MS) {
-        if (hint.ceiling < ev.prices.minSafe && ev.sellProfile?.recycleStale && canRecycle) {
+        if (!ev.flip && hint.ceiling < ev.prices.minSafe && ev.sellProfile?.recycleStale && canRecycle) {
           // Stalled below the safety floor: free the slot by recycling instead of dumping.
           hints.delete(cand.characterId);
           if (book.reserve(cand.characterId, 1, 'recycle')) {
@@ -239,6 +241,8 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
         );
       } catch (err) {
         book.release(cand.characterId, 1, 'list');
+        // Likely still locked by Kyara: try again later instead of at every cycle.
+        if (ev.flip) hints.set(cand.characterId, { ceiling: price, steps: 0, at: Date.now(), evictedUntil: Date.now() + FLIP_RETRY_MS });
         await appendJournal('warn', `Échec mise en vente ${cand.name} : ${errorText(err)}`);
         if (errorCode(err) === 'too_many_listings' || errorCode(err) === 'pass_required') break;
       }

@@ -246,3 +246,17 @@ it('tells once about a mythic, a stuck pilot and a login lost for a minute', asy
   }
   expect([count('déconnecté'), count('pilote bloqué'), count('Nouvelle Mythique'), count('Vieille Mythique')]).toEqual([1, 1, 1, 0]);
 });
+
+it('offers a button for each command, and obeys it like the command', async () => {
+  await pair();
+  await vi.waitFor(() => expect(calls.some((c) => c.method === 'setMyCommands')).toBe(true));
+  const { keyboard } = calls.find((c) => c.method === 'sendMessage')!.body.reply_markup;
+  const labels = keyboard.flat().map((b: { text: string }) => b.text);
+  const commands = calls.find((c) => c.method === 'setMyCommands')!.body.commands;
+  expect(labels).toHaveLength(commands.length);
+  expect(Object.keys(commands[0])).toEqual(['command', 'description']);
+  say(labels.find((l: string) => l === 'Pause'));
+  await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
+  say('État');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+});

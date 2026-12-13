@@ -84,6 +84,7 @@ export const TelegramModal: React.FC<{
               <dt>/pause</dt><dd>met tous les pilotes en pause</dd>
               <dt>/lancer</dt><dd>lance tous les pilotes</dd>
             </dl>
+            <p>Chaque commande a aussi son bouton sous la discussion.</p>
             <p>Le bot t'écrit aussi pour une Mythique tirée, un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
             <p className="sub">Le PC doit être allumé et KyaraPal lancé pour que tes réponses soient prises en compte.</p>
           </>

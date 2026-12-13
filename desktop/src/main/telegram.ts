@@ -20,14 +20,21 @@ const CONFIRM_MS = 10 * 60_000;
 /** A login lost for less than this may only be a page reloading. */
 const OFFLINE_MS = 60_000;
 const COMMANDS = [
-  { command: 'etat', description: 'Où en sont les comptes' },
-  { command: 'demandes', description: 'Revoir les demandes en attente' },
-  { command: 'ventes', description: 'Annonces en cours et dernières ventes' },
-  { command: 'carte', description: 'Chercher une carte, par exemple /carte gojo' },
-  { command: 'pause', description: 'Mettre tous les pilotes en pause' },
-  { command: 'lancer', description: 'Lancer tous les pilotes' }
+  { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
+  { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
+  { command: 'ventes', label: 'Ventes', description: 'Annonces en cours et dernières ventes' },
+  { command: 'carte', label: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
+  { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
+  { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
 ];
 const HELP = `${COMMANDS.map((c) => `/${c.command} : ${c.description}`).join('\n')}\n\nTu peux aussi écrire directement le nom d'une carte.`;
+const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
+/** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
+const KEYBOARD = {
+  keyboard: [COMMANDS.slice(0, 3), COMMANDS.slice(3)].map((row) => row.map((c) => ({ text: c.label }))),
+  resize_keyboard: true,
+  is_persistent: true
+};
 const OUTDATED = "Cette demande n'est plus d'actualité.";
 
 /** The message sent for one request. `text` is what it shows now. */
@@ -138,7 +145,7 @@ export class TelegramRemote {
     if (!this.saved.chatId) await this.openPairing();
     this.run();
     // The menu of a bot linked by an older version lacks the newer commands.
-    if (this.saved.chatId) await this.call('setMyCommands', { commands: COMMANDS }).catch(() => {});
+    if (this.saved.chatId) await this.call('setMyCommands', { commands: MENU }).catch(() => {});
   }
 
   dispose(): void {
@@ -335,7 +342,9 @@ export class TelegramRemote {
       return;
     }
     if (!message?.text || message.chat.type !== 'private') return;
-    const [command, arg = ''] = message.text.trim().split(/\s+(.*)/s);
+    const text = message.text.trim();
+    const pressed = COMMANDS.find((c) => c.label === text);
+    const [command, arg = ''] = pressed ? [`/${pressed.command}`] : text.split(/\s+(.*)/s);
     if (!this.saved.chatId) {
       if (command !== '/start' || !this.pairing || arg !== this.pairing.code) return;
       this.saved.chatId = message.chat.id;
@@ -344,7 +353,7 @@ export class TelegramRemote {
       this.save();
       this.deps.onStatus();
       await this.send(`KyaraPal est relié. Les demandes du pilote arriveront ici.\n\n${HELP}`);
-      await this.call('setMyCommands', { commands: COMMANDS });
+      await this.call('setMyCommands', { commands: MENU });
       return;
     }
     if (message.chat.id !== this.saved.chatId) return;
@@ -369,7 +378,7 @@ export class TelegramRemote {
     } else if (command === '/carte' && !arg) {
       await this.send("Écris le nom d'une carte, par exemple : gojo");
     } else if (command === '/carte' || !command.startsWith('/')) {
-      await this.searchCard(command === '/carte' ? arg : message.text);
+      await this.searchCard(command === '/carte' ? arg : text);
     } else {
       await this.send(HELP);
     }
@@ -510,7 +519,7 @@ export class TelegramRemote {
   }
 
   private send(text: string, extra: Record<string, unknown> = {}): Promise<{ message_id: number }> {
-    return this.call('sendMessage', { chat_id: this.saved.chatId, text: text.slice(0, 4_000), ...extra });
+    return this.call('sendMessage', { chat_id: this.saved.chatId, text: text.slice(0, 4_000), reply_markup: KEYBOARD, ...extra });
   }
 
   /** Without a row, the buttons go away. */

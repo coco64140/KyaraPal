@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, normalizeSettings, type KyaraSettings } from '../src/types/settings';
-import { nextRepriceCeiling, resolveSellProfile, resolveSellTier } from '../src/lib/analytics/sell-profile';
+import { listingHours, nextRepriceCeiling, patienceMinutes, resolveSellProfile, resolveSellTier } from '../src/lib/analytics/sell-profile';
 import { DEFAULT_RECYCLE_VALUES } from '../src/lib/analytics/constants';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 
@@ -33,6 +33,15 @@ describe('sell profiles', () => {
     expect(nextRepriceCeiling(20, 8)).toBe(18);
     expect(nextRepriceCeiling(5, 8)).toBe(4);
     expect(nextRepriceCeiling(1, 8)).toBe(1);
+  });
+  it('sets the length and the wait of a listing from how often the card sells', () => {
+    const profile = resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'normal' }, 30);
+    expect([50, 10, 4, 1, 0].map((sales) => listingHours(profile, sales))).toEqual([12, 24, 48, 48, 48]);
+    expect(patienceMinutes(profile, 7, 48 * 60)).toBe(24 * 60);
+    expect(patienceMinutes(profile, 5000, 720)).toBe(profile.staleMinutes);
+    // A rare sale or an unknown one: just before the listing ends.
+    expect(patienceMinutes(profile, 1, 720)).toBe(648);
+    expect(patienceMinutes(profile, null, 720)).toBe(648);
   });
   it('sanitizes invalid stored sell settings', () => {
     const s = normalizeSettings({ autoSellMode: 'warp' as never, autoSellCheapBelow: -4, autoSellPremiumAbove: 1 });

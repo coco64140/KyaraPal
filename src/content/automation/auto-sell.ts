@@ -7,6 +7,8 @@ import { runtimeCache } from '../cache';
 import { appendJournal } from '../journal';
 import { evaluateDuplicate } from '../../lib/analytics/duplicates';
 import { DEFAULT_RECYCLE_VALUES } from '../../lib/analytics/constants';
+import { isRecyclingWorthIt } from '../../lib/analytics/fees';
+import { listingHours } from '../../lib/analytics/sell-profile';
 import { createLimiter } from '../../lib/concurrency';
 import type { DuplicateCard, Rarity } from '../../types/kyara';
 import { isRarityAllowedForAutoSell, type SellMode } from '../../types/settings';
@@ -195,7 +197,10 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
       let price = ev.prices.recommended;
       const hint = hints.get(cand.characterId);
       if (hint && Date.now() - hint.at < HINT_TTL_MS) {
-        if (!ev.flip && hint.ceiling < ev.prices.minSafe && ev.sellProfile?.recycleStale && canRecycle) {
+        if (
+          !ev.flip && hint.ceiling < ev.prices.minSafe && ev.sellProfile?.recycleStale && canRecycle &&
+          isRecyclingWorthIt(ev.prices.minSafe, ev.recycleValue, settings.autoSellMinNetOverRecycle)
+        ) {
           // Stalled below the safety floor: free the slot by recycling instead of dumping.
           hints.delete(cand.characterId);
           if (book.reserve(cand.characterId, 1, 'recycle')) {
@@ -206,7 +211,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
         }
         price = Math.min(price, Math.max(hint.ceiling, ev.prices.minSafe));
       }
-      const durationHours = ev.sellProfile?.durationHours ?? 12;
+      const durationHours = ev.sellProfile ? listingHours(ev.sellProfile, ev.sales7d) : 12;
 
       if (settings.dryRun) {
         slots -= 1;

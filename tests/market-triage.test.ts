@@ -264,7 +264,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
   });
 
   describe('retireStaleListings v2.0.0 triggers', () => {
-    it('cancels active listing when undercut on live market after 15 minutes', async () => {
+    it('lists again under the competition once the usual time between two sales has passed', async () => {
       const { retireStaleListings, loadRepriceHints } = await import('../src/content/automation/reprice');
 
       mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
@@ -277,20 +277,21 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
         return { items: [] };
       });
 
-      const fifteenMinAgo = new Date(Date.now() - 16 * 60 * 1000).toISOString();
+      const anHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       const listing = {
         id: 'list-401',
         status: 'active',
         characterId: 401,
         character: { id: 401, rarity: 'R' },
         price: 20,
-        createdAt: fifteenMinAgo
+        createdAt: anHourAgo
       };
 
       const book = buildCardLedger([{ characterId: 401, qty: 2 }], [listing], []);
       const dup = {
         characterId: 401,
         name: 'Undercut Card',
+        sales7d: 200,
         rarity: 'R',
         spare: 0,
         canAutoSell: false,
@@ -319,7 +320,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
       expect(hint?.ceiling).toBe(17);
     });
 
-    it('evicts a floor-locked listing after 2 * staleMinutes when slots are full or other cards wait', async () => {
+    it('evicts a floor-locked listing after twice the usual wait when slots are full or other cards wait', async () => {
       const { retireStaleListings, loadRepriceHints } = await import('../src/content/automation/reprice');
 
       mocks.api.mockImplementation(async (path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}) => {
@@ -328,7 +329,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
         return [];
       });
 
-      // Fast mode staleMinutes = 20. 2 * staleMinutes = 40 minutes.
+      // 600 sales a week: the wait is the 20 minutes minimum of the fast mode, 40 minutes for two.
       // 1) Test at 25 minutes (between 20 and 40): should NOT be cancelled
       const twentyFiveMinAgo = new Date(Date.now() - 25 * 60 * 1000).toISOString();
       const listing1 = {
@@ -344,6 +345,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
       const dup1 = {
         characterId: 501,
         name: 'Floor Locked Card',
+        sales7d: 600,
         rarity: 'R',
         spare: 0,
         canAutoSell: false,
@@ -441,6 +443,7 @@ describe('v2.0.0 market triage & auto-recycle engine', () => {
       const dupFloor = {
         characterId: 510,
         name: 'Floor Card',
+        sales7d: 600,
         rarity: 'R',
         spare: 0,
         canAutoSell: false,

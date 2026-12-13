@@ -7,7 +7,8 @@ import { runtimeCache } from '../cache';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
-import { recordFlip } from './flips';
+import { loadFlips, recordFlip } from './flips';
+import { computeSpareCopies, isResaleBlocked } from '../../lib/analytics/fees';
 import { buyGoalSeries } from './goal';
 import { notifyDesktop } from '../utils';
 import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
@@ -163,8 +164,24 @@ export async function executeAutoBuy(
     if (Number(e.qty) > 0) ownedSet.add(Number(e.characterId));
   }
 
-  const { kmWishlist } = (await chrome.storage.local.get('kmWishlist')) as { kmWishlist?: WishlistEntry[] };
+  const { kmWishlist, kmPinnedCards, kmSisterNeededIds } = (await chrome.storage.local.get(['kmWishlist', 'kmPinnedCards', 'kmSisterNeededIds'])) as {
+    kmWishlist?: WishlistEntry[];
+    kmPinnedCards?: number[];
+    kmSisterNeededIds?: number[];
+  };
   const wishlistMap = new Map((Array.isArray(kmWishlist) ? kmWishlist : []).map((w) => [Number(w.characterId), w]));
+
+  // Kyara locks a bought card, so buying to resell only works when a copy already owned can be sold in its place,
+  // and for one purchase of that card at a time.
+  const openFlips = new Set((await loadFlips()).keys());
+  const heldBack = new Set([...(kmPinnedCards || []), ...(kmSisterNeededIds || [])].map(Number));
+  const entryById = new Map(rawColl.map((e) => [Number(e.characterId), e]));
+  const canResell = (characterId: number): boolean => {
+    const entry = entryById.get(characterId);
+    if (!entry || openFlips.has(characterId) || heldBack.has(characterId) || isResaleBlocked(entry)) return false;
+    const listed = (dashboard?.activeListings || []).filter((l) => Number(l?.characterId) === characterId).length;
+    return computeSpareCopies({ ...entry, qty: Number(entry.qty) + 1 }, listed, s.autoRecycleKeepCopies) > 0;
+  };
 
   const rawBootChakra = (initialBoot?.me || initialBoot)?.chakra;
   const bootChakra = rawBootChakra != null && rawBootChakra !== '' ? Number(rawBootChakra) : NaN;
@@ -282,9 +299,8 @@ export async function executeAutoBuy(
     const rarity = deal.rarity as Rarity;
     const rarityRemaining = remainingByRarity[rarity];
     const rarityStillNeededForRenaissance = rarityRemaining === undefined || rarityRemaining > 0;
-    // While saving for a goal, only buy what can be resold at once: a card not owned yet would stay in the album.
     const shouldBuyFlip = Boolean(
-      (s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip && (!s.goal || ownedSet.has(deal.characterId))
+      (s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip && canResell(deal.characterId)
     );
     const isRenaissanceBuy =
       Boolean(s.renaissanceFocusEnabled) &&
@@ -330,6 +346,7 @@ export async function executeAutoBuy(
         spentToday += freshPrice;
         const wasUnowned = !ownedSet.has(deal.characterId);
         ownedSet.add(deal.characterId);
+        if (shouldBuyFlip) openFlips.add(deal.characterId);
         if (wasUnowned && remainingByRarity[rarity] !== undefined) {
           remainingByRarity[rarity] = Math.max(0, remainingByRarity[rarity]! - 1);
         }
@@ -355,6 +372,7 @@ export async function executeAutoBuy(
       const wasUnowned = !ownedSet.has(deal.characterId);
       ownedSet.add(deal.characterId);
       if (!wasUnowned && deal.targetResalePrice) {
+        openFlips.add(deal.characterId);
         await recordFlip({ characterId: deal.characterId, name: deal.name, rarity: deal.rarity, paid: freshPrice, target: deal.targetResalePrice });
         resellable += 1;
       }

@@ -16,6 +16,8 @@ export interface Flip {
   paid: number;
   target: number;
   at: number;
+  /** Frais des annonces restées sans acheteur. */
+  fees?: number;
 }
 
 /** Achat fait pour revendre, gardé avec sa vente dans `kmDeals` (le plus récent en premier). */
@@ -29,6 +31,8 @@ export interface ResaleDeal {
   at: number;
   soldAt?: number;
   soldFor?: number;
+  /** Frais des annonces restées sans acheteur, avant celle qui a vendu la carte. */
+  fees?: number;
 }
 
 /** Ligne de `/me/collection` (champs variables selon la route). */

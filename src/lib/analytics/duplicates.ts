@@ -115,7 +115,7 @@ export function evaluateDuplicate(
 
   const flip = collectionEntry?.flip;
   // A card bought for resale never goes below what it cost.
-  const minSafePrice = Math.max(recycleValue + 1, rarityFloor, flip ? computeBreakEvenPrice(flip.paid) : effectiveGuardFloor);
+  const minSafePrice = Math.max(recycleValue + 1, rarityFloor, flip ? computeBreakEvenPrice(flip.paid + (flip.fees || 0)) : effectiveGuardFloor);
 
   let rawQuick = referenceMedian ?? rarityFloor;
   if (bestBuyOrder && referenceMedian && bestBuyOrder >= referenceMedian * 0.85) {
@@ -256,7 +256,7 @@ export function evaluateDuplicate(
   } else if (turboEnabled && (rarity === 'C' || rarity === 'U') && netGainOverRecycle <= turboMaxNet) {
     verdict = 'RECYCLER';
     verdictReason = `⚡ Turbo Liquidité : gain modeste (+${netGainOverRecycle} ◆ net, ~${estimatedSales48h ?? 0} vte/48h) · Recyclage immédiat (+${recycleValue} ◆)`;
-  } else if (turboEnabled && isSlowMover && (rarity === 'C' || rarity === 'U' || netProceeds <= 15)) {
+  } else if (turboEnabled && isSlowMover && netProceeds <= 15) {
     verdict = 'RECYCLER';
     verdictReason = `⚡ Turbo Liquidité : vente trop lente (~${estimatedSales48h ?? 0} vte/48h) · Recyclage ${recycleValue} ◆ conseillé`;
   } else if (isCrash && strategy === 'flash' && netGainOverRecycle >= minNetDiff) {
@@ -265,7 +265,7 @@ export function evaluateDuplicate(
   } else if (isCrash && netGainOverRecycle < minNetDiff) {
     verdict = 'RECYCLER';
     verdictReason = `Krach boursier (${lowestFixed} ◆) : vente nette (${netProceeds} ◆) trop proche du recyclage (${recycleValue} ◆)`;
-  } else if (velocityFirst && isSlowMover && (rarity === 'C' || rarity === 'U' || netProceeds <= 15)) {
+  } else if (velocityFirst && isSlowMover && netProceeds <= 15) {
     verdict = 'RECYCLER';
     verdictReason = `Vente stagnante pour une ${RARITY_LABELS[rarity] || rarity} (~${estimatedSales48h ?? 0} vte/48h) · Recyclage ${recycleValue} ◆ conseillé`;
   } else if (velocityFirst && isSlowMover && netProceeds > 15) {

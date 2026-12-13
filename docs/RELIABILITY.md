@@ -51,7 +51,7 @@ Référence : [cycle de mise à jour Chrome](https://developer.chrome.com/docs/e
 
 ## Recette restante dans Chrome
 
-1. Avec ~100 doublons : lancer « ⚡ Écouler » et vérifier dans le journal les mises en vente au prix plancher, les relances moins chères après 30 min et le recyclage des cartes sans preneur. Vérifier qu'aucune annonce n'est retirée alors qu'elle est déjà au prix plancher.
+1. Avec ~100 doublons : lancer « ⚡ Écouler » et vérifier dans le journal les mises en vente au prix plancher, les relances moins chères une fois passé le temps habituel entre deux ventes de la carte (chaque mise en vente coûte des frais) et le recyclage des cartes sans preneur. Vérifier qu'aucune annonce n'est retirée alors qu'elle est déjà au prix plancher.
 
 
 2. Charger `dist/` après le build, ouvrir Kyara et vérifier le HUD, les six onglets, les erreurs de connexion et les largeurs de panneau 320, 400 et 600 px.

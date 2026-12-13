@@ -211,7 +211,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
               {more(
                 <>
                   {number('autoSellMaxListings', 'Annonces en même temps', 1, 30, 'max.')}
-                  {select('autoSellDurationHours', "Durée d'une annonce", [[12, '12 heures'], [24, '24 heures'], [48, '48 heures']])}
+                  {select('autoSellDurationHours', "Durée d'une annonce", [[12, '12 heures'], [24, '24 heures'], [48, '48 heures']], 'Allongée d\'elle-même pour les cartes qui se vendent rarement, pour payer moins de frais.')}
                   {select('autoSellStrategy', 'Méthode de prix', [
                     ['recent20_median', 'Prix médian des 20 dernières offres'],
                     ['recent20_avg', 'Prix moyen des 20 dernières offres'],
@@ -268,7 +268,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
                   <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
                 </div>
               )}
-              {(!s.goal || s.goal.kind === 'chakra') && toggle('autoMarketEnabled', 'Acheter pour revendre', 'Prend les annonces sous leur prix habituel, puis les remet en vente.')}
+              {(!s.goal || s.goal.kind === 'chakra') && toggle('autoMarketEnabled', 'Acheter pour revendre', 'Seulement des cartes que tu as déjà : l\'ancien exemplaire est revendu, car Kyara bloque celui qui vient d\'être acheté.')}
               {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
               {!s.goal && toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
               {!s.goal && toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}

@@ -104,7 +104,8 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
       const hTs = Math.floor(Number(b?.hourTs || 0) / 3_600_000) * 3_600_000;
       const target = bucketMap.get(hTs);
       if (!target) continue;
-      const sC = Math.max(0, Number(b?.salesChakra || 0));
+      // Below zero when an hour only had listing fees.
+      const sC = Number(b?.salesChakra || 0);
       const rC = Math.max(0, Number(b?.recycleChakra || 0));
       target.salesChakra += sC;
       target.recycleChakra += rC;

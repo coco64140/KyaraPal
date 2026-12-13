@@ -3,6 +3,7 @@ import { mockChrome, mockLocks } from './chrome';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
 import type { DuplicateCard, Flip, ResaleDeal } from '../src/types/kyara';
 import { computeBreakEvenPrice, computeNetProceeds, computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
+import { dealGain } from '../src/lib/analytics/resale';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
@@ -90,6 +91,43 @@ describe('resale after a purchase', () => {
     // A card that never sells stops being reserved after 30 days, but stays in the history.
     expect((await loadFlips(Date.now() + 31 * 86_400_000)).size).toBe(0);
     expect(chrome.storage.local.set).toHaveBeenCalled();
+  });
+
+  it('takes the fee of a listing that found no buyer off the gain, once, and raises the lowest price', async () => {
+    const { data } = mockChrome();
+    const { loadFlips, recordFlip, recordUnsoldListing } = await import('../src/content/automation/flips');
+    await recordFlip(bought);
+    await recordUnsoldListing('l1', { characterId: 7, price: 180 });
+    await recordUnsoldListing('l1', { characterId: 7, price: 180 });
+    expect(mocks.metric.mock.calls).toEqual([[{ chakraFromSales: -4 }]]);
+    const deal = (data.kmDeals as ResaleDeal[])[0];
+    expect(deal.fees).toBe(4);
+    expect(dealGain(deal, 180)).toBe(computeNetProceeds(180) - 104);
+    const flipWithFees = (await loadFlips()).get(7);
+    const ev = evaluateDuplicate({ id: 7, rarity: 'E' }, { characterId: 7, qty: 2, flip: flipWithFees }, { median7d: 50, sales7d: 9 });
+    expect(ev.prices!.minSafe).toBe(computeBreakEvenPrice(104));
+  });
+
+  it('buys for resale only a card whose owned copy can be sold, once at a time', async () => {
+    const item = (id: string, characterId: number) => ({ id, status: 'active', type: 'fixed', price: 40, character: { id: characterId, name: `Card ${characterId}`, rarity: 'E' }, prices: { median7d: 100, median30d: 100, sales7d: 20 } });
+    const market = [item('owned', 7), item('owned-again', 7), item('unowned', 8), item('protected', 9), item('locked', 10)];
+    mockChrome({ kmPinnedCards: [9] });
+    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
+      if (o.method === 'POST') return { user: { chakra: 5000 } };
+      if (path.startsWith('/me/collection?')) return [{ characterId: 7, qty: 1 }, { characterId: 9, qty: 1 }, { characterId: 10, qty: 1, resaleLocked: true }];
+      if (path === '/me/bootstrap') return { me: { chakra: 5000 } };
+      if (path.startsWith('/market/listings?')) return { items: market };
+      return market.find((l) => path === `/market/listings/${l.id}`) ?? {};
+    });
+    const { state } = await import('../src/content/state');
+    state.currentSettings = { ...DEFAULT_SETTINGS, autoMarketEnabled: true, autoBuyFlipEnabled: true };
+    const { executeAutoBuy } = await import('../src/content/automation/auto-buy');
+    const buys = () => mocks.api.mock.calls.filter(([p, o]) => String(p).endsWith('/buy') && o?.method === 'POST').map(([p]) => p);
+    await executeAutoBuy(null);
+    expect(buys()).toHaveLength(1);
+    expect(buys()[0]).toContain('/owned');
+    await executeAutoBuy(null);
+    expect(buys()).toHaveLength(1);
   });
 
   it('waits before trying again when Kyara refuses the sale', async () => {

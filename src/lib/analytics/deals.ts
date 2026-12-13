@@ -137,8 +137,9 @@ export function evaluateDeal(
   const minProfit = Number.isFinite(Number(rawMinProfit)) ? Number(rawMinProfit) : 5;
   const rawMinMargin = settings.autoMarketMinMarginPct ?? 15;
   const minMargin = Number.isFinite(Number(rawMinMargin)) ? Number(rawMinMargin) : 15;
-  const rawMinSales = settings.autoBuyMinSales7d ?? 1;
-  const minSales = Number.isFinite(Number(rawMinSales)) ? Number(rawMinSales) : 1;
+  // Below that, one odd sale is enough to fake a usual price, and the card waits too long for a buyer.
+  const rawMinSales = settings.autoBuyMinSales7d ?? 3;
+  const minSales = Number.isFinite(Number(rawMinSales)) ? Number(rawMinSales) : 3;
   const rawMaxUnit = settings.autoBuyMaxUnitPrice ?? 400;
   const maxUnit = Number.isFinite(Number(rawMaxUnit)) ? Number(rawMaxUnit) : 400;
 

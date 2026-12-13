@@ -6,8 +6,10 @@ import { appendJournal } from '../journal';
 import { mapLimit } from '../../lib/concurrency';
 import { computeLiveMarketDepth } from '../../lib/analytics/market-depth';
 import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS } from '../../lib/analytics/constants';
-import { nextRepriceCeiling, resolveSellProfile } from '../../lib/analytics/sell-profile';
+import { isRecyclingWorthIt } from '../../lib/analytics/fees';
+import { nextRepriceCeiling, patienceMinutes, resolveSellProfile } from '../../lib/analytics/sell-profile';
 import type { CardLedger } from '../safety';
+import { recordUnsoldListing } from './flips';
 import type { ApiListing, DuplicateCard, Rarity } from '../../types/kyara';
 import { isRarityAllowedForAutoSell } from '../../types/settings';
 
@@ -78,8 +80,9 @@ interface RetireInput {
 }
 
 /**
- * Cancels listings that stalled longer than their price tier allows, or got undercut, in parallel,
- * and records a lower price ceiling (or eviction cooldown) so inventory moves efficiently.
+ * Cancels, in parallel, listings that found no buyer in the time such a card usually takes to sell, and records
+ * a lower price ceiling (or eviction cooldown). Being undercut is no reason to act sooner: each listing costs a
+ * fee, and the cheaper offer leaves with the next buyer.
  */
 export async function retireStaleListings({ book, duplicates, hints, settings }: RetireInput) {
   const chars = new Set<number>();
@@ -100,6 +103,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     dup: DuplicateCard | undefined;
     profile: ReturnType<typeof resolveSellProfile>;
     ageMinutes: number;
+    patience: number;
   }> = [];
 
   for (const listing of book.listings) {
@@ -116,9 +120,11 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
 
     const profile = resolveListingProfile(dup, listing, settings);
     const ageMinutes = (now - createdMs) / 60000;
-    if (ageMinutes < Math.min(15, profile.staleMinutes)) continue;
+    const lifeMinutes = (Date.parse(listing.endsAt || '') - createdMs) / 60000;
+    const patience = patienceMinutes(profile, dup?.sales7d, lifeMinutes > 0 ? lifeMinutes : profile.durationHours * 60);
+    if (ageMinutes < patience) continue;
 
-    eligible.push({ listing, characterId, rarity, dup, profile, ageMinutes });
+    eligible.push({ listing, characterId, rarity, dup, profile, ageMinutes, patience });
   }
 
   if (!eligible.length) return { cancelled: 0, chars };
@@ -139,27 +145,22 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     profile: ReturnType<typeof resolveSellProfile>;
   }> = [];
 
-  eligible.forEach(({ listing, characterId, rarity, dup, profile, ageMinutes }, idx) => {
+  eligible.forEach(({ listing, characterId, rarity, dup, profile, ageMinutes, patience }, idx) => {
     const res = liveLowestResults[idx];
     const liveLowest = res && res.status === 'fulfilled' ? res.value : null;
 
-    // Check triggers:
-    // a) Undercut detected: ageMinutes >= 15 AND liveLowest !== null && liveLowest < Number(listing.price)
-    // b) Stale timer reached: ageMinutes >= profile.staleMinutes (20m fast, 45m normal, 90m patient)
-    const isUndercut = ageMinutes >= 15 && liveLowest !== null && liveLowest < Number(listing.price);
-    const isStale = ageMinutes >= profile.staleMinutes;
-    if (!isUndercut && !isStale) return;
-
-    const canRecycle = !dup?.flip && profile.recycleStale && settings.autoRecycleEnabled && Boolean(rarity && recycleRarities.includes(rarity));
     const floor = resolveListingFloor(dup, rarity, profile);
+    const canRecycle =
+      !dup?.flip && profile.recycleStale && settings.autoRecycleEnabled && Boolean(rarity && recycleRarities.includes(rarity)) &&
+      isRecyclingWorthIt(floor, Number(dup?.recycleValue) || DEFAULT_RECYCLE_VALUES[rarity as Rarity], settings.autoSellMinNetOverRecycle);
     let isEvicted = false;
 
     // Eliminate the Floor Deadlock
     if (floor > 0 && Number(listing.price) <= floor) {
       if (canRecycle) {
         // Cancel it so auto-sell recycles it immediately
-      } else if (ageMinutes >= profile.staleMinutes * 2) {
-        // Stalled at floor for 2x stale window: free the slot if slots are full or other cards wait in inventory
+      } else if (ageMinutes >= patience * 2) {
+        // Stalled at floor for twice the wait: free the slot if slots are full or other cards wait in inventory
         const maxSlots = Math.max(1, Math.min(10, Number(settings.autoSellMaxListings ?? 10)));
         const hasWaiting = duplicates.some((d) => {
           const id = Number(d.characterId);
@@ -204,15 +205,16 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
 
   let cancelled = 0;
   const failures: string[] = [];
-  results.forEach((result) => {
+  for (const result of results) {
     if (result.status === 'rejected') {
       failures.push(String(result.reason?.message || result.reason));
-      return;
+      continue;
     }
     const { listing, liveLowest, isEvicted, profile } = result.value;
     const characterId = listingCharacterId(listing);
     book.listingCancelled(String(listing.id));
     state.previousActiveListings.delete(String(listing.id));
+    await recordUnsoldListing(String(listing.id), { characterId, price: Number(listing.price) }).catch(() => {});
 
     let ceiling = nextRepriceCeiling(Number(listing.price), profile.repriceDiscountPct);
     if (liveLowest !== null && liveLowest < Number(listing.price)) {
@@ -231,7 +233,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     }
     hints.set(characterId, hintEntry);
     cancelled += 1;
-  });
+  }
 
   if (cancelled) {
     await saveRepriceHints(hints);

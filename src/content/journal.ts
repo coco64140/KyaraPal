@@ -14,7 +14,7 @@ function updateHourlyHistory(
   deltaRecycle: number
 ): HourlyChakraBucket[] {
   const list = Array.isArray(existing) ? existing.map((b) => ({ ...b })) : [];
-  if (deltaSales <= 0 && deltaRecycle <= 0) return list;
+  if (!deltaSales && !deltaRecycle) return list;
   const hourTs = Math.floor(Date.now() / 3600000) * 3600000;
   const idx = list.findIndex((b) => b.hourTs === hourTs);
   if (idx >= 0) {

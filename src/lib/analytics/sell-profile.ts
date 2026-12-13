@@ -81,6 +81,27 @@ export function resolveSellProfile(settings: Partial<KyaraSettings>, referencePr
   };
 }
 
+const LISTING_HOURS = [12, 24, 48] as const;
+const WEEK_MINUTES = 7 * 24 * 60;
+
+/** Minutes between two sales of a card on the whole market, or null when it has not sold this week. */
+const saleGapMinutes = (sales7d: number | null | undefined): number | null =>
+  Number(sales7d) > 0 ? WEEK_MINUTES / Number(sales7d) : null;
+
+/** Every listing costs a fee, so it stays up long enough for a buyer to come: the profile's duration is the minimum. */
+export function listingHours(profile: SellProfile, sales7d: number | null | undefined): 12 | 24 | 48 {
+  const gapHours = (saleGapMinutes(sales7d) ?? Infinity) / 60;
+  return LISTING_HOURS.find((h) => h >= profile.durationHours && h >= gapHours) ?? 48;
+}
+
+/**
+ * How long a listing waits before it is taken down to be listed cheaper, which costs a new fee: one usual gap
+ * between two sales, or just before it ends, so that the next price is still lowered.
+ */
+export function patienceMinutes(profile: SellProfile, sales7d: number | null | undefined, lifeMinutes: number): number {
+  return Math.min(lifeMinutes * 0.9, Math.max(profile.staleMinutes, saleGapMinutes(sales7d) ?? Infinity));
+}
+
 /** Next price ceiling after a listing went stale: at least 1 ◆ lower, `pct`% lower otherwise. */
 export function nextRepriceCeiling(lastPrice: number, pct: number): number {
   const price = Math.max(1, Math.floor(Number(lastPrice) || 1));

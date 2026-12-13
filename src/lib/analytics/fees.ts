@@ -52,6 +52,10 @@ export function computeBreakEvenPrice(paid: number): number {
   return price;
 }
 
+/** Recycling an unsold card only makes sense when selling it at its lowest price, fees paid, brings about as much. */
+export const isRecyclingWorthIt = (lowestPrice: number, recycleValue: number, minNetOverRecycle = 2): boolean =>
+  computeNetProceeds(lowestPrice) - recycleValue < minNetOverRecycle;
+
 const count = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
 
 export function computeRecyclableCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {

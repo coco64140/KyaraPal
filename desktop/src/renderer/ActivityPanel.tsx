@@ -157,7 +157,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
               <div key={b.hourTs} title={`${b.label} : ${chakra(b.totalChakra)} (ventes ${num(b.salesChakra)}, recyclage ${num(b.recycleChakra)})`}>
                 <i
                   className={b.totalChakra > 0 && b.totalChakra === report.maxHourlyTotal ? 'is-max' : undefined}
-                  style={{ height: `${(b.totalChakra / Math.max(1, report.maxHourlyTotal)) * 100}%` }}
+                  style={{ height: `${(Math.max(0, b.totalChakra) / Math.max(1, report.maxHourlyTotal)) * 100}%` }}
                 />
               </div>
             ))}

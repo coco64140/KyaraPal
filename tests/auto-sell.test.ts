@@ -96,9 +96,11 @@ describe('auto-sell', () => {
     marketApi(25, { '/market/listings/L1/cancel': {} });
     const { buildCardLedger, executeAutoSell } = await setup({ autoSellMode: 'fast' });
     const stalled = { id: 'L1', status: 'active', characterId: 1, character: { id: 1, rarity: 'R' }, price: 20, createdAt: new Date(Date.now() - 2 * 3600000).toISOString() };
-    const dup = card(1, { spare: 0, canAutoSell: false, sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'fast' }, 22), prices: { minSafe: 13 } });
+    const dup = card(1, { spare: 0, canAutoSell: false, sales7d: 200, sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'fast' }, 22), prices: { minSafe: 13 } });
     const res = await executeAutoSell({ duplicates: [dup] }, buildCardLedger([{ characterId: 1, qty: 3 }], [stalled], []));
     expect(res.repriced).toBe(1);
+    // The listing that found no buyer cost its fee.
+    expect(mocks.metric).toHaveBeenCalledWith({ chakraFromSales: -1 });
     expect(posts('/market/listings/L1/cancel')[0][1]).toMatchObject({ priority: 'high' });
     expect(posts('/market/listings')[0][1].body.price).toBe(18);
     const { loadRepriceHints } = await import('../src/content/automation/reprice');
@@ -113,6 +115,33 @@ describe('auto-sell', () => {
     const res = await executeAutoSell({ duplicates: [dup] }, buildCardLedger([{ characterId: 1, qty: 3 }], [stalled], []));
     expect(res.repriced).toBe(0);
     expect(posts()).toHaveLength(0);
+  });
+
+  it('leaves a listing up as long as a buyer usually takes, even undercut, since relisting costs a fee', async () => {
+    marketApi(15, { '/market/listings/L1/cancel': {} });
+    const { buildCardLedger, executeAutoSell } = await setup();
+    const listing = (hours: number) => ({ id: 'L1', status: 'active', characterId: 1, character: { id: 1, rarity: 'R' }, price: 20, createdAt: new Date(Date.now() - hours * 3600000).toISOString() });
+    // 20 sales a week: one every 8.4 hours.
+    const dup = card(1, { spare: 0, canAutoSell: false, sellProfile: resolveSellProfile(DEFAULT_SETTINGS, 22), prices: { minSafe: 16 } });
+    const run = (hours: number) => executeAutoSell({ duplicates: [dup] }, buildCardLedger([{ characterId: 1, qty: 3 }], [listing(hours)], []));
+    expect((await run(8)).repriced).toBe(0);
+    expect(posts()).toHaveLength(0);
+    expect((await run(9)).repriced).toBe(1);
+  });
+
+  it('gives up on a card at its lowest price only when recycling brings about as much', async () => {
+    const atFloor = async (median: number, recycleValue: number) => {
+      mocks.api.mockClear();
+      marketApi(median, { '/market/prices/1': { median7d: median, median30d: median, sales7d: 20 }, '/market/listings/L1/cancel': {} });
+      const { buildCardLedger, executeAutoSell } = await setup({ autoSellMode: 'normal', autoSellTurboLiquidity: false });
+      const minSafe = Math.ceil(median * 0.7);
+      const stalled = { id: 'L1', status: 'active', characterId: 1, character: { id: 1, rarity: 'R' }, price: minSafe, createdAt: new Date(Date.now() - 9 * 3600000).toISOString() };
+      const dup = card(1, { spare: 0, canAutoSell: false, recycleValue, sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'normal' }, median), prices: { minSafe } });
+      return (await executeAutoSell({ duplicates: [dup] }, buildCardLedger([{ characterId: 1, qty: 3 }], [stalled], []))).repriced;
+    };
+    expect(await atFloor(40, 3)).toBe(0);
+    expect(posts()).toHaveLength(0);
+    expect(await atFloor(8, 3)).toBe(1);
   });
 
   it('releases the reservation and stops when the market refuses a listing', async () => {
@@ -145,6 +174,7 @@ describe('auto-sell', () => {
       createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString()
     };
     const dupEvicted = card(1, {
+      sales7d: 600,
       spare: 0,
       canAutoSell: false,
       sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'fast' }, 13),
@@ -271,7 +301,7 @@ describe('auto-sell', () => {
     }
   });
 
-  it('retireStaleListings applies fast profile (staleMinutes: 20 and fast floor/discount) when dup was precomputed as patient', async () => {
+  it('retireStaleListings applies fast profile (fast floor/discount) when dup was precomputed as patient', async () => {
     marketApi(90, { '/market/listings/L-patient-fast/cancel': {} });
     await setup({ autoSellMode: 'fast', autoRecycleEnabled: false });
     const { buildCardLedger } = await import('../src/content/safety');
@@ -287,12 +317,13 @@ describe('auto-sell', () => {
       price: 65,
       createdAt: twentyFiveMinAgo
     };
-    // Precomputed in patient mode: staleMinutes=90, minSafe=68 (would block cancellation at 25m and price 65)
+    // Precomputed in patient mode: minSafe=68 (would block cancellation at price 65)
     const dup = card(801, {
       rarity: 'E',
       spare: 0,
       canAutoSell: false,
       referenceMedian: 80,
+      sales7d: 600,
       recycleValue: 10,
       sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'patient' }, 80),
       prices: { minSafe: 68 }

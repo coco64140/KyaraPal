@@ -1,5 +1,7 @@
 import type { CollectionEntry, Flip, ResaleDeal } from '../../types/kyara';
+import { computeListingFee } from '../../lib/analytics/fees';
 import { isDealTracked } from '../../lib/analytics/resale';
+import { recordCumulativeMetric } from '../journal';
 
 const DEALS_KEY = 'kmDeals';
 /** Earlier format: one merged entry per card, without its name. */
@@ -37,6 +39,7 @@ export async function loadFlips(now = Date.now()): Promise<Map<number, Flip>> {
       qty: (prev?.qty || 0) + 1,
       paid: Math.max(deal.paid, prev?.paid || 0),
       target: Math.max(deal.target, prev?.target || 0),
+      fees: Math.max(deal.fees || 0, prev?.fees || 0),
       at: Math.max(deal.at, prev?.at || 0)
     });
   }
@@ -47,11 +50,38 @@ export function recordFlip(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rari
   return updateDeals((deals) => [{ ...deal, id: crypto.randomUUID(), at: Date.now() }, ...deals]);
 }
 
+/** The purchase that a listing of this card stands for: the oldest one still open. */
+function openDeal(deals: ResaleDeal[], characterId: number): ResaleDeal | undefined {
+  const open = deals.filter((d) => d.characterId === Number(characterId) && !d.soldAt);
+  return open.filter((d) => isDealTracked(d)).at(-1) ?? open.at(-1);
+}
+
+/**
+ * A listing that ended without a buyer still cost its fee: it comes off the earnings, and off the gain of the
+ * purchase it stood for. `kmRecordedSales` holds every listing already counted, sold or not.
+ */
+export async function recordUnsoldListing(listingId: string, info: { characterId: number; price: number }): Promise<void> {
+  const fee = computeListingFee(info.price);
+  const isNew = await navigator.locks.request('kyara-manager-sales', async () => {
+    const { kmRecordedSales } = (await chrome.storage.local.get('kmRecordedSales')) as { kmRecordedSales?: string[] };
+    const seen = Array.isArray(kmRecordedSales) ? kmRecordedSales : [];
+    if (seen.includes(listingId)) return false;
+    await chrome.storage.local.set({ kmRecordedSales: [listingId, ...seen].slice(0, 1000) });
+    return true;
+  });
+  if (!isNew || fee <= 0) return;
+  await recordCumulativeMetric({ chakraFromSales: -fee });
+  if (!openDeal(await readDeals(), info.characterId)) return;
+  await updateDeals((deals) => {
+    const deal = openDeal(deals, info.characterId);
+    return deals.map((d) => (d === deal ? { ...d, fees: (d.fees || 0) + fee } : d));
+  });
+}
+
 /** One copy was sold: it closes the oldest purchase, and the copy left follows the normal rules again. */
 export function settleFlip(characterId: number, soldFor: number): Promise<void> {
   return updateDeals((deals) => {
-    const open = deals.filter((d) => d.characterId === Number(characterId) && !d.soldAt);
-    const sold = open.filter((d) => isDealTracked(d)).at(-1) ?? open.at(-1);
+    const sold = openDeal(deals, characterId);
     return deals.map((d) => (d === sold ? { ...d, soldAt: Date.now(), soldFor } : d));
   });
 }

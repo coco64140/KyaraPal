@@ -90,8 +90,8 @@ describe('market HTTP efficiency', () => {
       { id: 'L-pinned', status: 'active', characterId: 202, character: { id: 202, rarity: 'R' }, price: 25, createdAt: new Date(now - 60 * 60_000).toISOString() },
       // Excluded rarity M (> 15 min) -> must NOT trigger any HTTP call
       { id: 'L-mythic', status: 'active', characterId: 204, character: { id: 204, rarity: 'M' }, price: 250, createdAt: new Date(now - 60 * 60_000).toISOString() },
-      // Eligible (> 15 min, undercut at 15 vs 20) -> exactly 1 GET /market/listings?...
-      { id: 'L-elig', status: 'active', characterId: 203, character: { id: 203, rarity: 'R' }, price: 20, createdAt: new Date(now - 16 * 60_000).toISOString() }
+      // Eligible (700 sales a week: waits 20 min, undercut at 15 vs 20) -> exactly 1 GET /market/listings?...
+      { id: 'L-elig', status: 'active', characterId: 203, character: { id: 203, rarity: 'R' }, price: 20, createdAt: new Date(now - 25 * 60_000).toISOString() }
     ];
     const book = buildCardLedger(
       [201, 202, 203, 204].map((id) => ({ characterId: id, qty: 2, locked: 0 })),
@@ -99,6 +99,7 @@ describe('market HTTP efficiency', () => {
       [202]
     );
     const dup203 = card(203, {
+      sales7d: 700,
       sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'fast' }, 20),
       prices: { minSafe: 10 }
     });

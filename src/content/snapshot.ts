@@ -5,7 +5,7 @@ import { state, loadSettings } from './state';
 import { recordConfirmedSale, rehydrateStoredBestPulls } from './journal';
 import { clearRepriceHint } from './automation/reprice';
 import { missingInSeries } from './automation/goal';
-import { loadFlips, settleFlip, withFlip } from './automation/flips';
+import { loadFlips, recordUnsoldListing, settleFlip, withFlip } from './automation/flips';
 import { mapLimit } from '../lib/concurrency';
 import { notifyDesktop } from './utils';
 import { updateFloatingHud } from './hud';
@@ -265,11 +265,16 @@ async function buildDashboardSnapshot({
   const vanished = [...state.previousActiveListings.entries()].filter(([oldId]) => !currentIds.has(oldId));
   const verdicts = await mapLimit(vanished, 4, async ([oldId, oldInfo]) => {
     const listing = await kyaraApi<{ status?: string } | null>(`/market/listings/${encodeURIComponent(oldId)}`).catch(() => null);
-    return { oldId, oldInfo, sold: listing?.status === 'sold' };
+    return { oldId, oldInfo, status: listing?.status };
   });
   for (const verdict of verdicts) {
-    if (verdict.status !== 'fulfilled' || !verdict.value.sold) continue;
-    const { oldId, oldInfo } = verdict.value;
+    if (verdict.status !== 'fulfilled' || !verdict.value.status) continue;
+    const { oldId, oldInfo, status } = verdict.value;
+    if (status !== 'sold') {
+      const isOver = status !== 'active' && status !== 'pending' || Date.parse(oldInfo.endsAt || '') <= now;
+      if (isOver) await recordUnsoldListing(oldId, oldInfo).catch(() => {});
+      continue;
+    }
     const net = computeNetProceeds(oldInfo.price);
     if (await recordConfirmedSale(oldId, oldInfo)) {
       await clearRepriceHint(oldInfo.characterId).catch(() => {});

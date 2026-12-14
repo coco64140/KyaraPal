@@ -126,7 +126,7 @@ export async function loadCardLedger(opts: { ignoreSisterShield?: boolean } = {}
   const pinnedIds = Array.isArray(stored.kmPinnedCards) ? stored.kmPinnedCards.map(Number).filter(Number.isFinite) : [];
   const sisterIds =
     !opts.ignoreSisterShield && Array.isArray(stored.kmSisterNeededIds)
-      ? stored.kmSisterNeededIds.map(Number).filter(Number.isFinite)
+      ? stored.kmSisterNeededIds.map(Number).filter((id) => Number.isFinite(id) && !flips.get(id)?.investQty)
       : [];
   return buildCardLedger((collection as CollectionEntry[]).map((e) => withFlip(e, flips)), market.listings as ApiListing[], Array.from(new Set([...pinnedIds, ...sisterIds])));
 }

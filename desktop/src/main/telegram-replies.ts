@@ -2,11 +2,13 @@ import { normalizeSettings } from '../../../src/types/settings';
 import { computeListingFee } from '../../../src/lib/analytics/fees';
 import { chakra, num, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
+import type { MarketDeal } from '../../../src/types/kyara';
+import { isHalfPrice } from '../../../src/lib/analytics/trading';
 import { listApprovals } from '../renderer/approvals-report';
 import { attentionItems } from '../renderer/attention';
 import { awayFigures, awayGain, buildAwayReport, sinceLabel, type Visit } from '../renderer/away-report';
 import { cardStateLabel, listCardAccounts } from '../renderer/card-report';
-import { buildDealsReport, tradingDay } from '../renderer/deals-report';
+import { blockedReason, buildDealsReport, tradingDay } from '../renderer/deals-report';
 import { extractAccountMetrics } from '../renderer/dashboard-metrics';
 
 export interface Button {
@@ -89,7 +91,7 @@ export function salesReply(accounts: AccountSnapshot[], now = Date.now()): strin
 
 const signed = (n: number): string => `${n > 0 ? '+' : ''}${chakra(n)}`;
 
-/** The trading switches of every account, with buttons to flip them, then the gains and the trades in progress. */
+/** The trading switches of every account, with buttons to flip them and to look for offers once one is on, then the gains and the trades in progress. */
 export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Reply {
   const isMulti = accounts.length > 1;
   const on = (name: string) => (isMulti ? ` (${name})` : '');
@@ -120,7 +122,7 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
             `En cours (${num(open.length)}) :`,
             ...open.slice(0, MAX_LISTINGS).map((r) => {
               const sale = `${r.status === 'listed' ? 'en vente' : 'à vendre'} à ${chakra(r.price)}`;
-              return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `rachetée ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}${on(r.accountName)}`;
+              return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `${r.isInvest ? 'achetée' : 'rachetée'} ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}${on(r.accountName)}`;
             }),
             hidden > 0 ? `et ${plural(hidden, 'autre')}` : ''
           ].filter(Boolean).join('\n')
@@ -129,10 +131,62 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
         ? "Avant d'allumer : si l'exemplaire à racheter est déjà parti, ta carte reste en vente, même si c'est la seule. Protège celles que tu veux garder."
         : ''
     ].filter(Boolean).join('\n\n'),
-    buttons: rows.flatMap(({ snap, s }) =>
-      ([['m', 'les rachats', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
+    buttons: rows.flatMap(({ snap, s }) => [
+      ...([['m', 'les rachats', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
         { text: `${isOn ? 'Éteindre' : 'Allumer'} ${label}${on(snap.account.name)}`, callback_data: `x:${snap.account.id}:${kind}:${isOn ? 0 : 1}` }
-      ]))
+      ]),
+      ...((s.autoMarketEnabled || s.tradingEnabled) && !snap.needsLogin
+        ? [[{ text: `Trouver 10 cartes sous-évaluées${on(snap.account.name)}`, callback_data: `b:${snap.account.id}` }]]
+        : [])
+    ])
+  };
+}
+
+/** Undervalued offers found for one account. `isTaken`: already bought, or tried. */
+export interface Bargains {
+  id: string;
+  accountId: string;
+  at: number;
+  scanned: number;
+  rows: Array<MarketDeal & { isTaken?: boolean }>;
+}
+
+/** The numbers stay those of the first list once an offer is taken. */
+export function bargainsReply({ id, rows, scanned }: Bargains): Reply {
+  const open = rows.map((d, i) => ({ d, i })).filter(({ d }) => !d.isTaken);
+  const half = rows.filter(isHalfPrice).length;
+  if (!open.length) {
+    return { text: rows.length ? 'Plus aucune offre dans cette liste. Renvoie /trading pour chercher à nouveau.' : `Aucune carte sous-évaluée à ta portée sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Réessaie plus tard.` };
+  }
+  return {
+    text: [
+      half === rows.length
+        ? `${plural(rows.length, 'offre')} à moitié prix ou moins, sur ${plural(scanned, 'annonce lue', 'annonces lues')} :`
+        : `${half ? `Seulement ${plural(half, 'offre')}` : 'Aucune offre'} à moitié prix sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Voici les plus dévaluées :`,
+      ...open.map(({ d, i }) => [
+        `${i + 1}. ${d.name}, ${RARITY[d.rarity] || d.rarity}`,
+        `${chakra(d.buyPrice)} au lieu de ${chakra(d.refMedian!)} (-${d.discountPct} %), ${plural(d.sales7d, 'vente')} en 7 jours`,
+        `Revente visée ${chakra(d.targetResalePrice!)}, gain prévu ${signed(d.flipProfit!)}`
+      ].join('\n')),
+      'Sur laquelle investir ?'
+    ].join('\n\n'),
+    buttons: open.map(({ d, i }) => [{ text: `${i + 1}. ${d.name}, ${chakra(d.buyPrice)}`, callback_data: `i:${id}:${i}` }])
+  };
+}
+
+export function confirmBargainReply({ id, rows }: Bargains, index: number, snap: AccountSnapshot): Reply {
+  const d = rows[index];
+  const blocked = blockedReason(snap);
+  return {
+    text: [
+      `Acheter ${d.name} à ${chakra(d.buyPrice)} ?`,
+      `Revente visée ${chakra(d.targetResalePrice!)}, gain prévu ${signed(d.flipProfit!)} après les frais. Ce gain n'est pas garanti.`,
+      d.isMissing
+        ? "KyaraPal la note et la met en vente dès que Kyara autorise sa revente."
+        : "Tu en as déjà un exemplaire : il sera mis en vente sans attendre, et l'achat le remplace.",
+      blocked ? `${blocked} : rien ne sera mis en vente tant que ça dure.` : ''
+    ].filter(Boolean).join('\n'),
+    buttons: [[{ text: 'Retour', callback_data: `h:${id}` }, { text: `Acheter ${chakra(d.buyPrice)}`, callback_data: `o:${id}:${index}` }]]
   };
 }
 

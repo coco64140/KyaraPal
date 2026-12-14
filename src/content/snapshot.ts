@@ -319,13 +319,15 @@ async function buildDashboardSnapshot({
   const ownedSet = new Set<number>();
   const ownedCounts: Record<number, number> = {};
   const duplicateEntries: CollectionEntry[] = [];
+  // Read after the sales above closed their purchases.
+  const flips = await loadFlips();
   for (const entry of Array.isArray(collection) ? collection : []) {
     const cid = Number(entry.characterId ?? entry.id);
     const qty = Number(entry.qty ?? entry.count ?? entry.quantity ?? 1);
     if (!Number.isFinite(cid) || cid <= 0 || qty <= 0) continue;
     ownedSet.add(cid);
-    if (qty > 1) {
-      ownedCounts[cid] = qty;
+    if (qty > 1) ownedCounts[cid] = qty;
+    if (qty > 1 || flips.get(cid)?.investQty) {
       duplicateEntries.push(entry.characterId !== undefined ? entry : { ...entry, characterId: cid });
     }
   }
@@ -394,7 +396,6 @@ async function buildDashboardSnapshot({
     }
   }
 
-  const flips = await loadFlips();
   let deadline = performance.now() + 50;
   const evaluatedDuplicates: DuplicateCard[] = [];
   for (const entry of duplicateEntries) {

@@ -69,6 +69,7 @@ export function computeRecyclableCopies(entry: CollectionEntry | null | undefine
  * Copies that can be listed now while `keepCopies` stay in the collection.
  * A copy under resale lock cannot be listed, but it counts as a kept one: with 2 copies, one of them
  * just bought and locked, the older copy can be sold.
+ * Copies the player bought only to resell them (`investQty`) are not kept, even the last one.
  */
 export function computeSpareCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
   if (!entry || entry.pinned) return 0;
@@ -78,7 +79,8 @@ export function computeSpareCopies(entry: CollectionEntry | null | undefined, ac
   const locked = count(entry.locked ?? entry.lockedQty);
   // `locked` may hold copies engaged elsewhere: only our own resale purchases are known to stay.
   const lockedElsewhere = Math.max(0, locked - flipQty);
-  const beyondKept = qty - lockedElsewhere - listed - Math.max(1, count(keepCopies));
+  const kept = Math.min(Math.max(1, count(keepCopies)), Math.max(0, qty - count(entry.flip?.investQty)));
+  const beyondKept = qty - lockedElsewhere - listed - kept;
 
   const serverListable = entry.listable !== undefined && entry.listable !== null ? count(entry.listable) : null;
   let available: number;

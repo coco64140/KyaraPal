@@ -218,7 +218,7 @@ export function evaluateDuplicate(
     verdict = 'PROTÉGÉ';
     verdictReason = "Carte favorite protégée (exclue de l'auto-vente et de l'auto-recyclage)";
   } else if (flip) {
-    verdictReason = `Achetée ${flip.paid} ◆ pour être revendue : l'exemplaire que tu avais déjà est vendu à ${recommendedPrice} ◆ (net ${netProceeds} ◆)`;
+    verdictReason = `Achetée ${flip.paid} ◆ pour être revendue : ${flip.investQty ? 'elle' : "l'exemplaire que tu avais déjà"} est ${flip.investQty ? 'vendue' : 'vendu'} à ${recommendedPrice} ◆ (net ${netProceeds} ◆)`;
   } else if (
     actualMarketPrice !== null &&
     actualMarketNet !== null &&

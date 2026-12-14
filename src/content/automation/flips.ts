@@ -40,6 +40,7 @@ export async function loadFlips(now = Date.now()): Promise<Map<number, Flip>> {
       paid: Math.max(deal.paid, prev?.paid || 0),
       target: Math.max(deal.target, prev?.target || 0),
       fees: Math.max(deal.fees || 0, prev?.fees || 0),
+      ...(deal.isInvest || prev?.investQty ? { investQty: (prev?.investQty || 0) + (deal.isInvest ? 1 : 0) } : {}),
       at: Math.max(deal.at, prev?.at || 0)
     });
   }
@@ -49,7 +50,7 @@ export async function loadFlips(now = Date.now()): Promise<Map<number, Flip>> {
 const isOpenLone = (d: ResaleDeal, characterId: number): boolean => Boolean(d.isLone) && !d.soldAt && d.characterId === characterId;
 
 /** The purchase replaces the lone sale of the same card, if there is one: the copy on sale has its replacement. */
-export function recordFlip(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rarity' | 'paid' | 'target' | 'isRisky'>): Promise<void> {
+export function recordFlip(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rarity' | 'paid' | 'target' | 'isRisky' | 'isInvest'>): Promise<void> {
   return updateDeals((deals) => [{ ...deal, id: crypto.randomUUID(), at: Date.now() }, ...deals.filter((d) => !isOpenLone(d, deal.characterId))]);
 }
 

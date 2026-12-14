@@ -51,7 +51,8 @@ export function tradingDay(snap: AccountSnapshot, now = Date.now()): { gain: num
 const STATUS_ORDER: DealStatus[] = ['waiting', 'listed', 'sold', 'dropped'];
 const RARITIES: Rarity[] = ['M', 'L', 'E', 'R', 'U', 'C'];
 
-function blockedReason({ settings }: AccountSnapshot): string | undefined {
+/** Why the pilot cannot put anything on sale. */
+export function blockedReason({ settings }: AccountSnapshot): string | undefined {
   if (!settings.masterEnabled) return 'Pilote en pause';
   if (settings.autoSellEnabled === false) return 'Vente automatique éteinte';
   if (settings.dryRun) return 'Simulation active';

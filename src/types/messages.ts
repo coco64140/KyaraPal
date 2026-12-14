@@ -1,4 +1,4 @@
-import type { BatchMissingPreview, BuyOrderOpportunity, DashboardState, Rarity, WishlistItem } from './kyara';
+import type { BatchMissingPreview, BuyOrderOpportunity, DashboardState, MarketDeal, Rarity, WishlistItem } from './kyara';
 import type { ApprovalKind } from '../lib/approvals';
 import type { KyaraSettings, SellMode } from './settings';
 import type { UpdateState } from './updates';
@@ -22,6 +22,8 @@ export type ExtensionCommand =
   | { type: 'km:cmd:single-recycle'; characterId: number; qty?: number; name?: string }
   | { type: 'km:cmd:cancel-listing'; listingId: string; name?: string }
   | { type: 'km:cmd:buy-listing'; listingId: string; price: number; name?: string }
+  | { type: 'km:cmd:find-bargains' }
+  | { type: 'km:cmd:invest'; listingId: string; characterId: number; name: string; rarity: Rarity; price: number; target: number }
   | { type: 'km:cmd:decide-approval'; kind: ApprovalKind; characterId: number; amount: number; decision: 'accept' | 'refuse' | 'forget' }
   | { type: 'km:cmd:toggle-pin'; characterId: number }
   | { type: 'km:cmd:wishlist-add'; characterId: number; name: string; series?: string; rarity?: string; budgetChakra?: number; autoBuy?: boolean }
@@ -99,5 +101,7 @@ export interface CommandResponse extends BatchOutcome {
   preview?: BatchMissingPreview;
   prices?: Record<number, CardPrices>;
   opportunities?: BuyOrderOpportunity[];
+  bargains?: MarketDeal[];
+  scannedListings?: number;
   result?: BatchOutcome;
 }

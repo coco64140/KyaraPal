@@ -361,6 +361,11 @@ async function boot(): Promise<void> {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
     },
+    findBargains: async (accountId) => {
+      const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:find-bargains' })) as CommandResponse | null;
+      if (!res?.ok) throw new Error(res?.error || "La recherche n'a pas abouti.");
+      return { rows: res.bargains || [], scanned: res.scannedListings || 0 };
+    },
     patchSettings,
     pauseAll,
     resumeAll,

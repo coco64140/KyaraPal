@@ -250,7 +250,7 @@ export async function executeAutoSell(dashboard: DashboardInput, ledger?: CardLe
         book.release(cand.characterId, 1, 'list');
         // Likely still locked by Kyara: try again later instead of at every cycle.
         if (ev.flip) hints.set(cand.characterId, { steps: 0, ...hint, ceiling: price, at: Date.now(), evictedUntil: Date.now() + FLIP_RETRY_MS });
-        await appendJournal('warn', `Échec mise en vente ${cand.name} : ${errorText(err)}`);
+        await appendJournal(ev.flip?.investQty ? 'info' : 'warn', `Échec mise en vente ${cand.name} : ${errorText(err)}`);
         if (errorCode(err) === 'too_many_listings' || errorCode(err) === 'pass_required') break;
       }
     }

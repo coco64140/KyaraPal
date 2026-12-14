@@ -10,7 +10,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
-import { cardReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -21,6 +21,8 @@ const POLL_SEC = 50;
 const STALE_ORDER_SEC = 10 * 60;
 /** A sale is only confirmed while its price is fresh. */
 const CONFIRM_MS = 10 * 60_000;
+/** The price is checked again before buying, but the resale price aimed at gets old. */
+const BARGAINS_MS = 60 * 60_000;
 /** A login lost for less than this may only be a page reloading. */
 const OFFLINE_MS = 60_000;
 /** A request about a card still face down would give it away, but cannot wait for ever. */
@@ -31,7 +33,7 @@ const COMMANDS = [
   { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
   { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
   { command: 'ventes', label: 'Ventes', description: 'Annonces en cours et dernières ventes' },
-  { command: 'trading', label: 'Trading', description: 'Trades en cours, et les allumer ou les éteindre' },
+  { command: 'trading', label: 'Trading', description: 'Trades en cours, les allumer, trouver des cartes sous-évaluées' },
   { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
   { command: 'carte', label: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
@@ -119,6 +121,8 @@ export interface TelegramDeps {
   filmOpening: (accountId: string, characterId: number, revealId: string) => Promise<Clip[] | null>;
   /** Resolves to an error message, or null when the account carried the command out. */
   sendCommand: (accountId: string, command: ExtensionCommand) => Promise<string | null>;
+  /** Undervalued offers, and how many listings were read. Rejects with a message for the player. */
+  findBargains: (accountId: string) => Promise<Pick<Bargains, 'rows' | 'scanned'>>;
   patchSettings: (accountId: string, patch: Partial<KyaraSettings>) => void;
   pauseAll: () => void;
   resumeAll: () => void;
@@ -184,6 +188,8 @@ export class TelegramRemote {
   private sale: { id: string; accountId: string; card: CatalogCard; price: number; at: number } | null = null;
   /** The last list of listings shown to be taken back. */
   private withdrawals: { id: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
+  private bargains: Bargains | null = null;
+  private isSearching = false;
   private readonly offlineSince = new Map<string, number>();
   /** Requests being answered: their message must not change meanwhile. */
   private readonly answering = new Set<string>();
@@ -588,6 +594,9 @@ export class TelegramRemote {
     else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
     else if (choice === 'w' || choice === 'k' || choice === 'l') await this.withdraw(choice, args[0], Number(args[1]), messageId);
     else if (choice === 'x') await this.switchTrading(args[0], args[1], args[2] === '1', messageId);
+    // Takes a while: the other messages must not wait for it.
+    else if (choice === 'b') void this.searchBargains(args[0]).catch((err) => console.warn('[KyaraPal] Recherche Telegram non envoyée :', messageOf(err)));
+    else if (choice === 'i' || choice === 'o' || choice === 'h') await this.invest(choice, args[0], Number(args[1]), messageId);
     else if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
       // A second tap must not skip a step.
@@ -613,6 +622,49 @@ export class TelegramRemote {
     if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return;
     this.deps.patchSettings(accountId, { [key]: isOn });
     await this.reply(tradingReply(this.deps.getAccounts()), messageId);
+  }
+
+  private async searchBargains(accountId: string): Promise<void> {
+    if (this.isSearching || !this.deps.getAccounts().some((a) => a.account.id === accountId)) return;
+    this.isSearching = true;
+    try {
+      const { message_id: messageId } = await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text: 'Je cherche des cartes sous-évaluées sur le marché…' });
+      let reply: Reply;
+      try {
+        this.bargains = { id: crypto.randomBytes(6).toString('hex'), accountId, at: Date.now(), ...(await this.deps.findBargains(accountId)) };
+        reply = bargainsReply(this.bargains);
+      } catch (err) {
+        reply = { text: `Recherche impossible : ${messageOf(err)}` };
+      }
+      await this.reply(reply, messageId);
+    } finally {
+      this.isSearching = false;
+    }
+  }
+
+  /** i: an offer is chosen. h: back to the list. o: it is bought, then resold by the pilot. */
+  private async invest(choice: 'i' | 'o' | 'h', listId: string, index: number, messageId?: number): Promise<void> {
+    const list = this.bargains?.id === listId && Date.now() - this.bargains.at < BARGAINS_MS ? this.bargains : null;
+    const snap = this.deps.getAccounts().find((a) => a.account.id === list?.accountId);
+    if (!list || !snap) return this.reply({ text: "Cette liste n'est plus à jour. Renvoie /trading pour chercher à nouveau." }, messageId);
+    if (choice === 'h') return this.reply(bargainsReply(list), messageId);
+    const row = list.rows[index];
+    // A second tap on the same button: never two purchases.
+    if (!row || row.isTaken) return;
+    if (choice === 'i') return this.reply(confirmBargainReply(list, index, snap), messageId);
+
+    row.isTaken = true;
+    await this.reply({ text: `Achat de ${row.name}…` }, messageId).catch(() => {});
+    const { listingId, characterId, name, rarity, buyPrice, targetResalePrice } = row;
+    const failure = await this.deps
+      .sendCommand(list.accountId, { type: 'km:cmd:invest', listingId, characterId, name, rarity, price: buyPrice, target: targetResalePrice! })
+      .catch(messageOf);
+    await this.reply({
+      text: failure
+        ? `Achat de ${name} non confirmé : ${failure} Vérifie avec /trading.`
+        : `${name} achetée à ${chakra(buyPrice)}. Revente visée ${chakra(targetResalePrice!)} : suis-la avec /trading.`,
+      buttons: list.rows.some((r) => !r.isTaken) ? [[{ text: 'Voir les autres offres', callback_data: `h:${listId}` }]] : []
+    }, messageId);
   }
 
   private async offerWithdrawals(messageId?: number): Promise<void> {

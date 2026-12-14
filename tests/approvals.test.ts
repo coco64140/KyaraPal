@@ -115,6 +115,21 @@ describe('the pilot waiting for an answer', () => {
     expect(list()).toEqual([]);
   });
 
+  it('buys the offer the player invests in, within the reserve, and keeps it to be resold', async () => {
+    let chakra = 240;
+    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) =>
+      o.method === 'POST' ? {} : path === '/me/bootstrap' ? { me: { chakra } } : { id: 'l3', status: 'active', type: 'fixed', price: 60 });
+    const invest = { type: 'km:cmd:invest', listingId: 'l3', characterId: 3, name: 'C3', rarity: 'E', price: 60, target: 120 };
+    expect(await send(invest)).toMatchObject({ ok: false, error: expect.stringContaining('réserve') });
+    chakra = 1000;
+    expect(await send({ ...invest, price: 59 })).toMatchObject({ ok: false, error: expect.stringContaining('prix modifié') });
+    expect(writes()).toEqual([]);
+    expect(await send(invest)).toEqual({ ok: true });
+    expect(writes()).toEqual(['/market/listings/l3/buy']);
+    expect(ctx.data.kmDeals).toMatchObject([{ characterId: 3, paid: 60, target: 120, isInvest: true }]);
+    expect(ctx.data.kmBuySpent).toMatchObject({ amount: 60 });
+  });
+
   it('buys nothing on acceptance during a simulation', async () => {
     const { state } = await import('../src/content/state');
     ctx.data.settings = { ...DEFAULT_SETTINGS, dryRun: true };

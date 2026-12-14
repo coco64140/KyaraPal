@@ -18,6 +18,8 @@ export interface Flip {
   at: number;
   /** Frais des annonces restées sans acheteur. */
   fees?: number;
+  /** Parmi `qty`, exemplaires choisis par le joueur pour être revendus, même s'il n'en reste aucun autre. */
+  investQty?: number;
 }
 
 /** Achat fait pour revendre, gardé avec sa vente dans `kmDeals` (le plus récent en premier). */
@@ -33,6 +35,8 @@ export interface ResaleDeal {
   soldFor?: number;
   /** Trade risqué. */
   isRisky?: boolean;
+  /** Offre choisie par le joueur : elle est revendue même si c'est le seul exemplaire. */
+  isInvest?: boolean;
   /** Exemplaire mis en vente dont le doublon n'a pas pu être racheté (`paid` vaut 0). */
   isLone?: boolean;
   /** Frais des annonces restées sans acheteur, avant celle qui a vendu la carte. */

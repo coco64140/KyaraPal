@@ -4,6 +4,7 @@ import { state } from './state';
 import { notifyDesktop } from './utils';
 import { evaluateDeal } from '../lib/analytics/deals';
 import { evaluateWishlistMatch } from '../lib/analytics/wishlist';
+import { RARITIES } from '../lib/analytics/constants';
 import { mapLimit } from '../lib/concurrency';
 import type { ApiListing, MarketDeal, ProfitableTrade, Rarity, WishlistItem } from '../types/kyara';
 
@@ -132,9 +133,9 @@ export async function scanMarketDealsInternal(
   ownedSet: Set<number>,
   wishlistMap: Map<number, WishlistEntry> = new Map(),
   userChakra = 0,
-  options: { rarity?: string; focusRarities?: Rarity[] } = {}
+  options: { rarity?: string; focusRarities?: Rarity[]; isDeep?: boolean } = {}
 ): Promise<MarketDeal[]> {
-  const queries = [
+  let queries = [
     '/market/listings?sort=newest&pageSize=50&page=1',
     '/market/listings?type=fixed&sort=price_asc&pageSize=50&page=1',
     '/market/listings?type=fixed&sort=price_asc&pageSize=50&page=2'
@@ -165,6 +166,14 @@ export async function scanMarketDealsInternal(
     for (const r of ['U', 'R', 'E', 'L', 'M'] as Rarity[]) {
       queries.push(`/market/listings?type=fixed&sort=price_asc&rarity=${r}&pageSize=50&page=1`);
     }
+  }
+
+  if (options.isDeep) {
+    const pages = ['sort=newest&pageSize=50&page=2', 'sort=newest&pageSize=50&page=3'];
+    for (const r of RARITIES) {
+      pages.push(`type=fixed&sort=newest&rarity=${r}&pageSize=50&page=1`, ...[1, 2, 3].map((p) => `type=fixed&sort=price_asc&rarity=${r}&pageSize=50&page=${p}`));
+    }
+    queries = [...new Set([...queries, ...pages.map((p) => `/market/listings?${p}`)])];
   }
 
   const scanConc = state.currentSettings.multiAccountSafeMode ? 2 : 4;

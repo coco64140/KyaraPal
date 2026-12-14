@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../src/types/settings';
 import type { DuplicateCard, Flip, MarketDeal, ResaleDeal } from '../src/types/kyara';
 import { computeBreakEvenPrice, computeNetProceeds, computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
 import { dealGain } from '../src/lib/analytics/resale';
-import { rankRiskyTrades } from '../src/lib/analytics/trading';
+import { rankBargains, rankRiskyTrades } from '../src/lib/analytics/trading';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
@@ -29,6 +29,17 @@ describe('copies available when one was bought for resale', () => {
     expect(computeSpareCopies({ qty: 2, resaleLocked: true, flip }, 1)).toBe(0);
     expect(computeSpareCopies({ qty: 2, resaleLocked: true })).toBe(0); // unknown number of locked copies
     expect(computeSpareCopies({ qty: 2, locked: 1, listable: 1 })).toBe(0); // locked elsewhere, may leave
+  });
+
+  it('sells a copy bought only to be resold once unlocked, even alone, and keeps the others', () => {
+    const invest = { ...flip, investQty: 1 };
+    expect(computeSpareCopies({ qty: 1, resaleLocked: true, flip: invest })).toBe(0);
+    expect(computeSpareCopies({ qty: 1, listable: 0, flip: invest })).toBe(0);
+    expect(computeSpareCopies({ qty: 1, flip: invest })).toBe(1);
+    expect(computeSpareCopies({ qty: 1, flip: invest }, 1)).toBe(0);
+    expect(computeSpareCopies({ qty: 2, flip: invest })).toBe(1);
+    expect(computeSpareCopies({ qty: 2, flip: invest }, 0, 2)).toBe(1);
+    expect(computeRecyclableCopies({ qty: 1, flip: invest })).toBe(0);
   });
 
   it('keeps both copies out of recycling, but not the other duplicates', () => {
@@ -210,6 +221,16 @@ describe('resale after a purchase', () => {
     const offer = (listingId: string, buyPrice: number, refMedian: number, sales7d = 2) => ({ listingId, buyPrice, refMedian, sales7d, characterId: 1 }) as MarketDeal;
     const offers = [offer('good', 70, 110), offer('thin', 80, 105), offer('best', 200, 310), offer('too-dear', 301, 900), offer('one-sale', 100, 300, 1), offer('cheap', 10, 49)];
     expect(rankRiskyTrades(offers, { ...DEFAULT_SETTINGS, ...risky }).map((d) => d.listingId)).toEqual(['best', 'good']);
+  });
+
+  it('offers the best gains at half price, or the most discounted cards when they are too few', () => {
+    const offer = (characterId: number, discountPct: number, flipProfit: number, over = {}) =>
+      ({ listingId: `${characterId}-${discountPct}`, characterId, discountPct, flipProfit, buyPrice: 50, sales7d: 9, ...over }) as MarketDeal;
+    const ids = (deals: MarketDeal[]) => rankBargains(deals, 100, new Set([99])).map((d) => d.listingId);
+    const bad = [offer(99, 90, 500), offer(98, 90, 500, { buyPrice: 101 }), offer(97, 90, 500, { sales7d: 1 }), offer(96, 90, -1)];
+    expect(ids([offer(1, 30, 80), offer(2, 60, 10), offer(2, 55, 5), ...bad])).toEqual(['2-60', '1-30']);
+    const half = Array.from({ length: 12 }, (_, i) => offer(i + 1, 70 - i, i + 1));
+    expect(ids([...half, offer(50, 49, 900)])).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `${n}-${71 - n}`));
   });
 
   it('opens no risky trade that would pass the maximum of the day', async () => {

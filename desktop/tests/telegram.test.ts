@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Approval } from '../../src/lib/approvals';
+import type { MarketDeal } from '../../src/types/kyara';
 import type { AccountSnapshot } from '../src/shared/types';
 import type { Clip } from '../src/main/opening-film';
 import { TelegramRemote } from '../src/main/telegram';
@@ -20,6 +21,7 @@ let snap: AccountSnapshot;
 let hasPicture: boolean;
 let film: ((folder: string) => Clip[]) | null;
 let patches: object[];
+const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; scanned: number }>>();
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -53,12 +55,13 @@ const make = () => new TelegramRemote({
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (_id, patch) => { patches.push(patch); Object.assign(snap.settings, patch); },
-  sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
+  findBargains, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
 const say = (text: string, id = OWNER, ageSec = 0) => push({ message: { date: Date.now() / 1_000 - ageSec, text, chat: { id, type: 'private' } } });
 const press = (data: string, id = OWNER) => push({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 99 } } });
 const texts = (method: string) => calls.filter((c) => c.method === method).map((c) => String(c.body.text ?? c.body.caption ?? c.body.media?.caption));
+const lastEdit = () => calls.filter((c) => c.method === 'editMessageText').at(-1)!.body;
 const button = (label: string): string => calls.flatMap((c) => c.body.reply_markup?.inline_keyboard?.flat() ?? [])
   .filter((b: { text: string }) => b.text === label).at(-1).callback_data;
 const pair = async () => {
@@ -221,6 +224,52 @@ it('/trading shows the trades and flips a switch once, even after two taps', asy
   await new Promise((r) => setTimeout(r, 30));
   expect(patches).toEqual([{ tradingEnabled: true }]);
   expect(button('Éteindre les trades risqués')).toBe('x:a:r:0');
+});
+
+it('/trading finds undervalued cards once it is on, and buys the chosen one only once', async () => {
+  const offer = (characterId: number, name: string, over = {}) =>
+    ({ listingId: `l${characterId}`, characterId, name, rarity: 'E', buyPrice: 40, refMedian: 100, discountPct: 60, sales7d: 12, targetResalePrice: 90, flipProfit: 41, isMissing: true, ...over }) as MarketDeal;
+  findBargains.mockResolvedValue({ rows: [offer(5, 'Epsilon'), offer(7, 'Alpha', { discountPct: 30 })], scanned: 812 });
+  await pair();
+  say('/trading');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Trades risqués : éteints'));
+  expect(() => button('Trouver 10 cartes sous-évaluées')).toThrow();
+  press(button('Allumer les trades risqués'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés'));
+  expect(lastEdit().reply_markup.inline_keyboard.at(-1)[0].text).toBe('Trouver 10 cartes sous-évaluées');
+
+  const search = button('Trouver 10 cartes sous-évaluées');
+  press(search);
+  press(search);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Seulement 1\soffre à moitié prix sur 812\sannonces lues[^]*1\. Epsilon, Épique\n40\s◆ au lieu de 100\s◆ \(-60 %\)[^]*2\. Alpha/));
+  const pick = lastEdit().reply_markup.inline_keyboard[0][0].callback_data;
+  press(pick);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Acheter Epsilon à 40\s◆ \?[^]*dès que Kyara autorise sa revente/));
+  expect(sendCommand).not.toHaveBeenCalled();
+  const buy = lastEdit().reply_markup.inline_keyboard[0][1].callback_data;
+  press(buy, 666);
+  press(buy);
+  press(buy);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Epsilon achetée à 40\s◆/));
+  press(button('Voir les autres offres'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/:\n\n2\. Alpha/));
+  press(pick);
+  await new Promise((r) => setTimeout(r, 30));
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:invest', listingId: 'l5', characterId: 5, name: 'Epsilon', rarity: 'E', price: 40, target: 90 });
+
+  sendCommand.mockRejectedValueOnce(new Error('Délai dépassé.'));
+  press(lastEdit().reply_markup.inline_keyboard[0][0].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Acheter Alpha'));
+  press(lastEdit().reply_markup.inline_keyboard[0][1].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Achat de Alpha non confirmé : Délai dépassé. Vérifie avec /trading.'));
+});
+
+it('tells why the search for undervalued cards failed', async () => {
+  snap.settings.tradingEnabled = true;
+  findBargains.mockRejectedValue(new Error('Le marché est illisible.'));
+  await pair();
+  press('b:a');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Recherche impossible : Le marché est illisible.'));
 });
 
 it('/retirer takes a card off the market once, after a confirmation, and protects it first', async () => {

@@ -91,7 +91,7 @@ export const DealsPanel: React.FC<{
                 <tr key={`${row.accountName}-${row.id}`}>
                   <th scope="row">
                     <CardCell card={{ characterId: row.characterId, name: row.name, rarity: row.rarity ?? 'C' }} onInspectCard={onInspectCard}>
-                      <span className="sub">{row.isLone ? 'Mise en vente' : 'Rachetée'} le {day(row.at)}{row.isRisky && ', trade risqué'}{isMulti && `, ${row.accountName}`}</span>
+                      <span className="sub">{row.isLone ? 'Mise en vente' : row.isInvest ? 'Achetée' : 'Rachetée'} le {day(row.at)}{row.isRisky && ', trade risqué'}{row.isInvest && ', choisie sur Telegram'}{isMulti && `, ${row.accountName}`}</span>
                     </CardCell>
                   </th>
                   <td>

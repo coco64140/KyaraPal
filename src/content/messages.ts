@@ -14,6 +14,7 @@ import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
 import { recordFlip, recordUnsoldListing } from './automation/flips';
+import { findBargains, readSpendable } from './automation/bargains';
 import { sellThenBuy } from './automation/trade';
 import { fetchLiveStats } from './automation/sell-live';
 import { runtimeCache } from './cache';
@@ -40,11 +41,11 @@ async function readOffer(listingId: string, maxPrice: number): Promise<number> {
 }
 
 /** Buys a listing if it is still there at no more than `maxPrice`, and returns the price paid. */
-async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target'> & { rarity?: string }): Promise<number> {
+async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target' | 'isInvest'> & { rarity?: string }): Promise<number> {
   const paid = await readOffer(listingId, maxPrice);
   await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
   if (resale) {
-    await recordFlip({ characterId: resale.characterId, name: resale.name, rarity: resale.rarity as Rarity, paid, target: resale.target });
+    await recordFlip({ characterId: resale.characterId, name: resale.name, rarity: resale.rarity as Rarity, paid, target: resale.target, ...(resale.isInvest ? { isInvest: true } : {}) });
   }
   return paid;
 }
@@ -58,12 +59,15 @@ async function tradeApproved(request: Approval, target: number): Promise<number>
   return trade.paid;
 }
 
+/** For a purchase the player decided on: the daily limit only holds back the pilot. */
+async function checkSpendable(amount: number): Promise<void> {
+  if (state.currentSettings.dryRun) throw new Error("Simulation active : rien n'est acheté.");
+  if (!((await readSpendable()) >= amount)) throw new Error(`Cet achat entamerait ta réserve de ${Number(state.currentSettings.autoMarketReserveChakra) || 0} ◆.`);
+}
+
 /** Buys at once, since a good listing does not wait for the pilot's next pass. */
 async function buyApproved(request: Approval): Promise<void> {
-  if (state.currentSettings.dryRun) throw new Error("Simulation active : rien n'est acheté.");
-  const bootstrap = await kyaraApi<{ me?: { chakra?: number } } | null>('/me/bootstrap');
-  const reserve = Number(state.currentSettings.autoMarketReserveChakra) || 0;
-  if (!(Number(bootstrap?.me?.chakra) - request.amount >= reserve)) throw new Error(`Cet achat entamerait ta réserve de ${reserve} ◆.`);
+  await checkSpendable(request.amount);
   // Dropped whatever happens: if the card is still for sale, the pilot asks again.
   await forgetApproval(request);
   const paid = request.target ? await tradeApproved(request, request.target) : await buyListing(String(request.listingId), request.amount);
@@ -331,6 +335,25 @@ export function setupMessageListener(): () => void {
           return;
         }
 
+        if (message.type === 'km:cmd:find-bargains') {
+          sendResponse({ ok: true, ...(await findBargains()) });
+          return;
+        }
+
+        if (message.type === 'km:cmd:invest') {
+          const { listingId, characterId, name, rarity, price, target } = message;
+          positiveInteger(characterId, 'Carte');
+          positiveInteger(price, 'Prix');
+          positiveInteger(target, 'Prix de revente');
+          await checkSpendable(price);
+          const paid = await buyListing(String(listingId), price, { characterId, name, rarity, target, isInvest: true });
+          await addSpentToday(paid);
+          await appendJournal('buy', `Investissement : ${name} [${rarity}] achetée ${paid} ◆, à revendre ${target} ◆ dès que Kyara le permet`, { characterId, name, rarity, price: paid });
+          await refreshAfterAction({ forcePrices: false });
+          sendResponse({ ok: true });
+          return;
+        }
+
         if (message.type === 'km:cmd:decide-approval') {
           const { kind, characterId, amount, decision } = message;
           if (decision === 'forget') {
@@ -546,11 +569,11 @@ export function setupMessageListener(): () => void {
     };
     const readOnly = [
       'km:cmd:refresh', 'km:cmd:scan-deals', 'km:cmd:preview-batch-buy',
-      'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
+      'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:cmd:find-bargains', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
       'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove'
     ].includes(message?.type);
     const resolveDomain = (type?: string): TaskDomain => {
-      if (type === 'km:cmd:buy-listing' || type === 'km:cmd:decide-approval' || type === 'km:cmd:execute-batch-buy' || type === 'km:cmd:place-buy-order' || type === 'km:cmd:place-batch-buy-orders') {
+      if (type === 'km:cmd:buy-listing' || type === 'km:cmd:invest' || type === 'km:cmd:decide-approval' || type === 'km:cmd:execute-batch-buy' || type === 'km:cmd:place-buy-order' || type === 'km:cmd:place-batch-buy-orders') {
         return 'market-buy';
       }
       if (type === 'km:cmd:open-pack' || type === 'km:cmd:open-recommended') {

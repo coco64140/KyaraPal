@@ -164,6 +164,66 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
   });
 });
 
+test.describe('carte sous-évaluée choisie sur Telegram', () => {
+  let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
+  let isUnlocked = false;
+  const buys = () => (ctx?.run.fake.writes ?? []).filter((w) => w.path.endsWith('/buy')).map((w) => w.path.split('/').at(-2));
+  test.beforeAll(async () => {
+    const investor = user('t-invest', 'Investisseur', [{ characterId: 1, qty: 1 }], 5_000);
+    investor.collection.push({
+      characterId: 3,
+      get qty() { return buys().length ? 1 : 0; },
+      get resaleLocked() { return !isUnlocked; }
+    } as (typeof investor.collection)[number]);
+    ctx = await startLoggedIn({
+      users: [investor],
+      market: {
+        prices: { 3: { median7d: 300, median30d: 300, sales7d: 40 } },
+        listings: { get 3() { return [...(buys().length ? [] : [{ id: 'half-3', price: 100 }]), { id: 'other-3', price: 320 }]; } }
+      }
+    });
+  });
+  test.afterAll(async () => { await ctx?.run.stop(); });
+
+  test("l'achète, la garde tant que Kyara la bloque, puis la met en vente même si c'est la seule", async () => {
+    const { shell, run, accountId } = ctx;
+    const last = (method: string) => run.fake.telegram.calls.filter((c) => c.method === method).at(-1)?.body as
+      { text: string; reply_markup: { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } };
+    const press = (text: RegExp, method = 'editMessageText') => run.fake.telegram.push({ callback_query: {
+      id: 'q', from: { id: 77 }, message: { message_id: 1 }, data: last(method).reply_markup.inline_keyboard.flat().find((b) => text.test(b.text))!.callback_data
+    } });
+    const say = (text: string) => run.fake.telegram.push({ message: { date: Date.now() / 1_000, text, chat: { id: 77, type: 'private' } } });
+    await patchSettings(shell, accountId, { masterEnabled: true, tradingEnabled: true });
+    await shell.getByRole('tab', { name: 'À valider' }).click();
+    await shell.getByRole('button', { name: 'Relier Telegram' }).click();
+    const dialog = shell.getByRole('dialog', { name: 'Répondre du téléphone' });
+    await dialog.getByLabel('Clé du bot').fill('123456:e2e-fake-token-not-a-real-one');
+    await dialog.getByRole('button', { name: 'Continuer' }).click();
+    say(`/start ${(await dialog.getByLabel(/ouvre ce lien/).inputValue()).split('start=')[1]}`);
+    await expect(dialog).toContainText('Relié à @e2e_bot');
+
+    say('/trading');
+    await expect.poll(() => last('sendMessage')?.text).toContain('Trades risqués : allumés');
+    press(/^Trouver 10/, 'sendMessage');
+    await expect.poll(() => last('editMessageText')?.text, { timeout: 60_000 }).toMatch(/^1\soffre à moitié prix ou moins[^]*1\. Gamma, Légendaire\n100\s◆ au lieu de 300\s◆/);
+    press(/Gamma/);
+    await expect.poll(() => last('editMessageText').text).toMatch(/^Acheter Gamma/);
+    expect(buys()).toEqual([]);
+    press(/^Acheter/);
+    await expect.poll(() => last('editMessageText').text, { timeout: 60_000 }).toMatch(/^Gamma achetée/);
+    expect(buys()).toEqual(['half-3']);
+
+    const listings = () => run.fake.writes.filter((w) => w.method === 'POST' && w.path === '/api/market/listings').map((w) => w.body);
+    const cycle = () => shell.evaluate((id) => window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:run-cycle' }), accountId);
+    await cycle();
+    expect(listings()).toEqual([]);
+    isUnlocked = true;
+    await expect.poll(async () => { await cycle(); return listings(); }, { timeout: 60_000 }).toMatchObject([{ characterId: 3, type: 'fixed' }]);
+    expect((listings()[0] as { price: number }).price).toBeGreaterThan(200);
+    expect(run.fake.writes.filter((w) => w.path.endsWith('/recycle'))).toEqual([]);
+  });
+});
+
 test.describe('objectif : finir une série', () => {
   let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
   const buys = () => (ctx?.run.fake.writes ?? []).filter((w) => w.path.endsWith('/buy')).map((w) => w.path.split('/').at(-2));

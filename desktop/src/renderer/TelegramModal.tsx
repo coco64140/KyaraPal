@@ -85,7 +85,7 @@ export const TelegramModal: React.FC<{
               <dt>/lancer</dt><dd>lance tous les pilotes</dd>
             </dl>
             <p>Chaque commande a aussi son bouton sous la discussion.</p>
-            <p>Quand un booster contient une Mythique, le bot t'envoie la carte face cachée : tu la retournes toi-même, en trois appuis.</p>
+            <p>Quand un booster contient une Mythique, le bot t'envoie ce booster encore fermé : tu l'ouvres toi-même, carte après carte, avec les animations et les sons de Kyara.</p>
             <p>Il t'écrit aussi pour un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
             <p className="sub">Le PC doit être allumé et KyaraPal lancé pour que tes réponses soient prises en compte.</p>
           </>

@@ -8,6 +8,7 @@ import { ChromeBridge } from './chrome-bridge';
 import { PowerAndTrayManager } from './power-and-tray';
 import { SharedMarketHub } from './shared-market-hub';
 import { drawCard } from './card-reveal';
+import { filmOpening } from './opening-film';
 import { DiscordDropNotifier, resolveCardImageUrl } from './discord-webhook';
 import { AutoTraderService } from './auto-trader';
 import { TelegramRemote } from './telegram';
@@ -351,6 +352,11 @@ async function boot(): Promise<void> {
       return last ? { median: last.median7d, lowest: last.lowestFixed } : null;
     },
     drawCard: (characterId, step) => drawCard(characterId, step, () => resolveCardImageUrl(characterId, null, store, fetch, cardImageUrls)),
+    filmOpening: async (accountId, characterId, revealId) => {
+      const { kmMythicOpenings } = store.storageGet(accountId, 'local', ['kmMythicOpenings']);
+      const opening = kmMythicOpenings?.find((o) => o.result.cards?.some((c) => Number(c.id ?? c.characterId) === characterId));
+      return opening ? filmOpening(`persist:kyara-acc-${accountId}`, opening, path.join(app.getPath('userData'), 'openings', revealId)) : null;
+    },
     sendCommand: async (accountId, command) => {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";

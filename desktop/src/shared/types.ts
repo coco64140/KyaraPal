@@ -1,3 +1,4 @@
+import type { StoredOpening } from '../../../src/content/types';
 import type { Approval } from '../../../src/lib/approvals';
 import type { AdventCache, AutopilotPullRecord, DashboardInput, ResaleDeal, WishlistItem } from '../../../src/types/kyara';
 import type { CumulativeStats, JournalItem } from '../../../src/types/journal';
@@ -56,6 +57,7 @@ export interface StoredData {
   kmApprovals?: Approval[];
   kmBuySpent?: { day: string; amount: number };
   kmBuyHistory?: unknown[];
+  kmMythicOpenings?: StoredOpening[];
   kmRepriceHints?: Record<number, { evictedUntil?: number } | undefined>;
   kmAdventCache?: AdventCache;
   kmPinnedCards?: number[];

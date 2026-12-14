@@ -95,6 +95,13 @@ export interface PackOpenResult {
   cards?: PulledCard[];
 }
 
+/** A booster that held a mythic, kept as Kyara answered, so that the desktop app can play its opening again. */
+export interface StoredOpening {
+  at: number;
+  packId: string;
+  result: PackOpenResult;
+}
+
 /** Tirage gardé dans `kmBestPulls`. */
 export interface StoredPull {
   characterId: number;

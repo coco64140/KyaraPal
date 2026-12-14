@@ -4,6 +4,7 @@ import { errorText } from '../errors';
 import { state } from '../state';
 import { isMiniGameRoute, runSpaPilotTask } from '../operations';
 import { recordCumulativeMetric, appendJournal, recordBestPulls } from '../journal';
+import { recordMythicOpenings } from '../openings';
 import { sleep, newRequestId, notifyDesktop } from '../utils';
 import { setHudStatusText } from '../hud';
 import { navigateSpaTo, waitForElement } from './spa-navigator';
@@ -97,6 +98,7 @@ export async function fallbackApiOpenBooster(packId: string, packName: string, c
     state.isLiveOpening = prevLiveOpening;
   }
 
+  await recordMythicOpenings(packId, results);
   const pulledCards = results.flatMap((r) => r.cards || []);
   const newCardsCount = results.length > 0 ? await recordOpenedPulls(pulledCards, results.length, packName, false, reqId) : 0;
   return { openedCount: results.length, newCardsCount };
@@ -353,6 +355,7 @@ async function runLiveBoosterOpeningFlow(
       return { openedCount: 0, newCardsCount: 0 };
     }
 
+    await recordMythicOpenings(packId, results as PackOpenResult[]);
     const newCardsCount = await recordOpenedPulls(pulledCards, openedCount, packName, true, pullId);
     await refreshDashboardSnapshot({ forcePrices: false }).catch(() => null);
 

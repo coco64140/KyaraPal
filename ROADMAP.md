@@ -43,7 +43,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Estimer un lot : coller la liste des cartes proposées par un autre joueur donne leur prix du moment, le prix à ne pas dépasser et le gain prudent. À confirmer sur le vrai site : une carte reçue par échange peut-elle être revendue ou recyclée tout de suite ?
 - Cartes sans acheteur : une carte remise en vente sans succès est laissée 7 jours quand ses frais d'annonce ont mangé la moitié du gain attendu, ou après 5 annonces.
 - Fichiers abîmés (coupure de courant) : comptes, réglages et données de chaque compte sont copiés au démarrage puis toutes les 12 h, et la copie est reprise d'elle-même avec une notification.
-- Révéler une mythique : quand un booster en contient une, le bot Telegram envoie la carte face cachée. Le joueur la retourne en trois appuis dans le même message : floue, plus nette, puis la carte avec son nom et son prix. Une demande d'accord sur cette carte attend une heure au plus, pour ne pas la dévoiler.
+- Ouvrir soi-même le booster d'une mythique : le pilote garde la réponse de Kyara pour ce booster. L'appli la rejoue sur la vraie page d'ouverture, dans une fenêtre cachée où toute requête qui modifierait le compte est refusée, et filme chaque geste avec le son. Le bot Telegram envoie le booster fermé, puis un clip par appui, dans le même message. Si la page a changé, si le compte est déconnecté ou si le booster contient un Éveil, la carte arrive seule, face cachée, à retourner en trois appuis. Une demande d'accord sur cette carte attend une heure au plus, pour ne pas la dévoiler.
 
 ## Avant la première release
 

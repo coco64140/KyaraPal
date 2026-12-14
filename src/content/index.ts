@@ -10,6 +10,7 @@ import { setupMessageListener } from './messages';
 import { setupOverlayListeners } from './overlay';
 import { setupInPageEnhancer } from './in-page-enhancer';
 import { recordBestPulls } from './journal';
+import { recordMythicOpenings } from './openings';
 import { isMarketBuyEnabled, pilotSettings } from '../types/settings';
 import { setLanguage } from '../lib/i18n';
 
@@ -73,7 +74,8 @@ function initKyaraPal(): void {
     const cards = detail.cards || detail.results?.flatMap((r) => r.cards || []) || [];
     if (cards.length > 0 && !state.isLiveOpening) {
       state.lastManualPullAt = Date.now();
-      void resolvePackDisplayName(packId, detail)
+      void recordMythicOpenings(packId, detail.results ?? [detail])
+        .then(() => resolvePackDisplayName(packId, detail))
         .then((packName) => recordBestPulls(cards, packName, { pullId: pullId || undefined, packId, isManual: true }))
         .catch(() => {});
     }

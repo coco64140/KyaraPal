@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Approval } from '../../src/lib/approvals';
 import type { AccountSnapshot } from '../src/shared/types';
+import type { Clip } from '../src/main/opening-film';
 import { TelegramRemote } from '../src/main/telegram';
 
 const TOKEN = '123456:unit-fake-token-not-a-real-one';
@@ -17,6 +18,7 @@ let fail: (method: string) => { error_code: number; description: string } | null
 const sendCommand = vi.fn<(accountId: string, command: object) => Promise<string | null>>();
 let snap: AccountSnapshot;
 let hasPicture: boolean;
+let film: ((folder: string) => Clip[]) | null;
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -48,6 +50,7 @@ const make = () => new TelegramRemote({
   ],
   getPrice: () => ({ median: 480, lowest: 520 }),
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
+  filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -69,6 +72,7 @@ beforeEach(() => {
   updates = [];
   fail = () => null;
   hasPicture = true;
+  film = null;
   vi.clearAllMocks();
   sendCommand.mockResolvedValue(null);
   snap = {
@@ -306,6 +310,35 @@ it('sends a mythic face down, and the player turns it over step by step', async 
   const before = texts('sendMessage').length;
   press(see);
   await vi.waitFor(() => expect(texts('sendMessage').length).toBe(before + 1));
+});
+
+it('opens the booster of a mythic again, one clip per gesture, and can jump to the end', async () => {
+  await pair();
+  let folder = '';
+  film = (to) => {
+    fs.mkdirSync(folder = to);
+    return ['', 'Déchirer le booster', 'Retourner la carte', 'Carte suivante', 'Voir le bilan'].map((label, i) => {
+      const file = path.join(to, `${i}.mp4`);
+      fs.writeFileSync(file, Buffer.from([i]));
+      return { label, file, seconds: i + 1, width: 72, height: 128 };
+    });
+  };
+  const turned = () => calls.filter((c) => c.method === 'editMessageMedia');
+  snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M', pulledAt: Date.now() + 1_000 }];
+  await vi.waitFor(() => expect(texts('sendVideo')).toHaveLength(1));
+  expect(JSON.stringify(calls.at(-1)!.body.reply_markup)).not.toContain('Tout révéler');
+  press(button('Déchirer le booster'));
+  await vi.waitFor(() => expect(turned()).toHaveLength(1));
+  expect(turned()[0].body.media).toMatchObject({ type: 'video', media: 'attach://video', duration: 2, width: 72, height: 128 });
+  press(button('Retourner la carte'));
+  press(button('Tout révéler'));
+  await vi.waitFor(() => expect(turned()).toHaveLength(2));
+  expect(JSON.stringify(calls)).not.toMatch(/Zéro|Saga/);
+  press(button('Tout révéler'));
+  await vi.waitFor(() => expect(texts('editMessageMedia').at(-1)).toBe('Épsilon Zéro\nSaga'));
+  expect(new Uint8Array(await turned().at(-1)!.body.video.arrayBuffer())[0]).toBe(4);
+  await vi.waitFor(() => expect(fs.existsSync(folder)).toBe(false));
+  expect([texts('sendPhoto'), texts('sendVideo')].map((t) => t.length)).toEqual([0, 1]);
 });
 
 it('names a mythic at the first turn when its picture cannot be had', async () => {

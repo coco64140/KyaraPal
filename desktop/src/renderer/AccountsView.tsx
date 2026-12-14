@@ -11,7 +11,7 @@ import { attentionItems } from './attention';
 import type { InspectableCard } from './CardSheet';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { buildEconomyReport } from './economy-analytics';
-import { CardTile, chakra, plural, Switch, toInspectable } from './ui';
+import { Amount, CardTile, chakra, plural, Switch, toInspectable } from './ui';
 import { useAnimatedNumber } from './useGameFeel';
 
 interface AccountsViewProps {
@@ -114,7 +114,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   return (
     <div className="view view--side">
       <div className="pane scroll">
-        <p className="total">{chakra(total.display)}</p>
+        <p className="total"><Amount value={total.display} /></p>
         <p>
           {totals.totalChakraHeld > 0 && `${chakra(totals.totalChakraHeld)} en vente, `}
           <span className={last24h.last24hTotal > 0 ? 'ok' : undefined}>{chakra(last24h.last24hTotal)} gagnés</span> (net : {chakra(last24h.last24hTotal - last24h.last24hSpent)}) ces dernières 24 heures

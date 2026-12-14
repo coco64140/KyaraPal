@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@fontsource-variable/rubik';
 import { App } from './App';
 import './styles/base.css';
 import './styles/screens.css';

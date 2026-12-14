@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type { Rarity } from '../../../src/types/kyara';
 import type { KyaraGameId, KyaraSettings } from '../../../src/types/settings';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/types/settings';
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { SAFETY_DEFAULTS } from '../shared/safety';
-import { ActionButton, isAdventSeason } from './AccountDetail';
+import { ActionButton, isAdventSeason, THEME_ICONS } from './AccountDetail';
 import { goalLabel } from './goals-report';
 import { Dialog, RARITY_NAMES, Seg, Switch } from './ui';
 
@@ -86,12 +86,12 @@ export const NumberField: React.FC<{
 export const Rarities: React.FC<{ label: string; allowed: string; value: string[]; onChange: (next: Rarity[]) => void }> = ({ label, allowed, value, onChange }) => (
   <div className="picks" role="group" aria-label={label}>
     {RARITY_NAMES.filter(([id]) => allowed.includes(id)).map(([id, name]) => (
-      <label key={id} className="check">
+      <label key={id} className="pick" data-rarity={id}>
         <input
           type="checkbox" checked={value.includes(id)}
           onChange={(e) => onChange(RARITY_NAMES.map(([r]) => r).filter((r) => (r === id ? e.target.checked : value.includes(r))))}
         />
-        <span data-rarity={id} className="rarity">{name}</span>
+        {name}
       </label>
     ))}
   </div>
@@ -151,7 +151,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
   );
   const more = (children: React.ReactNode) => (
     <details className="more">
-      <summary>Plus d'options</summary>
+      <summary><ChevronRight size={16} aria-hidden="true" /> Plus d'options</summary>
       {children}
     </details>
   );
@@ -169,16 +169,19 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
         ) : (
           <b className="config__who cut">{snap.account.name}</b>
         )}
-        {SECTIONS.map(([id, label]) => (
-          <button key={id} type="button" className="tab" aria-current={section === id ? 'page' : undefined} onClick={() => onSection(id)}>
-            {label}
-          </button>
-        ))}
+        {SECTIONS.map(([id, label]) => {
+          const Icon = THEME_ICONS[id];
+          return (
+            <button key={id} type="button" className="tab" aria-current={section === id ? 'page' : undefined} onClick={() => onSection(id)}>
+              <Icon size={18} aria-hidden="true" /> {label}
+            </button>
+          );
+        })}
       </nav>
 
       <div className="scroll" key={`${snap.account.id}-${section}`}>
         <div className="config">
-          <h1>{title}</h1>
+          <h2 className="config__title">{title}</h2>
           <p className="config__intro">{intro}</p>
 
           {section === 'boosters' && (

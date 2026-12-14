@@ -8,9 +8,9 @@
   margin: 0 0 14px;
   padding: 9px 12px;
   border-radius: 11px;
-  background: #212226;
+  background: #201b1c;
   border: 1px solid rgba(236, 236, 238, 0.42);
-  color: #ececee;
+  color: #f3eeed;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 12px;
 }
@@ -29,7 +29,7 @@
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 10.5px;
   font-weight: 800;
-  color: #ececee;
+  color: #f3eeed;
 }
 
 .km-inpage-pill {
@@ -43,45 +43,45 @@
   font-weight: 700;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #c9cbd1;
+  color: #d8cfce;
   white-space: nowrap;
 }
 
 .km-inpage-pill--wish {
   background: rgba(224, 166, 74, 0.16);
   border-color: rgba(224, 166, 74, 0.55);
-  color: #e0a64a;
+  color: #e5ac51;
 }
 
 .km-inpage-pill--missing {
   background: rgba(236, 236, 238, 0.16);
   border-color: rgba(236, 236, 238, 0.5);
-  color: #ececee;
+  color: #f3eeed;
 }
 
 .km-inpage-pill--owned {
   background: rgba(92, 184, 127, 0.16);
   border-color: rgba(92, 184, 127, 0.45);
-  color: #5cb87f;
+  color: #63bd85;
 }
 
 .km-inpage-pill--gold {
   background: rgba(224, 166, 74, 0.12);
   border-color: rgba(224, 166, 74, 0.4);
-  color: #e0a64a;
+  color: #e5ac51;
 }
 
 .km-inpage-pill--warn {
   background: rgba(224, 166, 74, 0.15);
   border-color: rgba(224, 166, 74, 0.45);
-  color: #e0a64a;
+  color: #e5ac51;
 }
 
 .km-inpage-btn {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
-  color: #ececee;
+  color: #f3eeed;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 11px;
   font-weight: 700;
@@ -103,26 +103,26 @@
 }
 
 .km-inpage-btn--primary {
-  background: #7da4ff;
-  border-color: #7da4ff;
-  color: #0e1730;
+  background: #f3eeed;
+  border-color: #f3eeed;
+  color: #1d1718;
   font-weight: 800;
 }
 
 .km-inpage-btn--primary:hover:not(:disabled) {
-  background: #93b4ff;
+  background: #ddd4d3;
 }
 
 .km-inpage-btn.is-active {
   background: rgba(236, 236, 238, 0.18);
   border-color: rgba(236, 236, 238, 0.6);
-  color: #ececee;
+  color: #f3eeed;
 }
 
 .km-inpage-badge--dupe {
   background: rgba(179, 181, 188, 0.14);
   border-color: rgba(179, 181, 188, 0.42);
-  color: #c9cbd1;
+  color: #d8cfce;
 }
 
 /* Native /marche Interactive Filter Highlight States */
@@ -161,13 +161,13 @@ body.km-highlight-missing [data-km-state="wish"] {
 .km-game-hint--win {
   background: rgba(92, 184, 127, 0.2);
   border: 1px solid rgba(92, 184, 127, 0.72);
-  color: #5cb87f;
+  color: #63bd85;
 }
 
 .km-game-hint--lose {
   background: rgba(148, 163, 184, 0.14);
   border: 1px solid rgba(148, 163, 184, 0.35);
-  color: #cbd5e1;
+  color: #d8cfce;
 }
 
 .km-slot-recommended {

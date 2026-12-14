@@ -320,7 +320,11 @@ export function installDevPreviewIfNeeded(): void {
       return state.autoTradeStatus;
     },
     createAccount: async (name: string) => ({ id: 'acc-new', name, mode: 'hybrid', createdAt: Date.now() }),
-    updateAccount: async () => null,
+    updateAccount: async (id, patch) => {
+      const target = state.accounts.find((a) => a.account.id === id);
+      if (target) { target.account = { ...target.account, ...patch }; emit(); }
+      return target?.account ?? null;
+    },
     deleteAccount: async () => true,
     selectAccount: async (id: string) => { state.config.selectedAccountId = id; emit(); },
     updateConfig: async (patch: DesktopConfigPatch) => {

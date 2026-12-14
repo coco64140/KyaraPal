@@ -5,7 +5,7 @@ import { NumberField, Rarities } from './AccountSettings';
 import { alwaysAccept, decisionLabel, listApprovals, requestLabel, spentToday, type ApprovalRow } from './approvals-report';
 import type { InspectableCard } from './CardSheet';
 import { telegramHint } from './TelegramModal';
-import { CardLink, chakra } from './ui';
+import { CardCell, chakra } from './ui';
 
 export type Decision = 'accept' | 'refuse' | 'forget';
 
@@ -44,8 +44,9 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
 
   const card = (row: ApprovalRow) => (
     <th scope="row">
-      <CardLink card={{ characterId: row.characterId, name: row.name, rarity: row.rarity }} onInspectCard={onInspectCard} />
-      {isMulti && <span className="sub">{row.accountName}</span>}
+      <CardCell card={{ characterId: row.characterId, name: row.name, rarity: row.rarity }} onInspectCard={onInspectCard}>
+        {isMulti && <span className="sub">{row.accountName}</span>}
+      </CardCell>
     </th>
   );
 
@@ -55,7 +56,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
         {error && <div className="notice asks__error" role="alert"><span>{error}</span></div>}
         {pending.length === 0 ? (
           <>
-            <h1>Rien à valider</h1>
+            <h2>Rien à valider</h2>
             <p className="sub">
               {hasRules ? 'Le pilote te demandera ici avant les actions que tu as choisies.' : 'Le pilote agit sans demander. Choisis à droite les actions qui doivent attendre ton accord.'}
             </p>
@@ -129,13 +130,13 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
           <Rarities label="Me demander avant de recycler" allowed="CURE" value={s.askBeforeRecycleRarities!} onChange={(next) => onPatch(snap.account.id, { askBeforeRecycleRarities: next })} />
         </section>
         <section>
-          <h2>Me demander avant d'acheter à plus de</h2>
-          <NumberField label="Me demander avant d'acheter à plus de" value={s.askBeforeBuyAbove!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { askBeforeBuyAbove: n })} />
+          <div className="opt"><h2>Me demander avant d'acheter à plus de</h2>
+          <NumberField label="Me demander avant d'acheter à plus de" value={s.askBeforeBuyAbove!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { askBeforeBuyAbove: n })} /></div>
           <p className="sub">0 pour ne jamais demander.</p>
         </section>
         <section>
-          <h2>Achats du pilote, maximum par jour</h2>
-          <NumberField label="Achats du pilote, maximum par jour" value={s.dailyBuyBudget!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { dailyBuyBudget: n })} />
+          <div className="opt"><h2>Achats du pilote, maximum par jour</h2>
+          <NumberField label="Achats du pilote, maximum par jour" value={s.dailyBuyBudget!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { dailyBuyBudget: n })} /></div>
           <p className="sub">0 pour ne pas limiter. Dépensé aujourd'hui : {chakra(spentToday(snap))}.</p>
         </section>
         <section>

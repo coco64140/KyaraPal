@@ -418,7 +418,7 @@ async function boot(): Promise<void> {
     minWidth: 1020,
     minHeight: 680,
     title: 'KyaraPal',
-    backgroundColor: store.getConfig().theme === 'light' ? '#fbfbfc' : '#1b1c1f',
+    backgroundColor: store.getConfig().theme === 'light' ? '#fcfafa' : '#191516',
     autoHideMenuBar: true,
     icon: iconFile,
     webPreferences: {

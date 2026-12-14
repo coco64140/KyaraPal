@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Maximize2 } from 'lucide-react';
 import type { AccountSnapshot } from '../shared/types';
 import { extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
-import { chakra, plural, Switch } from './ui';
+import { Brand, CardThumb, chakra, plural, Switch } from './ui';
 import { useAnimatedNumber, useLiveCountdown } from './useGameFeel';
 
 interface MiniCompanionViewProps {
@@ -79,6 +79,7 @@ export const MiniCompanionView: React.FC<MiniCompanionViewProps> = ({
   return (
     <div className="mini">
       <header className="mini__bar">
+        <Brand size={20} />
         <b className="grow">KyaraPal</b>
         <button type="button" className="btn" onClick={activeCount > 0 ? onPauseAll : onResumeAll}>
           {activeCount > 0 ? 'Tout mettre en pause' : 'Tout relancer'}
@@ -96,7 +97,7 @@ export const MiniCompanionView: React.FC<MiniCompanionViewProps> = ({
 
       {latest && (
         <button type="button" className="mini__drop" data-rarity={latest.rarity} onClick={onExpand}>
-          <span className="thumb">{latest.image ? <img src={latest.image} alt="" /> : latest.rarity}</span>
+          <CardThumb rarity={latest.rarity ?? 'M'} image={latest.image} />
           <span className="grow">
             <span className="row__name cut">{latest.name}</span>
             <span className="sub">

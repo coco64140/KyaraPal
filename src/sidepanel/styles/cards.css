@@ -52,7 +52,6 @@
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .inventory-card:hover, .deal-card:hover, .wishlist-card:hover {
-  border-color: var(--line2);
   background: var(--panel2);
   transform: translateY(-1px);
 }
@@ -65,12 +64,12 @@
 }
 
 /* Rarity Accents & Border Glow (synced with tokens.css) */
-.rarity-m { border-left: 3px solid var(--rarity-M); }
-.rarity-l { border-left: 3px solid var(--rarity-L); }
-.rarity-e { border-left: 3px solid var(--rarity-E); }
-.rarity-r { border-left: 3px solid var(--rarity-R); }
-.rarity-u { border-left: 3px solid var(--rarity-U); }
-.rarity-c { border-left: 3px solid var(--rarity-C); }
+.rarity-m { border-color: var(--rarity-M); }
+.rarity-l { border-color: var(--rarity-L); }
+.rarity-e { border-color: var(--rarity-E); }
+.rarity-r { border-color: var(--rarity-R); }
+.rarity-u { border-color: var(--rarity-U); }
+.rarity-c { border-color: var(--rarity-C); }
 
 .inventory-card.is-pinned {
   border-color: rgb(from var(--gold) r g b / 0.4);

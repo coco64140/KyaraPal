@@ -5,7 +5,7 @@ import type { CardPrices, CommandResponse } from '../../../src/types/messages';
 import type { Rarity } from '../../../src/types/kyara';
 import type { AccountSnapshot, CatalogCard, CatalogPayload } from '../shared/types';
 import { buildLotReport, carefulValue, lotVerdict, parseLot, type LotLine, type LotVerdict } from './lot-report';
-import { chakra, Dialog, num, pct, plural, RARITY_NAMES } from './ui';
+import { CardThumb, chakra, Dialog, num, pct, plural, RARITY_NAMES } from './ui';
 
 const VERDICT: Record<LotVerdict, { tone: string; text: string }> = {
   good: { tone: 'ok', text: 'Bonne affaire' },
@@ -120,12 +120,17 @@ export const LotModal: React.FC<{
                   return (
                     <tr key={i}>
                       <th scope="row">
+                        <div className="who">
+                        <CardThumb characterId={id} rarity={line.card.rarity} image={line.card.image} />
+                        <span className="grow">
                         {line.matches.length > 1 ? (
                           <select className="select" aria-label={`Carte pour ${line.query}`} value={id} onChange={(e) => choose(i, Number(e.target.value))}>
                             {line.matches.map((c) => <option key={c.id} value={c.id}>{name(c)}, {c.series}</option>)}
                           </select>
                         ) : name(line.card)}
                         {mine > 0 && <span className="sub">Déjà à toi : {num(mine)}</span>}
+                        </span>
+                        </div>
                       </th>
                       <td>
                         <input

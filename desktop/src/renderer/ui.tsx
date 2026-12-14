@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { MoreHorizontal, X } from 'lucide-react';
 import type { Rarity } from '../../../src/types/kyara';
 import { chakra, earned, num, plural } from '../shared/format';
@@ -49,6 +49,23 @@ export function Seg<T extends string>({ value, options, label, onChange }: {
   );
 }
 
+/** The app's mark, drawn like its icon. */
+export const Brand: React.FC<{ size: number }> = ({ size }) => (
+  <svg className="brand" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M16 1 31 16 16 31 1 16Z" fill="var(--brand)" />
+    <path d="M16 8.5 23.5 16 16 23.5 8.5 16Z" fill="#1a0508" />
+    <path d="M16 12 20 16 16 20 12 16Z" fill="var(--core)" />
+  </svg>
+);
+
+/** A large chakra amount: the figure leads, its unit stays small. */
+export const Amount: React.FC<{ value: number; isSigned?: boolean }> = ({ value, isSigned }) => (
+  <>
+    {isSigned && value > 0 && '+'}{num(value)}
+    <svg className="gem" viewBox="0 0 10 10" role="img" aria-label="chakra"><path d="M5 0 10 5 5 10 0 5Z" /></svg>
+  </>
+);
+
 export interface MenuItem {
   label: string;
   hint?: string;
@@ -57,7 +74,7 @@ export interface MenuItem {
 }
 
 /** Overflow menu. `onOpenChange` lets the shell hide native views, which always paint above the page. */
-export const Menu: React.FC<{ label: string; items: MenuItem[]; onOpenChange?: (open: boolean) => void }> = ({ label, items, onOpenChange }) => {
+export const Menu: React.FC<{ label: string; text?: string; items: MenuItem[]; onOpenChange?: (open: boolean) => void }> = ({ label, text, items, onOpenChange }) => {
   const [open, setOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
   const notifyRef = useRef(onOpenChange);
@@ -96,8 +113,9 @@ export const Menu: React.FC<{ label: string; items: MenuItem[]; onOpenChange?: (
 
   return (
     <div className="menu-host" ref={hostRef}>
-      <button type="button" className="icon" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <MoreHorizontal size={18} aria-hidden="true" />
+      <button type="button" className={text ? 'rail__item' : 'icon'} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <MoreHorizontal size={text ? 20 : 18} aria-hidden="true" />
+        {text}
       </button>
       {open && (
         <div className="menu" role="menu">
@@ -141,9 +159,35 @@ export const CardTile: React.FC<{
   return onClick ? <button type="button" {...props} onClick={onClick}>{body}</button> : <div {...props}>{body}</div>;
 };
 
+/** Card pictures by card number, loaded once by the app. */
+export const CardImages = createContext<ReadonlyMap<number, string>>(new Map());
+
+/** Small picture of a card named in a list; its rarity stands in while the picture is unknown. */
+export const CardThumb: React.FC<{ characterId?: number; rarity: string; image?: string | null }> = ({ characterId, rarity, image }) => {
+  const known = useContext(CardImages).get(Number(characterId));
+  const src = image || known;
+  return (
+    <span className="thumb" data-rarity={rarity} aria-hidden="true">
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : rarity}
+    </span>
+  );
+};
+
 /** Card name in a table, opening its sheet. */
 export const CardLink: React.FC<{ card: InspectableCard; onInspectCard: (card: InspectableCard) => void }> = ({ card, onInspectCard }) => (
   <button type="button" className="rarity" data-rarity={card.rarity} title="Voir la fiche de la carte" onClick={() => onInspectCard(card)}>{card.name}</button>
+);
+
+/** First cell of a row about a card: picture, name, then what matters about it here. */
+export const CardCell: React.FC<{
+  card: InspectableCard;
+  onInspectCard: (card: InspectableCard) => void;
+  children?: React.ReactNode;
+}> = ({ card, onInspectCard, children }) => (
+  <div className="who">
+    <CardThumb characterId={card.characterId} rarity={card.rarity} image={card.image} />
+    <span className="grow"><CardLink card={card} onInspectCard={onInspectCard} />{children}</span>
+  </div>
 );
 
 /** Modal frame shared by every dialog: backdrop, focus trap, Escape, title and close button. */

@@ -32,8 +32,8 @@ import { DiscordModal } from './DiscordModal';
 import { TelegramModal } from './TelegramModal';
 import { MobileTransferModal } from './MobileTransferModal';
 import { QuickGuideModal } from './QuickGuideModal';
-import { MAIN_TABS, Topbar, type MainTab } from './Topbar';
-import { toInspectable } from './ui';
+import { MAIN_TABS, Rail, Topbar, type MainTab } from './Topbar';
+import { CardImages, toInspectable, type MenuItem } from './ui';
 import { PreferencesModal } from './PreferencesModal';
 import { AddAccountModal, DeleteAccountModal, RenameAccountModal } from './AccountModals';
 import { OnboardingHero } from './OnboardingHero';
@@ -156,6 +156,15 @@ export const App: React.FC = () => {
   }, []);
 
   const loadCatalog = useCallback(() => window.kyaraDesktop.getCatalog(), []);
+
+  const [cardImages, setCardImages] = useState<ReadonlyMap<number, string>>(new Map());
+  const hasSynced = Boolean(data?.accounts.some((a) => a.dashboard?.authenticated));
+  useEffect(() => {
+    if (!hasSynced) return;
+    void loadCatalog()
+      .then((c) => setCardImages(new Map(c.items.flatMap((card) => (card.image ? [[Number(card.id), card.image] as const] : [])))))
+      .catch(() => {});
+  }, [hasSynced, loadCatalog]);
 
   const closeSettings = useCallback(() => setSettingsSection(null), []);
 
@@ -337,16 +346,40 @@ export const App: React.FC = () => {
     );
   }
 
+  const isSiteOpen = Boolean(selected && selected.account.mode !== 'silent');
+  const menuItems: MenuItem[] = [
+    {
+      label: 'Thème',
+      hint: theme === 'light' ? 'Clair' : 'Sombre',
+      run: () => void window.kyaraDesktop.updateConfig({ theme: theme === 'light' ? 'dark' : 'light' })
+    },
+    ...(isFirstTimeOnboarding ? [] : [
+      { label: 'Fenêtre compacte', hint: 'Ctrl M', run: () => void window.kyaraDesktop.setMiniMode(true) }
+    ]),
+    { label: 'Son des tirages rares', hint: soundEnabled ? 'Oui' : 'Non', run: toggleSound },
+    { label: 'Aide', run: () => setShowGuideModal(true) },
+    { label: 'Préférences', run: () => setShowPrefsModal(true) }
+  ];
+
   return (
+    <CardImages value={cardImages}>
     <div className="shell">
-      <Topbar
-        activeTab={activeTab}
+      {!isFirstTimeOnboarding && (
+        <Rail
+          activeTab={activeTab}
+          pendingApprovals={listApprovals(data.accounts).pending.length}
+          menuItems={menuItems}
+          onTabChange={goToTab}
+          onMenuOpenChange={setMenuOpen}
+        />
+      )}
+      <div className="shell__page">
+      {(!isSiteOpen || isFirstTimeOnboarding) && <Topbar
+        title={MAIN_TABS.find(([id]) => id === activeTab)![1]}
         accountsCount={data.accounts.length}
         activeCount={activeCount}
-        pendingApprovals={listApprovals(data.accounts).pending.length}
         isOnboarding={isFirstTimeOnboarding}
         updater={updater}
-        onTabChange={goToTab}
         onToggleAll={() => void (activeCount > 0 ? window.kyaraDesktop.pauseAllAccounts() : window.kyaraDesktop.resumeAllAccounts())}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
         onMenuOpenChange={setMenuOpen}
@@ -354,23 +387,11 @@ export const App: React.FC = () => {
           setDismissedVersion(null);
           setUpdateModalOpen(true);
         }}
-        menuItems={[
-          {
-            label: 'Thème',
-            hint: theme === 'light' ? 'Clair' : 'Sombre',
-            run: () => void window.kyaraDesktop.updateConfig({ theme: theme === 'light' ? 'dark' : 'light' })
-          },
-          ...(isFirstTimeOnboarding ? [] : [
-            { label: 'Fenêtre compacte', hint: 'Ctrl M', run: () => void window.kyaraDesktop.setMiniMode(true) }
-          ]),
-          { label: 'Son des tirages rares', hint: soundEnabled ? 'Oui' : 'Non', run: toggleSound },
-          { label: 'Aide', run: () => setShowGuideModal(true) },
-          { label: 'Préférences', run: () => setShowPrefsModal(true) }
-        ]}
-      />
+        menuItems={menuItems}
+      />}
 
       <main id="main-panel" className="shell__main">
-        {selected && selected.account.mode !== 'silent' ? (
+        {selected && isSiteOpen ? (
           <HybridViewport
             accounts={data.accounts}
             snapshot={selected}
@@ -481,6 +502,7 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+      </div>
 
       {showAddModal && (
         <AddAccountModal
@@ -609,5 +631,6 @@ export const App: React.FC = () => {
         onInspectCard={setInspectedCard}
       />
     </div>
+    </CardImages>
   );
 };

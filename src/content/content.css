@@ -11,9 +11,9 @@
   padding: 6px 8px;
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  background: #212226;
+  background: #201b1c;
   border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #ececee;
+  color: #f3eeed;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 12px;
   line-height: 1.25;
@@ -69,9 +69,9 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #212226;
+  background: #201b1c;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #b3b5bc;
+  color: #c2b7b6;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,19 +91,19 @@
 }
 
 .km-hud__seal:hover {
-  border-color: #ececee;
+  border-color: #f3eeed;
   color: #fff;
 }
 
 .km-hud__seal:focus-visible {
-  outline: 2px solid #7da4ff;
+  outline: 2px solid #f3eeed;
   outline-offset: 2px;
 }
 
 .km-hud__seal.is-on {
   background: rgba(92, 184, 127, 0.16);
   border-color: rgba(92, 184, 127, 0.65);
-  color: #5cb87f;
+  color: #63bd85;
 }
 
 .km-hud__seal.has-update::after {
@@ -114,8 +114,8 @@
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: #ececee;
-  border: 2px solid #1b1c1f;
+  background: #f3eeed;
+  border: 2px solid #191516;
 }
 
 .km-hud__info {
@@ -136,7 +136,7 @@
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-weight: 800;
   font-size: 10px;
-  color: #ececee;
+  color: #f3eeed;
 }
 
 .km-hud__status-pill {
@@ -146,20 +146,20 @@
   padding: 1px 5px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.06);
-  color: #8f929b;
+  color: #a09493;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .km-hud__status-pill.is-on {
   background: rgba(92, 184, 127, 0.16);
-  color: #5cb87f;
+  color: #63bd85;
   border-color: rgba(92, 184, 127, 0.45);
 }
 
 .km-hud__meta {
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 10.5px;
-  color: #b3b5bc;
+  color: #c2b7b6;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -169,7 +169,7 @@
 .km-hud__sep {
   width: 1px;
   height: 24px;
-  background: #3b3e45;
+  background: #4c4243;
   flex-shrink: 0;
 }
 
@@ -183,7 +183,7 @@
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
-  color: #ececee;
+  color: #f3eeed;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 10.5px;
   font-weight: 600;
@@ -210,35 +210,35 @@
 }
 
 .km-hud__btn:focus-visible {
-  outline: 2px solid #7da4ff;
+  outline: 2px solid #f3eeed;
   outline-offset: 2px;
 }
 
 .km-hud__btn--toggle.is-on {
   background: rgba(92, 184, 127, 0.16);
   border-color: rgba(92, 184, 127, 0.52);
-  color: #5cb87f;
+  color: #63bd85;
 }
 
 .km-hud__btn--primary {
-  background: #7da4ff;
-  border-color: #7da4ff;
-  color: #0e1730;
+  background: #f3eeed;
+  border-color: #f3eeed;
+  color: #1d1718;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-weight: 800;
   padding: 0 11px;
 }
 
 .km-hud__btn--primary:hover:not(:disabled) {
-  background: #93b4ff;
-  border-color: #93b4ff;
+  background: #ddd4d3;
+  border-color: #ddd4d3;
 }
 
 .km-hud__btn--icon {
   width: 28px;
   padding: 0;
   font-size: 13px;
-  color: #8f929b;
+  color: #a09493;
 }
 
 .km-hud__btn--icon:hover:not(:disabled) {
@@ -257,7 +257,7 @@
   padding: 12px;
   background: rgba(8, 7, 12, 0.78);
   overscroll-behavior: contain;
-  color: #ececee;
+  color: #f3eeed;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 12px;
   opacity: 1;
@@ -280,8 +280,8 @@
   gap: 12px;
   padding: 22px 18px 18px;
   border-radius: 16px;
-  background: #212226;
-  border: 1px solid #3b3e45;
+  background: #201b1c;
+  border: 1px solid #4c4243;
   translate: 0 0;
   transition: translate 0.22s ease-out, opacity 0.22s ease-out;
 }
@@ -295,11 +295,11 @@
   border-radius: 6px;
   background: rgba(224, 166, 74, 0.12);
   border: 1px solid rgba(224, 166, 74, 0.45);
-  color: #e0a64a;
+  color: #e5ac51;
 }
 .km-update-toast__copy { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .km-update-toast__title { margin: 0; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 800; line-height: 1.3; color: #ffffff; }
-.km-update-toast__desc { margin: 0; font-size: 12px; color: #b3b5bc; line-height: 1.45; }
+.km-update-toast__desc { margin: 0; font-size: 12px; color: #c2b7b6; line-height: 1.45; }
 .km-update-toast__progress {
   appearance: none;
   border: 0 solid;
@@ -313,8 +313,8 @@
   --km-toast-progress-dur: 1.25s;
 }
 .km-update-toast__progress::-webkit-progress-bar { background: transparent; }
-.km-update-toast__progress::-webkit-progress-value { background: #7da4ff; border-radius: 999px; }
-.km-update-toast__progress::-moz-progress-bar { background: #7da4ff; border-radius: 999px; }
+.km-update-toast__progress::-webkit-progress-value { background: #f3eeed; border-radius: 999px; }
+.km-update-toast__progress::-moz-progress-bar { background: #f3eeed; border-radius: 999px; }
 .km-update-toast__progress:indeterminate::-webkit-progress-value { animation: km-toast-progress var(--km-toast-progress-dur) infinite ease-in-out; }
 .km-update-toast__progress:indeterminate::-moz-progress-bar { animation: km-toast-progress var(--km-toast-progress-dur) infinite ease-in-out; }
 @keyframes km-toast-progress {
@@ -342,25 +342,25 @@
   pointer-events: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(20, 19, 26, 0.9);
-  color: #c9cbd1;
+  color: #d8cfce;
 }
 
 .km-inpage-badge--wish {
   background: rgba(224, 166, 74, 0.16);
   border-color: rgba(224, 166, 74, 0.55);
-  color: #e0a64a;
+  color: #e5ac51;
 }
 
 .km-inpage-badge--missing {
   background: rgba(236, 236, 238, 0.16);
   border-color: rgba(236, 236, 238, 0.5);
-  color: #ececee;
+  color: #f3eeed;
 }
 
 .km-inpage-badge--owned {
   background: rgba(92, 184, 127, 0.14);
   border-color: rgba(92, 184, 127, 0.45);
-  color: #5cb87f;
+  color: #63bd85;
 }
 
 /* In-page Cockpit Overlay */
@@ -395,7 +395,7 @@
   height: min(860px, calc(100vh - 32px));
   border-radius: 16px;
   border: 1px solid rgba(236, 236, 238, 0.35);
-  background: #1b1c1f;
+  background: #191516;
   overflow: hidden;
   translate: 0 0;
   transition: translate 0.2s ease-out;

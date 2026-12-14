@@ -3,7 +3,7 @@ import type { AccountSnapshot } from '../shared/types';
 import { groupAgenda, listAgenda, type AgendaKind } from './agenda-report';
 import type { InspectableCard } from './CardSheet';
 import { formatNextPackCountdown } from './dashboard-metrics';
-import { CardLink, clock, Seg } from './ui';
+import { CardLink, CardThumb, clock, Seg } from './ui';
 
 type AgendaFilter = 'ALL' | AgendaKind;
 
@@ -58,9 +58,12 @@ export const AgendaPanel: React.FC<{
                 <li key={e.key} className={`log ${isMulti ? '' : 'log--single'}`}>
                   <span className="mut">{e.at > now ? clock(e.at) : ''}</span>
                   {isMulti && <span className="cut" title={e.accountName}>{e.accountName}</span>}
-                  <span>
+                  <span className="who">
+                    {e.card && <CardThumb characterId={e.card.characterId} rarity={e.card.rarity} />}
+                    <span>
                     {e.title}{e.card && <> : <CardLink card={e.card} onInspectCard={onInspectCard} /></>}
                     <span className={`sub agenda__detail ${e.needsPlayer ? 'warn' : ''}`}>{e.detail}</span>
+                    </span>
                   </span>
                   {e.needsPlayer
                     ? <button type="button" className="btn btn--primary" aria-label={`Choisir le bonus de l'Avent sur ${e.accountName}`} onClick={() => onOpenAdvent(e.accountId)}>Choisir</button>

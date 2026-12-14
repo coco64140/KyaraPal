@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus } from '../shared/types';
-import { chakra, clock, num, plural, Switch } from './ui';
+import { Rarities } from './AccountSettings';
+import { CardThumb, chakra, clock, num, plural, Switch } from './ui';
 
 interface AutoTradeBarProps {
   accounts: AccountSnapshot[];
@@ -24,10 +25,6 @@ export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, st
   const last24h = status?.cardsTransferred24h ?? 0;
   const perRarity = Object.entries(status?.rarityCounts || {}).filter(([, count]) => count > 0);
 
-  const toggleRarity = (r: string) => {
-    const next = rarities.includes(r) ? rarities.filter((x) => x !== r) : [...rarities, r];
-    if (next.length > 0) onUpdateConfig({ rarities: next });
-  };
   const toggle = (panel: 'options' | 'history') => setOpen((cur) => (cur === panel ? null : panel));
 
   return (
@@ -87,11 +84,7 @@ export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, st
           </label>
           <div className="trade__field">
             <span>Raretés échangées</span>
-            <div className="seg" role="group" aria-label="Raretés échangées">
-              {ALL_RARITIES.map((r) => (
-                <button key={r} type="button" aria-pressed={rarities.includes(r)} onClick={() => toggleRarity(r)}>{r}</button>
-              ))}
-            </div>
+            <Rarities label="Raretés échangées" allowed="CUREML" value={rarities} onChange={(next) => next.length > 0 && onUpdateConfig({ rarities: next })} />
           </div>
         </div>
       )}
@@ -108,7 +101,7 @@ export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, st
           </p>
           {(status?.recentHistory ?? []).slice(0, 30).map((item) => (
             <div key={item.id} className="trade__row" data-rarity={item.cardRarity}>
-              <span className="rarity">{item.cardRarity}</span>
+              <CardThumb characterId={item.cardId} rarity={item.cardRarity} />
               <span className="cut">{item.cardName}{item.kind === 'swap' && ` contre ${item.receivedCardName}`}</span>
               <span className="cut mut">
                 {item.fromAccountName} vers {item.toAccountName}{item.kind === 'gift' && `, don à ${item.counterChakra} ◆`}

@@ -65,7 +65,7 @@ test("un réglage changé dans la page d'un thème est enregistré aussitôt", a
   await expect(shell.getByRole('switch', { name: 'Vente automatique' })).not.toBeChecked();
 });
 
-test('le site prend toute la largeur et les outils se placent à côté, au thème de la fenêtre', async () => {
+test('le site prend toute la largeur à droite du rail et les outils se placent à côté, au thème de la fenêtre', async () => {
   const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? 'dark');
   const views = () =>
     run.app.evaluate(({ BrowserWindow }) =>
@@ -74,7 +74,7 @@ test('le site prend toute la largeur et les outils se placent à côté, au thè
         .map((v) => ({ ...v.getBounds(), url: (v as Electron.WebContentsView).webContents?.getURL() ?? '' }))
     );
   const site = async () => (await views()).find((v) => v.url.includes('kyara.games'));
-  const width = await shell.evaluate(() => window.innerWidth);
+  const width = await shell.evaluate(() => window.innerWidth - document.querySelector('.rail')!.getBoundingClientRect().width);
 
   await shell.getByRole('button', { name: 'Ouvrir Kyara' }).click();
   await expect.poll(async () => (await site())?.width).toBe(width);

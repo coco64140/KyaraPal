@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { CardThumb } from './ui';
 import type { AccountSnapshot, StoredBestPull } from '../shared/types';
 import type { InspectableCard } from './CardSheet';
 import { playDropChime } from './sound-fx';
@@ -148,7 +149,7 @@ export const DropToastHost: React.FC<DropToastHostProps> = ({
               dismiss(drop.key);
             }}
           >
-            <span className="thumb">{drop.card.image ? <img src={drop.card.image} alt="" /> : drop.rarity}</span>
+            <CardThumb characterId={drop.card.characterId} rarity={drop.rarity} image={drop.card.image} />
             <span className="grow">
               <span className="row__name cut">{drop.card.name}</span>
               <span className="sub">

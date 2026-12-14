@@ -10,7 +10,7 @@ import { goalLabel } from './goals-report';
 import { chakra, clock, earned, Menu, num, pct, plural, Switch } from './ui';
 import { useLiveCountdown } from './useGameFeel';
 
-const THEME_ICONS: Record<SettingsSection, LucideIcon> = {
+export const THEME_ICONS: Record<SettingsSection, LucideIcon> = {
   boosters: Package, sell: Tag, recycle: Recycle, buy: ShoppingCart, games: Gamepad2, general: Settings
 };
 

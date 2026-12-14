@@ -4,7 +4,7 @@ import type { JournalItem } from '../../../src/types/journal';
 import { classifyActivityHighlight, type ActivityHighlight } from './activity-highlights';
 import type { InspectableCard } from './CardSheet';
 import { buildEconomyReport } from './economy-analytics';
-import { CardTile, chakra, clock, earned, num, pct, plural, Seg, toInspectable } from './ui';
+import { Amount, CardTile, chakra, clock, earned, num, pct, plural, Seg, toInspectable } from './ui';
 
 export type ActivityView = 'journal' | 'cards';
 type JournalFilter = 'ALL' | 'drop' | 'sale';
@@ -148,7 +148,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
       <aside className="detail scroll" aria-label="Gains">
         <section>
           <h2>Dernières 24 heures</h2>
-          <p className="total">{chakra(report.last24hTotal)} <span className="total__net">(net : {chakra(report.last24hTotal - report.last24hSpent)})</span></p>
+          <p className="total"><Amount value={report.last24hTotal} /> <span className="total__net">(net : {chakra(report.last24hTotal - report.last24hSpent)})</span></p>
           <p>{report.chakraPerHour > 0 ? `${chakra(report.chakraPerHour)} par heure active` : 'Aucun gain enregistré'}</p>
           <p className="sub">Net : après les achats de cartes. Les frais de vente sont déjà retirés des deux montants.</p>
         </section>

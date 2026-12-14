@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import type { AccountSnapshot } from '../shared/types';
 import { buildDealsReport, tradingDay, type DealRow, type DealStatus } from './deals-report';
 import type { InspectableCard } from './CardSheet';
+import { DAILY_FLOOR, DAILY_GOAL } from '../../../src/lib/analytics/trading';
 import { DAILY_MAX_LABEL, NumberField, RATE_LABEL, RISKY_HINT, RISKY_LABEL, STAKE_LABEL, TRADING_HINT, TRADING_LABEL } from './AccountSettings';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
-import { CardLink, chakra, num, plural, RARITY_NAMES, Seg, Switch } from './ui';
+import { Amount, CardCell, chakra, num, plural, RARITY_NAMES, Seg, Switch } from './ui';
 
 type DealFilter = 'ALL' | 'open' | 'sold';
 
@@ -34,6 +35,7 @@ export const DealsPanel: React.FC<{
   const isMulti = accounts.length >= 2;
   const s = normalizeSettings(snap.settings);
   const today = tradingDay(snap);
+  const onDay = (n: number) => Math.max(0, Math.min(100, (n / s.tradingDailyMax!) * 100));
   const isGoalFirst = Boolean(s.goal && s.goal.kind !== 'chakra');
   const toggle = (key: 'autoMarketEnabled' | 'tradingEnabled', label: string, hint: string) => (
     <section>
@@ -55,6 +57,12 @@ export const DealsPanel: React.FC<{
   return (
     <div className="view view--side">
       <div className="pane scroll">
+        <dl className="figures">
+          <div><dt>{report.sold > 0 ? `Gain réel sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}` : 'Gain réel'}</dt><dd className={tone(report.gain)}><Amount value={report.gain} isSigned /></dd></div>
+          <div><dt>Chakra immobilisé</dt><dd><Amount value={report.tied} /></dd></div>
+          <div><dt>Cartes à vendre</dt><dd>{num(report.open)}</dd></div>
+          <div><dt>Trades perdants</dt><dd className={report.losses > 0 ? 'err' : undefined}>{num(report.losses)}</dd></div>
+        </dl>
         <div className="sechead">
           <Seg label="Trades affichés" value={filter} options={[['ALL', 'Tous'], ['open', 'En cours'], ['sold', 'Vendus']]} onChange={setFilter} />
           <div className="tools">
@@ -82,8 +90,9 @@ export const DealsPanel: React.FC<{
               {rows.slice(0, 200).map((row) => (
                 <tr key={`${row.accountName}-${row.id}`}>
                   <th scope="row">
-                    <CardLink card={{ characterId: row.characterId, name: row.name, rarity: row.rarity ?? 'C' }} onInspectCard={onInspectCard} />
-                    <span className="sub">{row.isRisky && 'Trade risqué, '}{row.isLone ? 'Mise en vente' : 'Rachetée'} le {day(row.at)}{isMulti && `, ${row.accountName}`}</span>
+                    <CardCell card={{ characterId: row.characterId, name: row.name, rarity: row.rarity ?? 'C' }} onInspectCard={onInspectCard}>
+                      <span className="sub">{row.isLone ? 'Mise en vente' : 'Rachetée'} le {day(row.at)}{row.isRisky && ', trade risqué'}{isMulti && `, ${row.accountName}`}</span>
+                    </CardCell>
                   </th>
                   <td>
                     {STATUS[row.status]}
@@ -112,16 +121,12 @@ export const DealsPanel: React.FC<{
         {s.tradingEnabled && (
           <>
             <section>
-              <h2>{STAKE_LABEL}</h2>
-              <NumberField label={STAKE_LABEL} value={s.tradingMaxStake!} min={1} max={50_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingMaxStake: n })} />
-            </section>
-            <section>
-              <h2>{RATE_LABEL}</h2>
-              <NumberField label={RATE_LABEL} value={s.tradingMinRate!} min={1} max={500} unit="%" onSave={(n) => onPatch(snap.account.id, { tradingMinRate: n })} />
-            </section>
-            <section>
-              <h2>{DAILY_MAX_LABEL}</h2>
-              <NumberField label={DAILY_MAX_LABEL} value={s.tradingDailyMax!} min={1} max={100_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingDailyMax: n })} />
+              <div className="opt"><h2>{STAKE_LABEL}</h2>
+              <NumberField label={STAKE_LABEL} value={s.tradingMaxStake!} min={1} max={50_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingMaxStake: n })} /></div>
+              <div className="opt"><h2>{RATE_LABEL}</h2>
+              <NumberField label={RATE_LABEL} value={s.tradingMinRate!} min={1} max={500} unit="%" onSave={(n) => onPatch(snap.account.id, { tradingMinRate: n })} /></div>
+              <div className="opt"><h2>{DAILY_MAX_LABEL}</h2>
+              <NumberField label={DAILY_MAX_LABEL} value={s.tradingDailyMax!} min={1} max={100_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingDailyMax: n })} /></div>
               {today.warning && <p className="sub warn">{today.warning} Il se change dans À valider.</p>}
               {s.askBeforeBuyAbove! > 0 && s.askBeforeBuyAbove! < s.tradingMaxStake! && <p className="sub">Au-dessus de {chakra(s.askBeforeBuyAbove!)}, le pilote te demande d'abord ton accord.</p>}
             </section>
@@ -130,23 +135,16 @@ export const DealsPanel: React.FC<{
         {(s.tradingEnabled || s.autoMarketEnabled) && (
           <section>
             <h2>Gain prévu aujourd'hui</h2>
-            <p className={`total ${tone(today.gain) ?? ''}`}>{signed(today.gain)}</p>
+            <p className={`total ${tone(today.gain) ?? ''}`}><Amount value={today.gain} isSigned /></p>
+            {s.tradingEnabled && (
+              <div className="day__bar" aria-hidden="true">
+                <span className="prog prog--big"><i style={{ width: `${onDay(today.gain)}%` }} /></span>
+                {[DAILY_FLOOR, DAILY_GOAL].filter((n) => n < s.tradingDailyMax!).map((n) => <b key={n} style={{ left: `${onDay(n)}%` }} />)}
+              </div>
+            )}
             <p>{today.status[0].toUpperCase() + today.status.slice(1)}</p>
           </section>
         )}
-        <section>
-          <h2>Gain réel</h2>
-          <p className={`total ${tone(report.gain) ?? ''}`}>{signed(report.gain)}</p>
-          <p>{report.sold > 0 ? `Sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}, frais de vente déduits` : 'Aucune carte revendue pour le moment'}</p>
-        </section>
-        <section>
-          <h2>Bilan</h2>
-          <dl className="facts">
-            <dt>Chakra immobilisé</dt><dd>{chakra(report.tied)}</dd>
-            <dt>Cartes à vendre</dt><dd>{num(report.open)}</dd>
-            <dt>Trades perdants</dt><dd className={report.losses > 0 ? 'err' : undefined}>{num(report.losses)}</dd>
-          </dl>
-        </section>
         {report.byRarity.length > 0 && (
           <section>
             <h2>Gain par rareté</h2>

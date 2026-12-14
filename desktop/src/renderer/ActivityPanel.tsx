@@ -4,7 +4,7 @@ import type { JournalItem } from '../../../src/types/journal';
 import { classifyActivityHighlight, type ActivityHighlight } from './activity-highlights';
 import type { InspectableCard } from './CardSheet';
 import { buildEconomyReport } from './economy-analytics';
-import { CardTile, chakra, clock, num, pct, plural, Seg, toInspectable } from './ui';
+import { CardTile, chakra, clock, earned, num, pct, plural, Seg, toInspectable } from './ui';
 
 export type ActivityView = 'journal' | 'cards';
 type JournalFilter = 'ALL' | 'drop' | 'sale';
@@ -148,8 +148,9 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
       <aside className="detail scroll" aria-label="Gains">
         <section>
           <h2>Dernières 24 heures</h2>
-          <p className="total">{chakra(report.last24hTotal)}</p>
+          <p className="total">{chakra(report.last24hTotal)} <span className="total__net">(net : {chakra(report.last24hTotal - report.last24hSpent)})</span></p>
           <p>{report.chakraPerHour > 0 ? `${chakra(report.chakraPerHour)} par heure active` : 'Aucun gain enregistré'}</p>
+          <p className="sub">Net : après les achats de cartes. Les frais de vente sont déjà retirés des deux montants.</p>
         </section>
         <div>
           <div className="chart" role="img" aria-label={`Gains par heure, au plus ${num(report.maxHourlyTotal)} chakra`}>
@@ -167,8 +168,10 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
         <section>
           <h2>Depuis le début</h2>
           <dl className="facts">
+            <dt>Gagné</dt><dd>{earned(report.totalGenerated, report.totalSpent)}</dd>
             <dt>Ventes</dt><dd>{chakra(report.totalSalesChakra)}</dd>
             <dt>Recyclage</dt><dd>{chakra(report.totalRecycleChakra)}</dd>
+            <dt>Achats de cartes</dt><dd>{chakra(-report.totalSpent)}</dd>
             <dt>Cartes vendues</dt><dd>{num(report.totalCardsSold)}</dd>
             <dt>Cartes recyclées</dt><dd>{num(report.totalCardsRecycled)}</dd>
             <dt>Boosters ouverts</dt><dd>{num(report.totalBoostersOpened)}</dd>
@@ -186,7 +189,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
                 <React.Fragment key={row.accountId}>
                   <dt className="cut">{row.accountName}</dt>
                   <dd title={`Ventes ${num(row.salesChakra)}, recyclage ${num(row.recycleChakra)}, ${num(row.boostersOpened)} boosters`}>
-                    {chakra(row.totalGenerated)}
+                    {earned(row.totalGenerated, row.spent)}
                   </dd>
                 </React.Fragment>
               ))}

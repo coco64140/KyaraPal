@@ -41,7 +41,9 @@ describe('buildEconomyReport', () => {
   it('merges cumulative Chakra, 24h hourly buckets, and Hall of Fame across accounts', () => {
     const now = Date.UTC(2026, 10, 30, 10, 15, 0);
     const hourTs = Math.floor((now - 2 * 3_600_000) / 3_600_000) * 3_600_000;
-    const report = buildEconomyReport([makeAcc('a1', 'Main', hourTs), makeAcc('a2', 'Smurf', hourTs)], now);
+    const report = buildEconomyReport([{ ...makeAcc('a1', 'Main', hourTs), spent: { total: 900, last24h: 500 } }, makeAcc('a2', 'Smurf', hourTs)], now);
+
+    expect([report.totalSpent, report.last24hSpent]).toEqual([900, 500]);
 
     expect(report.totalGenerated).toBe(2400);
     expect(report.totalSalesChakra).toBe(2000);

@@ -23,6 +23,7 @@ import { ApprovalsPanel } from './ApprovalsPanel';
 import { listApprovals } from './approvals-report';
 import { AgendaPanel } from './AgendaPanel';
 import { GoalsPanel } from './GoalsPanel';
+import { LotModal } from './LotModal';
 import { useAwayReport } from './useAwayReport';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
@@ -95,6 +96,7 @@ export const App: React.FC = () => {
   const [showTelegramModal, setShowTelegramModal] = useState(false);
   const [showMobileTransferModal, setShowMobileTransferModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showLotModal, setShowLotModal] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
@@ -152,6 +154,8 @@ export const App: React.FC = () => {
   const patchSettings = useCallback((id: string, patch: Record<string, unknown>) => {
     void window.kyaraDesktop.patchAccountSettings(id, patch);
   }, []);
+
+  const loadCatalog = useCallback(() => window.kyaraDesktop.getCatalog(), []);
 
   const closeSettings = useCallback(() => setSettingsSection(null), []);
 
@@ -259,6 +263,7 @@ export const App: React.FC = () => {
       onRunAutoTrades: () => void window.kyaraDesktop.runAutoTrades(),
       onOpenPreferences: () => setShowPrefsModal(true),
       onOpenDiscord: () => setShowDiscordModal(true),
+      onOpenLot: () => setShowLotModal(true),
       onAddAccount: () => setShowAddModal(true),
       onCheckUpdates: () => {
         setDismissedVersion(null);
@@ -296,6 +301,7 @@ export const App: React.FC = () => {
     showTelegramModal ||
     showMobileTransferModal ||
     showGuideModal ||
+    showLotModal ||
     menuOpen ||
     showCommandPalette ||
     Boolean(inspectedCard) ||
@@ -438,7 +444,7 @@ export const App: React.FC = () => {
             onInspectCard={setInspectedCard}
           />
         ) : activeTab === 'deals' ? (
-          <DealsPanel accounts={data.accounts} onInspectCard={setInspectedCard} />
+          <DealsPanel accounts={data.accounts} onInspectCard={setInspectedCard} onOpenLot={() => setShowLotModal(true)} />
         ) : activeTab === 'agenda' ? (
           <AgendaPanel accounts={data.accounts} onInspectCard={setInspectedCard} onOpenAdvent={openAdvent} />
         ) : activeTab === 'approvals' ? (
@@ -541,6 +547,9 @@ export const App: React.FC = () => {
           }}
           onClose={() => setShowPrefsModal(false)}
         />
+      )}
+      {showLotModal && selected && (
+        <LotModal accounts={data.accounts} accountId={selected.account.id} onLoadCatalog={loadCatalog} onClose={() => setShowLotModal(false)} />
       )}
       {showGuideModal && <QuickGuideModal onClose={() => setShowGuideModal(false)} />}
       {showDiscordModal && (

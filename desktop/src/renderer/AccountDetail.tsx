@@ -7,7 +7,7 @@ import type { AccountAction } from './account-actions';
 import type { SettingsSection } from './AccountSettings';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { goalLabel } from './goals-report';
-import { chakra, clock, Menu, num, pct, plural, Switch } from './ui';
+import { chakra, clock, earned, Menu, num, pct, plural, Switch } from './ui';
 import { useLiveCountdown } from './useGameFeel';
 
 const THEME_ICONS: Record<SettingsSection, LucideIcon> = {
@@ -157,7 +157,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
               {m.bonusPacks > 0 && <><dt>Boosters bonus</dt><dd>{m.bonusPacks}</dd></>}
               <dt>Album</dt><dd title={`${num(m.uniqueOwned)} cartes sur ${num(m.catalogSize)}`}>{pct(m.completionPct)}</dd>
               <dt>Tickets de jeu</dt><dd>{num(m.ticketsBalance)}</dd>
-              <dt>Chakra gagné</dt><dd>{chakra(m.chakraGenerated)}</dd>
+              <dt>Chakra gagné</dt><dd>{earned(m.chakraGenerated, snap.spent?.total ?? 0)}</dd>
             </dl>
           )}
         </>

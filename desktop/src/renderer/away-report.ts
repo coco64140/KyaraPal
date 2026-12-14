@@ -102,6 +102,10 @@ export function buildAwayReport(accounts: AccountSnapshot[], visit: Visit): Away
   };
 }
 
+/** The journal may miss older purchases, so the net gain is then the highest it can be. */
+export const awayGain = (r: AwayReport): string =>
+  r.gained > 0 || r.spent > 0 ? `${r.gained > 0 ? '+' : ''}${chakra(r.gained)} gagnés (net : ${chakra(r.gained - r.spent)}${r.partial ? ' au plus' : ''})` : 'Aucun chakra gagné';
+
 /** One short line per kind of event, without those that did not happen. */
 export const awayFigures = (r: AwayReport): string[] => ([
   [r.sold, plural(r.sold, 'carte vendue', 'cartes vendues')],

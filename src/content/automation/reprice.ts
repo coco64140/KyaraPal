@@ -6,7 +6,7 @@ import { appendJournal } from '../journal';
 import { mapLimit } from '../../lib/concurrency';
 import { computeLiveMarketDepth } from '../../lib/analytics/market-depth';
 import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS } from '../../lib/analytics/constants';
-import { isRecyclingWorthIt } from '../../lib/analytics/fees';
+import { computeListingFee, computeNetProceeds, isRecyclingWorthIt } from '../../lib/analytics/fees';
 import { nextRepriceCeiling, patienceMinutes, resolveSellProfile } from '../../lib/analytics/sell-profile';
 import type { CardLedger } from '../safety';
 import { recordUnsoldListing } from './flips';
@@ -15,12 +15,19 @@ import { isRarityAllowedForAutoSell } from '../../types/settings';
 
 const HINTS_KEY = 'kmRepriceHints';
 export const HINT_TTL_MS = 24 * 3600 * 1000;
+/** Failed tries are remembered longer than the price ceiling: two of them can be days apart. */
+const TRIES_TTL_MS = 14 * 24 * 3600 * 1000;
+const MAX_TRIES = 5;
+export const REST_MS = 7 * 24 * 3600 * 1000;
 
 /** After a listing stalls, the next listing of that card must start below this price. */
 export interface RepriceHint {
   ceiling: number;
+  /** Listings in a row without a buyer, and what they cost in fees. */
   steps: number;
+  fees?: number;
   at: number;
+  /** No new listing before this time. */
   evictedUntil?: number;
 }
 
@@ -28,7 +35,7 @@ export async function loadRepriceHints(now = Date.now()): Promise<Map<number, Re
   const stored = (await chrome.storage.local.get(HINTS_KEY)) as Record<string, Record<string, RepriceHint> | undefined>;
   const hints = new Map<number, RepriceHint>();
   for (const [id, hint] of Object.entries(stored[HINTS_KEY] || {})) {
-    if (hint && now - Number(hint.at) < HINT_TTL_MS && Number(hint.ceiling) > 0) hints.set(Number(id), hint);
+    if (hint && (now - Number(hint.at) < TRIES_TTL_MS || Number(hint.evictedUntil) > now) && Number(hint.ceiling) > 0) hints.set(Number(id), hint);
   }
   return hints;
 }
@@ -41,6 +48,32 @@ export async function saveRepriceHints(hints: Map<number, RepriceHint>): Promise
 export async function clearRepriceHint(characterId: number): Promise<void> {
   const hints = await loadRepriceHints();
   if (hints.delete(Number(characterId))) await saveRepriceHints(hints);
+}
+
+/**
+ * Adds one listing without a buyer. The card rests once the fees have eaten half of what selling would bring over
+ * recycling, or after MAX_TRIES listings: going on would only pay more fees.
+ */
+export function countUnsold(prev: RepriceHint | undefined, price: number, ceiling: number, recycleValue: number, now = Date.now()): RepriceHint & { isResting: boolean } {
+  const steps = (prev?.steps || 0) + 1;
+  const fees = (prev?.fees || 0) + computeListingFee(price);
+  const isResting = steps >= MAX_TRIES || (steps >= 2 && fees * 2 >= computeNetProceeds(price) - recycleValue);
+  return { ceiling, steps, fees, at: now, isResting };
+}
+
+/** Rests the card: its tries start again from zero afterwards. */
+async function rest(hints: Map<number, RepriceHint>, characterId: number, name: string, { steps, fees, ceiling, at }: RepriceHint): Promise<void> {
+  hints.set(characterId, { ceiling, steps: 0, fees: 0, at, evictedUntil: at + REST_MS });
+  await appendJournal('info', `${name} : plus d'annonce pendant 7 jours, ${steps} sans acheteur (${fees} ◆ de frais).`, { characterId });
+}
+
+/** A listing that reached its end while nobody was watching it. */
+export async function noteEndedListing(info: { characterId: number; name: string; price: number }, recycleValue: number): Promise<void> {
+  const hints = await loadRepriceHints();
+  const { isResting, ...hint } = countUnsold(hints.get(info.characterId), info.price, info.price, recycleValue);
+  if (isResting) await rest(hints, info.characterId, info.name, hint);
+  else hints.set(info.characterId, hint);
+  await saveRepriceHints(hints);
 }
 
 const listingCharacterId = (listing: ApiListing): number => Number(listing?.character?.id ?? listing?.characterId);
@@ -142,6 +175,9 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     listing: ApiListing;
     liveLowest: number | null;
     isEvicted: boolean;
+    canRecycle: boolean;
+    recycleValue: number;
+    name: string;
     profile: ReturnType<typeof resolveSellProfile>;
   }> = [];
 
@@ -150,9 +186,10 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     const liveLowest = res && res.status === 'fulfilled' ? res.value : null;
 
     const floor = resolveListingFloor(dup, rarity, profile);
+    const recycleValue = Number(dup?.recycleValue) || DEFAULT_RECYCLE_VALUES[rarity as Rarity] || 1;
     const canRecycle =
       !dup?.flip && profile.recycleStale && settings.autoRecycleEnabled && Boolean(rarity && recycleRarities.includes(rarity)) &&
-      isRecyclingWorthIt(floor, Number(dup?.recycleValue) || DEFAULT_RECYCLE_VALUES[rarity as Rarity], settings.autoSellMinNetOverRecycle);
+      isRecyclingWorthIt(floor, recycleValue, settings.autoSellMinNetOverRecycle);
     let isEvicted = false;
 
     // Eliminate the Floor Deadlock
@@ -184,7 +221,8 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
       }
     }
 
-    staleItems.push({ listing, liveLowest, isEvicted, profile });
+    const name = listing.name || listing.character?.name || dup?.name || `Carte #${characterId}`;
+    staleItems.push({ listing, liveLowest, isEvicted, canRecycle, recycleValue, name, profile });
   });
 
   if (!staleItems.length) return { cancelled: 0, chars };
@@ -210,7 +248,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
       failures.push(String(result.reason?.message || result.reason));
       continue;
     }
-    const { listing, liveLowest, isEvicted, profile } = result.value;
+    const { listing, liveLowest, isEvicted, canRecycle, recycleValue, name, profile } = result.value;
     const characterId = listingCharacterId(listing);
     book.listingCancelled(String(listing.id));
     state.previousActiveListings.delete(String(listing.id));
@@ -221,18 +259,18 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
       ceiling = Math.min(ceiling, Math.max(1, liveLowest - 1));
     }
 
-    const hintEntry: RepriceHint = {
-      ceiling,
-      steps: (hints.get(characterId)?.steps || 0) + 1,
-      at: now
-    };
+    cancelled += 1;
+    const { isResting, ...hintEntry } = countUnsold(hints.get(characterId), Number(listing.price), ceiling, recycleValue, now);
+    if (isResting && !canRecycle) {
+      await rest(hints, characterId, name, hintEntry);
+      continue;
+    }
     if (isEvicted) {
       hintEntry.evictedUntil = now + 2 * 3600 * 1000;
     } else {
       chars.add(characterId);
     }
     hints.set(characterId, hintEntry);
-    cancelled += 1;
   }
 
   if (cancelled) {

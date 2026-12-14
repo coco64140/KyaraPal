@@ -18,7 +18,11 @@ const Gain: React.FC<{ row: DealRow }> = ({ row }) => {
 };
 
 /** Every card bought for resale, from its purchase to what it really earned. */
-export const DealsPanel: React.FC<{ accounts: AccountSnapshot[]; onInspectCard: (card: InspectableCard) => void }> = ({ accounts, onInspectCard }) => {
+export const DealsPanel: React.FC<{
+  accounts: AccountSnapshot[];
+  onInspectCard: (card: InspectableCard) => void;
+  onOpenLot: () => void;
+}> = ({ accounts, onInspectCard, onOpenLot }) => {
   const [filter, setFilter] = useState<DealFilter>('ALL');
   const [accountId, setAccountId] = useState('ALL');
   const isMulti = accounts.length >= 2;
@@ -35,12 +39,15 @@ export const DealsPanel: React.FC<{ accounts: AccountSnapshot[]; onInspectCard: 
       <div className="pane scroll">
         <div className="sechead">
           <Seg label="Affaires affichées" value={filter} options={[['ALL', 'Toutes'], ['open', 'En cours'], ['sold', 'Vendues']]} onChange={setFilter} />
-          {isMulti && (
-            <select className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Filtrer par compte">
-              <option value="ALL">Tous les comptes</option>
-              {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}
-            </select>
-          )}
+          <div className="tools">
+            {isMulti && (
+              <select className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Filtrer par compte">
+                <option value="ALL">Tous les comptes</option>
+                {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}
+              </select>
+            )}
+            <button type="button" className="btn" onClick={onOpenLot}>Estimer un lot</button>
+          </div>
         </div>
         {rows.length === 0 ? (
           <p className="sub">

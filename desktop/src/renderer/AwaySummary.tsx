@@ -1,6 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { awayFigures, sinceLabel, type AwayReport } from './away-report';
+import { awayFigures, awayGain, sinceLabel, type AwayReport } from './away-report';
 import type { InspectableCard } from './CardSheet';
 import { CardTile, chakra, num, toInspectable } from './ui';
 
@@ -24,7 +24,7 @@ export const AwaySummary: React.FC<{
         </div>
         <button type="button" className="icon" aria-label="Fermer le résumé" title="Fermer" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </div>
-      <p className={`away__gain ${r.gained > 0 ? 'ok' : ''}`}>{r.gained > 0 ? `+${chakra(r.gained)} gagnés` : 'Aucun chakra gagné'}</p>
+      <p className={`away__gain ${r.gained > 0 ? 'ok' : ''}`}>{awayGain(r)}</p>
       {figures.length > 0 && <ul className="away__figures">{figures.map((text) => <li key={text}>{text}</li>)}</ul>}
       {r.pulls.length > 0 && (
         <div className="cards strip">

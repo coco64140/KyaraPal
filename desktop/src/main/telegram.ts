@@ -8,7 +8,8 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
-import { cardReply, findCards, matchesReply, RARITY, salesReply, stateReply, type CardPrice, type Reply } from './telegram-replies';
+import { cardReply, matchesReply, RARITY, salesReply, stateReply, type CardPrice, type Reply } from './telegram-replies';
+import { findCards } from '../renderer/card-report';
 
 const API = 'https://api.telegram.org';
 /** Telegram holds an empty request open this long, so an answer arrives at once. */

@@ -48,6 +48,7 @@ export interface BuildCommandItemsParams {
   onRunAutoTrades: () => void;
   onOpenPreferences: () => void;
   onOpenDiscord: () => void;
+  onOpenLot: () => void;
   onAddAccount: () => void;
   onCheckUpdates: () => void;
   onToggleSound: () => void;
@@ -174,6 +175,14 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
           run: params.onOpenAdvent
         }]
       : []),
+    {
+      id: 'act-lot',
+      group: 'Actions',
+      title: 'Estimer un lot',
+      subtitle: "Savoir si l'offre d'un joueur est rentable",
+      keywords: 'echange joueur rentable mediane reduction prix calcul',
+      run: params.onOpenLot
+    },
     {
       id: 'act-update',
       group: 'Actions',

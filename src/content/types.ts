@@ -63,6 +63,8 @@ export interface CumulativeStats {
   newCardsPulledCount: number;
   mythicsPulledCount: number;
   legendariesPulledCount: number;
+  /** Absent until the first purchase counted: earlier ones are only in `kmBuyHistory`. */
+  chakraSpent?: number;
   startedAt: number;
 }
 

@@ -5,6 +5,7 @@ import type { PriceInfo, PulledCard, StoredPull } from './types';
 import type { Rarity } from '../types/kyara';
 import { RARITY_PRICE_FLOORS } from '../lib/analytics/constants';
 import { computeNetProceeds } from '../lib/analytics/fees';
+import { totalSpent } from '../lib/analytics/spending';
 
 export const JOURNAL_MAX = 500;
 export const BUY_HISTORY_MAX = 500;
@@ -64,7 +65,10 @@ export const DEFAULT_CUMULATIVE_STATS: CumulativeStats = {
 export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = {}): Promise<CumulativeStats | null> {
   return navigator.locks.request('kyara-manager-metrics', async () => {
     try {
-      const { kmCumulativeStats } = (await chrome.storage.local.get('kmCumulativeStats')) as { kmCumulativeStats?: Partial<CumulativeStats> };
+      const { kmCumulativeStats, kmBuyHistory } = (await chrome.storage.local.get(['kmCumulativeStats', 'kmBuyHistory'])) as {
+        kmCumulativeStats?: Partial<CumulativeStats>;
+        kmBuyHistory?: unknown[];
+      };
       const current = { ...DEFAULT_CUMULATIVE_STATS, ...(kmCumulativeStats || {}) };
       const deltaSales = deltas.chakraFromSales || 0;
       const deltaRecycle = deltas.chakraFromRecycle || 0;
@@ -78,6 +82,7 @@ export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = 
         newCardsPulledCount: (current.newCardsPulledCount || 0) + (deltas.newCardsPulledCount || 0),
         mythicsPulledCount: (current.mythicsPulledCount || 0) + (deltas.mythicsPulledCount || 0),
         legendariesPulledCount: (current.legendariesPulledCount || 0) + (deltas.legendariesPulledCount || 0),
+        chakraSpent: totalSpent(kmCumulativeStats, kmBuyHistory) + (deltas.chakraSpent || 0),
         startedAt: current.startedAt || Date.now(),
         hourlyHistory
       };
@@ -93,6 +98,8 @@ export async function recordCumulativeMetric(deltas: Partial<CumulativeStats> = 
 export async function appendJournal(kind: string, text: string, details: unknown = null): Promise<void> {
   if (kind === 'error' || (kind === 'warn' && state.cycleProblem?.kind !== 'error')) state.cycleProblem = { kind, text };
   const d = details && typeof details === 'object' ? (details as Record<string, unknown>) : null;
+  // Before the purchase joins kmBuyHistory, which the counter starts from.
+  if (kind === 'buy' && !d?.dryRun && Number(d?.price) > 0) await recordCumulativeMetric({ chakraSpent: Number(d!.price) });
   await navigator.locks.request('kyara-manager-journal', async () => {
     try {
       const { kmJournal, kmBuyHistory } = (await chrome.storage.local.get(['kmJournal', 'kmBuyHistory'])) as {

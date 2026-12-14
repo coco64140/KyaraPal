@@ -59,8 +59,9 @@ function openDeal(deals: ResaleDeal[], characterId: number): ResaleDeal | undefi
 /**
  * A listing that ended without a buyer still cost its fee: it comes off the earnings, and off the gain of the
  * purchase it stood for. `kmRecordedSales` holds every listing already counted, sold or not.
+ * Returns false for a listing counted before.
  */
-export async function recordUnsoldListing(listingId: string, info: { characterId: number; price: number }): Promise<void> {
+export async function recordUnsoldListing(listingId: string, info: { characterId: number; price: number }): Promise<boolean> {
   const fee = computeListingFee(info.price);
   const isNew = await navigator.locks.request('kyara-manager-sales', async () => {
     const { kmRecordedSales } = (await chrome.storage.local.get('kmRecordedSales')) as { kmRecordedSales?: string[] };
@@ -69,13 +70,14 @@ export async function recordUnsoldListing(listingId: string, info: { characterId
     await chrome.storage.local.set({ kmRecordedSales: [listingId, ...seen].slice(0, 1000) });
     return true;
   });
-  if (!isNew || fee <= 0) return;
+  if (!isNew || fee <= 0) return isNew;
   await recordCumulativeMetric({ chakraFromSales: -fee });
-  if (!openDeal(await readDeals(), info.characterId)) return;
+  if (!openDeal(await readDeals(), info.characterId)) return true;
   await updateDeals((deals) => {
     const deal = openDeal(deals, info.characterId);
     return deals.map((d) => (d === deal ? { ...d, fees: (d.fees || 0) + fee } : d));
   });
+  return true;
 }
 
 /** One copy was sold: it closes the oldest purchase, and the copy left follows the normal rules again. */

@@ -4,11 +4,13 @@ import { t } from '../../../lib/i18n';
 
 export interface RoiDashboardCardProps {
   stats: CumulativeStats;
+  /** Chakra spent on cards since the counters started. */
+  spent: number;
   onResetRoi: () => void;
 }
 
 /** Cumulative ROI telemetry and 24h yield projection panel for the Cockpit sidebar. */
-export const RoiDashboardCard: React.FC<RoiDashboardCardProps> = ({ stats, onResetRoi }) => {
+export const RoiDashboardCard: React.FC<RoiDashboardCardProps> = ({ stats, spent, onResetRoi }) => {
   const totalRoiChakra = (stats.chakraFromSales || 0) + (stats.chakraFromRecycle || 0);
   const hourlyHistory = Array.isArray(stats.hourlyHistory) ? stats.hourlyHistory : [];
   const elapsedHours = Math.max(1, (Date.now() - (stats.startedAt || Date.now())) / 3600000);
@@ -26,7 +28,7 @@ export const RoiDashboardCard: React.FC<RoiDashboardCardProps> = ({ stats, onRes
   })();
 
   const roiBoxes = [
-    { cls: 'roi-stat-box--chakra', label: 'Chakra total généré', iconCls: 'roi-icon--gold', icon: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />, val: `+${new Intl.NumberFormat('fr-FR').format(totalRoiChakra)} ◆` },
+    { cls: 'roi-stat-box--chakra', label: 'Chakra total généré', iconCls: 'roi-icon--gold', icon: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />, val: `+${new Intl.NumberFormat('fr-FR').format(totalRoiChakra)} ◆`, sub: `net : ${new Intl.NumberFormat('fr-FR').format(totalRoiChakra - spent)} ◆ après achats` },
     { cls: '', label: 'Ventes marché', iconCls: 'roi-icon--acc', icon: <><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></>, val: `${stats.cardsSold || 0} vendue(s)`, sub: `+${stats.chakraFromSales || 0} ◆ net` },
     { cls: '', label: 'Recyclage', iconCls: 'roi-icon--ok', icon: <><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></>, val: `${stats.cardsRecycled || 0} recyclée(s)`, sub: `+${stats.chakraFromRecycle || 0} ◆` },
     { cls: '', label: 'Boosters & Tirages', iconCls: 'roi-icon--purple', icon: <><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /><line x1="10" y1="12" x2="14" y2="12" /></>, val: `${stats.boostersOpenedCount || 0} ouverts`, sub: `${(stats.mythicsPulledCount || 0) + (stats.legendariesPulledCount || 0)} L/M tirées` }

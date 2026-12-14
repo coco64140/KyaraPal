@@ -14,6 +14,10 @@ import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
 import { recordFlip } from './automation/flips';
+import { fetchLiveStats } from './automation/sell-live';
+import { runtimeCache } from './cache';
+import { DEFAULT_RECYCLE_VALUES } from '../lib/analytics/constants';
+import type { CardPrices } from '../types/messages';
 import { placeBatchBuyOrders, placeBuyOrder, scanBuyOrderOpportunities } from './automation/buy-orders';
 import { executeAutoGames } from './automation/games';
 import { isMiniGameRoute, runDomainTask, runSpaPilotTask, type TaskDomain } from './operations';
@@ -21,6 +25,8 @@ import { getCardAvailability, isInterrupted, loadCardLedger, positiveInteger } f
 import { fulfilled, mapLimit } from '../lib/concurrency';
 import { mergeSettings, pilotSettings, type KyaraSettings } from '../types/settings';
 import { handleTradeCommand } from './trade-commands';
+
+const MAX_PRICED_CARDS = 60;
 
 /** Buys a listing if it is still there at no more than `maxPrice`, and returns the price paid. */
 async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target'> & { rarity?: string }): Promise<number> {
@@ -174,6 +180,24 @@ export function setupMessageListener(): () => void {
             focusRarities: Array.isArray(message.focusRarities) ? message.focusRarities : undefined
           });
           sendResponse({ ok: true, dashboard });
+          return;
+        }
+
+        if (message.type === 'km:cmd:card-prices') {
+          const ids = [...new Set((Array.isArray(message.characterIds) ? (message.characterIds as unknown[]) : []).map(Number))]
+            .filter((id) => Number.isInteger(id) && id > 0)
+            .slice(0, MAX_PRICED_CARDS);
+          const prices: Record<number, CardPrices> = {};
+          await mapLimit(ids, 3, async (characterId) => {
+            const live = await fetchLiveStats({ characterId });
+            const median = live.median7d ?? live.median30d;
+            // Without any figure the request failed, or Kyara knows nothing: the caller falls back on its own records.
+            if (median === null && live.lowestFixed === null) return;
+            const rarity = runtimeCache.catalogById?.get(characterId)?.rarity as Rarity | undefined;
+            const recycle = rarity ? Number(runtimeCache.recycleMap?.[rarity]) || DEFAULT_RECYCLE_VALUES[rarity] : 1;
+            prices[characterId] = { median, lowest: live.lowestFixed, sales7d: live.sales7d, recycle };
+          });
+          sendResponse({ ok: true, prices });
           return;
         }
 
@@ -503,7 +527,7 @@ export function setupMessageListener(): () => void {
     };
     const readOnly = [
       'km:cmd:refresh', 'km:cmd:scan-deals', 'km:cmd:preview-batch-buy',
-      'km:cmd:scan-buy-orders', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
+      'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
       'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove'
     ].includes(message?.type);
     const resolveDomain = (type?: string): TaskDomain => {

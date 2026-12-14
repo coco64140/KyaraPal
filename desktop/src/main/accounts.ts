@@ -76,15 +76,39 @@ export function safeReadJson<T>(filePath: string, fallback: T): T {
   }
 }
 
+/**
+ * Like safeReadJson for a file AccountStore backs up: a damaged one is set aside (`.abime`) and replaced by its
+ * copy (`.bak`), instead of silently starting over from nothing.
+ */
+function readOrRecover<T>(filePath: string, fallback: T, recovered: string[]): T {
+  if (!fs.existsSync(filePath)) return fallback;
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
+  } catch {
+    try {
+      fs.copyFileSync(filePath, `${filePath}.abime`);
+      const data = JSON.parse(fs.readFileSync(`${filePath}.bak`, 'utf8')) as T;
+      atomicWriteJson(filePath, data, true);
+      recovered.push(filePath);
+      return data;
+    } catch {
+      return fallback;
+    }
+  }
+}
+
 export function atomicWriteJson(filePath: string, data: unknown, compact = false): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, compact ? JSON.stringify(data) : JSON.stringify(data, null, 2), 'utf8');
+  // Flushed before the rename: after a power cut the file would otherwise exist but be empty.
+  fs.writeFileSync(tmp, compact ? JSON.stringify(data) : JSON.stringify(data, null, 2), { encoding: 'utf8', flush: true });
   fs.renameSync(tmp, filePath);
 }
 
 /** Persistent multi-account registry and isolated per-account Chrome storage areas. */
 export class AccountStore {
+  /** Damaged files replaced by their copy at start. */
+  readonly recoveredFiles: string[] = [];
   private readonly accountsFile: string;
   private readonly configFile: string;
   private readonly accountsDir: string;
@@ -111,11 +135,11 @@ export class AccountStore {
   }
 
   private load(): void {
-    const rawAccounts = safeReadJson<KyaraAccount[]>(this.accountsFile, []);
+    const rawAccounts = readOrRecover<KyaraAccount[]>(this.accountsFile, [], this.recoveredFiles);
     this.accounts = Array.isArray(rawAccounts) && rawAccounts.length > 0
       ? rawAccounts.filter((a) => a && typeof a.id === 'string')
       : [this.makeDefaultAccount('Compte 1')];
-    const rawCfg = safeReadJson<Partial<DesktopConfig>>(this.configFile, {});
+    const rawCfg = readOrRecover<Partial<DesktopConfig>>(this.configFile, {}, this.recoveredFiles);
     this.config = {
       ...DEFAULT_CONFIG,
       ...rawCfg,
@@ -286,7 +310,7 @@ export class AccountStore {
     let data = this.localCache.get(accountId);
     if (!data) {
       const storageFile = path.join(this.accountsDir, accountId, 'storage.json');
-      data = safeReadJson<Record<string, unknown>>(storageFile, {});
+      data = readOrRecover<Record<string, unknown>>(storageFile, {}, this.recoveredFiles);
       this.localCache.set(accountId, data);
     }
     return data;
@@ -311,13 +335,29 @@ export class AccountStore {
         .then(async () => {
           await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
           const tmp = `${filePath}.${process.pid}.tmp`;
-          await fs.promises.writeFile(tmp, payload, 'utf8');
+          await fs.promises.writeFile(tmp, payload, { encoding: 'utf8', flush: true });
           await fs.promises.rename(tmp, filePath);
         })
         .catch(() => {});
       this.localWriteChains.set(accountId, next);
     }, this.persistDebounceMs);
     this.pendingLocalTimers.set(accountId, timer);
+  }
+
+  /** Copies every file next to itself, for readOrRecover. */
+  backupFiles(): void {
+    const files: Array<[string, unknown]> = [
+      [this.accountsFile, this.accounts],
+      [this.configFile, this.config],
+      ...this.accounts.map((a): [string, unknown] => [path.join(this.accountsDir, a.id, 'storage.json'), this.getAreaMap(a.id, 'local')])
+    ];
+    for (const [file, data] of files) {
+      try {
+        atomicWriteJson(`${file}.bak`, data, true);
+      } catch (err) {
+        console.warn('[KyaraPal] Copie de sécurité impossible :', err);
+      }
+    }
   }
 
   flushPendingWrites(): void {

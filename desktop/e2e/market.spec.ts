@@ -58,6 +58,24 @@ test.describe('vente automatique', () => {
     }
     expect(listings().length).toBeLessThanOrEqual(2); // 3 copies owned, at least one kept
   });
+
+  test("estime le lot d'un joueur avec les prix du moment", async () => {
+    const { shell } = ctx;
+    await shell.getByRole('tab', { name: 'Affaires' }).click();
+    await shell.getByRole('button', { name: 'Estimer un lot' }).click();
+    const dialog = shell.getByRole('dialog', { name: 'Estimer un lot' });
+    await dialog.getByLabel('Cartes du lot, une par ligne').fill('epsilon x2\nInconnue');
+    await dialog.getByRole('button', { name: 'Ajouter au lot' }).click();
+    await expect(dialog.getByText('1 carte introuvable : Inconnue.')).toBeVisible();
+    await expect(dialog.getByText('1 000 ◆')).toBeVisible();
+    await dialog.getByLabel('Prix demandé pour tout le lot').fill('700');
+    await expect(dialog.getByText('Soit 70 % de la médiane totale.')).toBeVisible();
+    await expect(dialog.getByText('Bonne affaire')).toBeVisible();
+    if (process.env.KYARAPAL_SHOTS) await shell.screenshot({ path: `${process.env.KYARAPAL_SHOTS}/lot.png` });
+    await dialog.getByLabel('Prix demandé pour tout le lot').fill('900');
+    await expect(dialog.getByText('Trop cher')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+  });
 });
 
 test.describe('échange entre deux comptes', () => {

@@ -83,6 +83,7 @@ describe('Desktop v1.3 UX helpers', () => {
       onRunAutoTrades: vi.fn(),
       onOpenPreferences: vi.fn(),
       onOpenDiscord: vi.fn(),
+      onOpenLot: vi.fn(),
       onAddAccount: vi.fn(),
       onCheckUpdates: vi.fn(),
       onToggleSound: vi.fn(),

@@ -213,6 +213,8 @@ function makeAccount(
         ]
       : [],
     buySpent: { day: new Date().toDateString(), amount: 320 },
+    spent: { total: id === 'acc-1' ? 1240 : 2100, last24h: id === 'acc-1' ? 320 : 0 },
+    restUntil: id === 'acc-1' ? { 204: now + 6 * 86_400_000 } : {},
     advent: id === 'acc-2'
       ? { adventId: 'avent-2026', endsAt: now + 864_000_000, notifiedChoiceKey: `avent-2026:${new Date().getDate()}` }
       : { adventId: 'avent-2026', endsAt: now + 864_000_000, nextAt: now + 30_000_000 },
@@ -331,6 +333,10 @@ export function installDevPreviewIfNeeded(): void {
       if (target) { target.settings = { ...target.settings, ...patch }; emit(); }
     },
     sendAccountCommand: async (id: string, command: Record<string, unknown>) => {
+      if (command.type === 'km:cmd:card-prices') {
+        const ids = command.characterIds as number[];
+        return { ok: true, prices: Object.fromEntries(ids.map((c) => [c, { median: (c % 100) * 15, lowest: (c % 100) * 14, sales7d: c % 5 === 0 ? 0 : 9, recycle: 15 }])) };
+      }
       const cid = Number(command.characterId);
       state.accounts = state.accounts.map((a) => {
         if (a.account.id !== id) return a;

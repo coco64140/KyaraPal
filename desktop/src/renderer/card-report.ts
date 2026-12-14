@@ -1,7 +1,7 @@
 import type { JournalItem } from '../../../src/types/journal';
 import { normalizeSettings } from '../../../src/types/settings';
 import { chakra, plural } from '../shared/format';
-import type { AccountSnapshot } from '../shared/types';
+import type { AccountSnapshot, CatalogCard } from '../shared/types';
 
 export interface CardAccountRow {
   accountId: string;
@@ -14,6 +14,8 @@ export interface CardAccountRow {
   /** Prices asked for the copies on the market. */
   listed: number[];
   suggestedPrice: number | null;
+  /** The pilot does not list it before this time, after listings without a buyer. */
+  restUntil: number | null;
   wish: { budget: number; autoBuy: boolean } | null;
   isSimulating: boolean;
   /** The pilot buys wished cards on this account. */
@@ -68,6 +70,7 @@ export function listCardAccounts(characterId: number, accounts: AccountSnapshot[
         .filter((l) => Number((l as { character?: { id?: number } }).character?.id ?? l?.characterId) === characterId)
         .map((l) => Number(l?.price) || 0),
       suggestedPrice: Number(duplicate?.prices?.recommended) || null,
+      restUntil: snap.restUntil?.[characterId] ?? null,
       wish: wish ? { budget: Number(wish.maxBudget ?? wish.budgetChakra) || 0, autoBuy: Boolean(wish.autoBuy) } : null,
       isSimulating: s.dryRun,
       buysWishes: s.wishlistAutoBuyEnabled && !s.goal
@@ -83,6 +86,7 @@ export function cardStateLabel(row: CardAccountRow): string {
     plural(row.owned, 'exemplaire'),
     row.listed.length > 0 && `en vente à ${row.listed.map(chakra).join(' et ')}`,
     row.isPinned && 'protégée',
+    row.restUntil && `pas d'acheteur, prochaine annonce du pilote le ${new Date(row.restUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`,
     row.owned > 1 && row.spare === 0 && !row.isPinned && row.listed.length === 0 && 'aucun ne peut être vendu pour le moment',
     wish
   ].filter(Boolean).join(', ');
@@ -113,4 +117,18 @@ export function listCardEvents(characterId: number, accounts: AccountSnapshot[])
       return events;
     })
     .sort((a, b) => b.at - a.at);
+}
+
+const simplify = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/** Cards whose name holds every word typed, an exact name first, then those the player owns. */
+export function findCards(catalog: CatalogCard[], accounts: AccountSnapshot[], query: string): CatalogCard[] {
+  const q = simplify(query);
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const owned = new Set(accounts.flatMap((a) => a.ownedIds || []));
+  const score = (c: CatalogCard) => Number(simplify(c.name) === q) * 2 + Number(owned.has(Number(c.id)));
+  return catalog
+    .filter((c) => { const name = simplify(c.name); return words.every((w) => name.includes(w)); })
+    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'fr'));
 }

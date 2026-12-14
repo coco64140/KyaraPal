@@ -55,6 +55,8 @@ export interface StoredData {
   kmDeals?: ResaleDeal[];
   kmApprovals?: Approval[];
   kmBuySpent?: { day: string; amount: number };
+  kmBuyHistory?: unknown[];
+  kmRepriceHints?: Record<number, { evictedUntil?: number } | undefined>;
   kmAdventCache?: AdventCache;
   kmPinnedCards?: number[];
   kmWishlist?: Partial<WishlistItem>[];
@@ -90,6 +92,10 @@ export interface AccountSnapshot {
   approvals?: Approval[];
   /** Chakra the pilot spent on purchases on `day`. */
   buySpent?: { day: string; amount: number } | null;
+  /** Chakra spent on cards, by the pilot or by hand from KyaraPal. */
+  spent?: { total: number; last24h: number };
+  /** Cards found no buyer: the pilot lists them again after this time. */
+  restUntil?: Record<number, number>;
   advent?: AdventCache | null;
   pinnedCards: number[];
   wishlist: Partial<WishlistItem>[];

@@ -13,6 +13,7 @@ import { AutopilotJournal } from './AutopilotJournal';
 import { CollapsibleModuleCard } from '../autopilot/CollapsibleModuleCard';
 import { GamesModuleCard } from '../autopilot/GamesModuleCard';
 import { RoiDashboardCard } from '../autopilot/RoiDashboardCard';
+import { totalSpent } from '../../../lib/analytics/spending';
 
 export interface AutopilotTabProps {
   dashboard: DashboardState | null;
@@ -416,7 +417,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
         </div>
 
         <div className="cockpit-col cockpit-col--aside">
-          <RoiDashboardCard stats={stats} onResetRoi={onResetRoi} />
+          <RoiDashboardCard stats={stats} spent={totalSpent(stats, buyHistory)} onResetRoi={onResetRoi} />
 
           <BestPullsShowcase pulls={bestPulls} onClear={onClearBestPulls} />
           <AutopilotJournal journal={journal} buyHistory={buyHistory} onClear={onClearJournal} onClearBuys={onClearBuyHistory} />

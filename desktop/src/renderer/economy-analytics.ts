@@ -16,6 +16,7 @@ export interface EconomyAccountRow {
   pseudo: string | null;
   chakra: number;
   totalGenerated: number;
+  spent: number;
   salesChakra: number;
   recycleChakra: number;
   cardsSold: number;
@@ -39,6 +40,8 @@ export interface EconomyReport {
   totalMythics: number;
   totalLegendaries: number;
   last24hTotal: number;
+  totalSpent: number;
+  last24hSpent: number;
   chakraPerHour: number;
   avgAlbumPct: number;
   bestRenaissancePct: number;
@@ -63,6 +66,8 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
   }
 
   let totalSalesChakra = 0;
+  let totalSpent = 0;
+  let last24hSpent = 0;
   let totalRecycleChakra = 0;
   let totalCardsSold = 0;
   let totalCardsRecycled = 0;
@@ -86,6 +91,8 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
     const boostersOpened = Number(stats.boostersOpenedCount ?? m.boostersOpened);
 
     totalSalesChakra += salesChakra;
+    totalSpent += snap.spent?.total ?? 0;
+    last24hSpent += snap.spent?.last24h ?? 0;
     totalRecycleChakra += recycleChakra;
     totalCardsSold += cardsSold;
     totalCardsRecycled += cardsRecycled;
@@ -118,6 +125,7 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
       pseudo: m.pseudo,
       chakra: m.chakra,
       totalGenerated: generated,
+      spent: snap.spent?.total ?? 0,
       salesChakra,
       recycleChakra,
       cardsSold,
@@ -168,6 +176,8 @@ export function buildEconomyReport(accounts: AccountSnapshot[], now = Date.now()
     totalMythics,
     totalLegendaries,
     last24hTotal,
+    totalSpent,
+    last24hSpent,
     chakraPerHour,
     avgAlbumPct: syncedCount > 0 ? Math.round((albumSum / syncedCount) * 10) / 10 : 0,
     bestRenaissancePct: Math.round(bestRenaissancePct * 10) / 10,

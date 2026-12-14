@@ -17,6 +17,7 @@
 .view--config { grid-template-columns: 232px minmax(0, 1fr); }
 .pane { padding: 28px 32px 32px; }
 .total { font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; }
+.total__net { color: var(--ink-2); font-size: 18px; font-weight: 400; white-space: nowrap; }
 .total + p { margin-top: 4px; color: var(--ink-2); }
 .sechead { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 36px 0 12px; }
 .pane > .sechead:first-child { margin-top: 0; }

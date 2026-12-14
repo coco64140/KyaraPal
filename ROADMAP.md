@@ -39,6 +39,10 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Pannes signalées : une panne de Kyara ou du réseau ne fait plus passer le compte pour déconnecté, les dernières données restent affichées. Un pilote en échec depuis 5 minutes est signalé dans « À regarder » et par une notification Windows. Une page Kyara plantée ou mal chargée est relancée toute seule.
 - Protections par défaut : le pilote demande avant de vendre une épique, une légendaire ou une mythique, avant de recycler une épique et avant d'acheter à plus de 100 ◆, avec 500 ◆ d'achats maximum par jour. Ajoutées une fois aux comptes existants sans règle. « Tout mettre en pause » arrête aussi les échanges automatiques entre comptes.
 - Répondre du téléphone : le joueur relie son propre bot Telegram, reçoit chaque demande d'accord avec Accepter et Refuser, et peut envoyer /etat, /demandes, /ventes, /carte, /pause et /lancer. Le bot prévient aussi pour une Mythique tirée, un pilote bloqué, un compte déconnecté ou une alerte de prix. Seul le compte Telegram relié par le QR code est obéi. La clé du bot est chiffrée par Windows, jamais envoyée à la fenêtre ni dans la sauvegarde. Le PC doit rester allumé. À confirmer avec un vrai bot.
+- Gain net : chaque total de chakra gagné est suivi, entre parenthèses, de ce qui reste après les achats de cartes. Les ordres d'achat remplis par Kyara ne sont pas encore comptés.
+- Estimer un lot : coller la liste des cartes proposées par un autre joueur donne leur prix du moment, le prix à ne pas dépasser et le gain prudent. À confirmer sur le vrai site : une carte reçue par échange peut-elle être revendue ou recyclée tout de suite ?
+- Cartes sans acheteur : une carte remise en vente sans succès est laissée 7 jours quand ses frais d'annonce ont mangé la moitié du gain attendu, ou après 5 annonces.
+- Fichiers abîmés (coupure de courant) : comptes, réglages et données de chaque compte sont copiés au démarrage puis toutes les 12 h, et la copie est reprise d'elle-même avec une notification.
 
 ## Avant la première release
 

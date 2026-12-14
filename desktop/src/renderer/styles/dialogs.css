@@ -18,6 +18,11 @@
 .guide { display: grid; gap: 16px; }
 .guide p { color: var(--ink-2); margin-top: 2px; }
 
+.lot__add { display: grid; grid-template-columns: 1fr 180px; gap: 16px; align-items: end; }
+.lot__side { display: grid; gap: 12px; }
+.lot__verdict { font-size: 18px; font-weight: 600; }
+.modal .deals .select { max-width: 300px; }
+
 /* Recherche */
 .palette { align-self: start; margin-top: 12vh; width: 560px; padding: 0; gap: 0; overflow: hidden; }
 .palette__input { height: 48px; flex: none; padding: 0 20px; border: 0; border-bottom: 1px solid var(--line); background: none; outline: none; font-size: 16px; }

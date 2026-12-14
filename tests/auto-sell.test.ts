@@ -107,6 +107,29 @@ describe('auto-sell', () => {
     expect((await loadRepriceHints()).get(1)?.steps).toBe(1);
   });
 
+  it('stops listing a card for a week once its fees ate half of what a sale would bring', async () => {
+    marketApi(25, { '/market/listings/L1/cancel': {} });
+    const { buildCardLedger, executeAutoSell } = await setup({ autoSellMode: 'fast', autoRecycleEnabled: false });
+    // 48 h ago, so the price ceiling is forgotten but not the failed tries.
+    await chrome.storage.local.set({ kmRepriceHints: { 1: { ceiling: 19, steps: 4, fees: 4, at: Date.now() - 48 * 3600000 } } });
+    const stalled = { id: 'L1', status: 'active', characterId: 1, character: { id: 1, rarity: 'R' }, price: 20, createdAt: new Date(Date.now() - 2 * 3600000).toISOString() };
+    const dup = card(1, { sales7d: 200, sellProfile: resolveSellProfile({ ...DEFAULT_SETTINGS, autoSellMode: 'fast' }, 22), prices: { minSafe: 13 } });
+    const res = await executeAutoSell({ duplicates: [dup] }, buildCardLedger(entries(1), [stalled], []));
+    expect(res.repriced).toBe(1);
+    expect(posts('/market/listings')).toHaveLength(0);
+    expect(mocks.journal).toHaveBeenCalledWith('info', expect.stringContaining('5 sans acheteur (5 ◆ de frais)'), { characterId: 1 });
+    const { loadRepriceHints } = await import('../src/content/automation/reprice');
+    expect((await loadRepriceHints(Date.now() + 6 * 86_400_000)).get(1)).toMatchObject({ steps: 0, fees: 0 });
+
+    const { countUnsold } = await import('../src/content/automation/reprice');
+    const tries = (price: number, recycle: number) => {
+      let hint: ReturnType<typeof countUnsold> | undefined;
+      do hint = countUnsold(hint, price, price, recycle); while (!hint.isResting);
+      return hint.steps;
+    };
+    expect([tries(5, 1), tries(20, 15), tries(100, 15)]).toEqual([2, 2, 5]);
+  });
+
   it('keeps a stalled listing that already sits at the safety floor', async () => {
     marketApi();
     const { buildCardLedger, executeAutoSell } = await setup({ autoSellMode: 'fast', autoRecycleEnabled: false });

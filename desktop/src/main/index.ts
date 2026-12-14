@@ -16,6 +16,7 @@ import { PriceHistory } from './price-history';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
+import { spentSince, totalSpent } from '../../../src/lib/analytics/spending';
 import type { CommandResponse } from '../../../src/types/messages';
 import type { AccountSnapshot, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
@@ -144,6 +145,8 @@ async function boot(): Promise<void> {
       'kmDeals',
       'kmApprovals',
       'kmBuySpent',
+      'kmBuyHistory',
+      'kmRepriceHints',
       'kmAdventCache',
       'kmPinnedCards',
       'kmWishlist',
@@ -169,6 +172,13 @@ async function boot(): Promise<void> {
       deals: Array.isArray(raw.kmDeals) ? raw.kmDeals : [],
       approvals: Array.isArray(raw.kmApprovals) ? raw.kmApprovals : [],
       buySpent: raw.kmBuySpent || null,
+      spent: {
+        total: totalSpent(raw.kmCumulativeStats, raw.kmBuyHistory),
+        last24h: spentSince(raw.kmBuyHistory, Date.now() - 86_400_000)
+      },
+      restUntil: Object.fromEntries(
+        Object.entries(raw.kmRepriceHints || {}).flatMap(([id, hint]) => (Number(hint?.evictedUntil) > Date.now() ? [[id, Number(hint!.evictedUntil)]] : []))
+      ),
       advent: raw.kmAdventCache || null,
       pinnedCards: Array.isArray(raw.kmPinnedCards) ? raw.kmPinnedCards : [],
       wishlist: Array.isArray(raw.kmWishlist) ? raw.kmWishlist : [],
@@ -463,6 +473,12 @@ async function boot(): Promise<void> {
     onResumeAll: resumeAll,
     onQuit: () => { isQuitting = true; app.quit(); }
   });
+
+  if (store.recoveredFiles.length) {
+    powerTray.showNotification('Données récupérées', 'Un fichier était abîmé : KyaraPal a repris sa dernière copie. Vérifie tes comptes et tes réglages.');
+  }
+  store.backupFiles();
+  setInterval(() => store.backupFiles(), 12 * 3_600_000).unref();
 
   mainWindow.on('close', (ev) => {
     if (!isQuitting && store.getConfig().minimizeToTray) {

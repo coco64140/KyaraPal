@@ -90,7 +90,7 @@ const AccountRow: React.FC<{
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const { accounts, selected, onInspectCard } = props;
   const totals = useMemo(() => aggregateMetrics(accounts), [accounts]);
-  const last24h = useMemo(() => buildEconomyReport(accounts).last24hTotal, [accounts]);
+  const last24h = useMemo(() => buildEconomyReport(accounts), [accounts]);
   const total = useAnimatedNumber(totals.totalChakra);
   const isMulti = accounts.length >= 2;
   const alerts = attentionItems(accounts);
@@ -117,7 +117,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         <p className="total">{chakra(total.display)}</p>
         <p>
           {totals.totalChakraHeld > 0 && `${chakra(totals.totalChakraHeld)} en vente, `}
-          <span className={last24h > 0 ? 'ok' : undefined}>{chakra(last24h)} gagnés</span> ces dernières 24 heures
+          <span className={last24h.last24hTotal > 0 ? 'ok' : undefined}>{chakra(last24h.last24hTotal)} gagnés</span> (net : {chakra(last24h.last24hTotal - last24h.last24hSpent)}) ces dernières 24 heures
         </p>
 
         {alerts.length > 0 && (

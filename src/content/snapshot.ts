@@ -3,7 +3,7 @@ import { errorStatus, errorText } from './errors';
 import * as cacheModule from './cache';
 import { state, loadSettings } from './state';
 import { recordConfirmedSale, rehydrateStoredBestPulls } from './journal';
-import { clearRepriceHint } from './automation/reprice';
+import { clearRepriceHint, noteEndedListing } from './automation/reprice';
 import { missingInSeries } from './automation/goal';
 import { loadFlips, recordUnsoldListing, settleFlip, withFlip } from './automation/flips';
 import { mapLimit } from '../lib/concurrency';
@@ -275,7 +275,10 @@ async function buildDashboardSnapshot({
     const { oldId, oldInfo, status } = verdict.value;
     if (status !== 'sold') {
       const isOver = status !== 'active' && status !== 'pending' || Date.parse(oldInfo.endsAt || '') <= now;
-      if (isOver) await recordUnsoldListing(oldId, oldInfo).catch(() => {});
+      if (isOver && (await recordUnsoldListing(oldId, oldInfo).catch(() => false)) && status !== 'cancelled') {
+        const rarity = runtimeCache.catalogById?.get(oldInfo.characterId)?.rarity as Rarity | undefined;
+        await noteEndedListing(oldInfo, (rarity && recycleMap[rarity]) || 1).catch(() => {});
+      }
       continue;
     }
     const net = computeNetProceeds(oldInfo.price);

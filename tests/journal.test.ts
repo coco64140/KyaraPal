@@ -20,6 +20,18 @@ describe('durable operation records', () => {
     expect(data.kmCumulativeStats).toMatchObject({ cardsSold: 1, chakraFromSales: 93 });
   });
 
+  it('counts what cards cost, starting from the purchases made before the counter existed', async () => {
+    const { data } = mockChrome({
+      kmCumulativeStats: { chakraFromSales: 500, startedAt: 1_000 },
+      kmBuyHistory: [{ ts: 2_000, price: 40 }, { ts: 500, price: 999 }]
+    });
+    const { appendJournal } = await import('../src/content/journal');
+    await appendJournal('buy', 'Achat', { price: 60 });
+    await appendJournal('buy', '[SIMULATION] Achat', { price: 70, dryRun: true });
+    await appendJournal('buy', 'Achat', { price: 10 });
+    expect(data.kmCumulativeStats).toMatchObject({ chakraFromSales: 500, chakraSpent: 110 });
+  });
+
   it('deduplicates concurrent/repeated recordBestPulls calls for the same pullId or pullFingerprint and upgrades Booster Live', async () => {
     const { data } = mockChrome();
     const { recordBestPulls } = await import('../src/content/journal');

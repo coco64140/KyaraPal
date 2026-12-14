@@ -11,6 +11,7 @@ export type ExtensionCommand =
   | { type: 'km:cmd:bulk-recycle' }
   | { type: 'km:cmd:open-recommended' }
   | { type: 'km:cmd:scan-deals' }
+  | { type: 'km:cmd:card-prices'; characterIds: number[] }
   | { type: 'km:cmd:reset-roi' }
   | { type: 'km:cmd:open-pack'; packId: string; packName: string; count?: number }
   | { type: 'km:cmd:run-games-farm'; gameId?: string; manual?: boolean; dedicatedTab?: boolean }
@@ -47,6 +48,15 @@ export type ExtensionCommand =
       ignoreReserve?: boolean;
       characterIds?: number[];
     };
+
+/** What one copy of a card is worth right now. */
+export interface CardPrices {
+  median: number | null;
+  lowest: number | null;
+  /** Sales on the whole market over 7 days, null when unknown. */
+  sales7d: number | null;
+  recycle: number;
+}
 
 /** Counters returned by batch commands, at the top level or under `result`. */
 export interface BatchOutcome {
@@ -87,6 +97,7 @@ export interface CommandResponse extends BatchOutcome {
   cancelledCount?: number;
   canceledCount?: number;
   preview?: BatchMissingPreview;
+  prices?: Record<number, CardPrices>;
   opportunities?: BuyOrderOpportunity[];
   result?: BatchOutcome;
 }

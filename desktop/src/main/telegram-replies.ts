@@ -2,7 +2,7 @@ import { chakra, num, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
 import { listApprovals } from '../renderer/approvals-report';
 import { attentionItems } from '../renderer/attention';
-import { awayFigures, buildAwayReport, sinceLabel, type Visit } from '../renderer/away-report';
+import { awayFigures, awayGain, buildAwayReport, sinceLabel, type Visit } from '../renderer/away-report';
 import { cardStateLabel, listCardAccounts } from '../renderer/card-report';
 import { extractAccountMetrics } from '../renderer/dashboard-metrics';
 
@@ -42,7 +42,7 @@ export function stateReply(accounts: AccountSnapshot[], visit?: Visit): string {
     report
       ? [
           `Depuis ton dernier point, ${sinceLabel(report.since)} :`,
-          report.gained > 0 ? `+${chakra(report.gained)} gagnés` : 'Aucun chakra gagné',
+          awayGain(report),
           ...awayFigures(report)
         ].join('\n')
       : ''
@@ -78,20 +78,6 @@ export function salesReply(accounts: AccountSnapshot[], now = Date.now()): strin
       : 'Aucune carte en vente.',
     sales.length ? ['Dernières ventes :', ...sales.map((s) => s.line)].join('\n') : 'Aucune vente récente.'
   ].join('\n\n');
-}
-
-const simplify = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-/** Cards whose name holds every word typed, an exact name first, then those the player owns. */
-export function findCards(catalog: CatalogCard[], accounts: AccountSnapshot[], query: string): CatalogCard[] {
-  const q = simplify(query);
-  const words = q.split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const owned = new Set(accounts.flatMap((a) => a.ownedIds || []));
-  const score = (c: CatalogCard) => Number(simplify(c.name) === q) * 2 + Number(owned.has(Number(c.id)));
-  return catalog
-    .filter((c) => { const name = simplify(c.name); return words.every((w) => name.includes(w)); })
-    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'fr'));
 }
 
 export function matchesReply(cards: CatalogCard[]): Reply {

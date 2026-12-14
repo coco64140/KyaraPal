@@ -14,7 +14,7 @@ export interface Approval {
   listingId?: string;
   /** Resale price aimed at, for a card bought to be resold (kind 'buy') or being resold (kind 'sell'). */
   target?: number;
-  /** The risky trade of the day. */
+  /** A risky trade. */
   isRisky?: boolean;
   /** Last time the pilot asked, then the time of the answer. */
   at: number;

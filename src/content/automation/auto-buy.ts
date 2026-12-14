@@ -8,7 +8,7 @@ import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
 import { loadFlips, loadLoneSales } from './flips';
-import { isTradeResting, markRiskyTrade, pickRiskyTrade, sellThenBuy } from './trade';
+import { isTradeResting, pickRiskyTrades, restTrade, sellThenBuy } from './trade';
 import { computeNetProceeds, computeSpareCopies, isResaleBlocked } from '../../lib/analytics/fees';
 import { buyGoalSeries } from './goal';
 import { notifyDesktop } from '../utils';
@@ -296,7 +296,7 @@ export async function executeAutoBuy(
   const dailyBudget = Number(s.dailyBuyBudget) || 0;
   let spentToday = dailyBudget > 0 ? await readSpentToday() : 0;
   let boughtCount = 0;
-  const risky = await pickRiskyTrade(deals.filter((d) => canResell(d.characterId)));
+  const risky = new Set(await pickRiskyTrades(deals.filter((d) => canResell(d.characterId))));
   const boughtByRarity: Partial<Record<Rarity, number>> = {};
 
   for (const deal of deals) {
@@ -304,7 +304,7 @@ export async function executeAutoBuy(
     const rarity = deal.rarity as Rarity;
     const rarityRemaining = remainingByRarity[rarity];
     const rarityStillNeededForRenaissance = rarityRemaining === undefined || rarityRemaining > 0;
-    const isRisky = deal === risky;
+    const isRisky = risky.has(deal);
     const shouldBuyFlip = Boolean(
       (isRisky || ((s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip)) && canResell(deal.characterId)
     );
@@ -352,15 +352,17 @@ export async function executeAutoBuy(
         spentToday += freshPrice;
         const wasUnowned = !ownedSet.has(deal.characterId);
         ownedSet.add(deal.characterId);
-        if (shouldBuyFlip) openFlips.add(deal.characterId);
-        if (isRisky) await markRiskyTrade();
+        if (shouldBuyFlip) {
+          openFlips.add(deal.characterId);
+          restTrade(deal.characterId);
+        }
         if (wasUnowned && remainingByRarity[rarity] !== undefined) {
           remainingByRarity[rarity] = Math.max(0, remainingByRarity[rarity]! - 1);
         }
         await appendJournal(
           'buy',
           `[SIMULATION] ${shouldBuyFlip ? 'Vendrait son exemplaire puis rachèterait' : 'Achèterait'} ${deal.name} [${deal.rarity}] à ${freshPrice} ◆ (${
-            shouldBuyWish ? 'Envie de collection' : isRisky ? 'Trade risqué du jour' : shouldBuyFlip ? `Flip net +${deal.flipProfit} ◆` : isRenaissanceBuy ? `Renaissance [${deal.rarity}]` : 'Carte manquante'
+            shouldBuyWish ? 'Envie de collection' : isRisky ? 'Trade risqué' : shouldBuyFlip ? `Flip net +${deal.flipProfit} ◆` : isRenaissanceBuy ? `Renaissance [${deal.rarity}]` : 'Carte manquante'
           })`,
           { dryRun: true, characterId: deal.characterId, name: deal.name, rarity: deal.rarity, price: freshPrice }
         );
@@ -371,8 +373,7 @@ export async function executeAutoBuy(
         const trade = await sellThenBuy({ ...deal, buyPrice: freshPrice, target: deal.targetResalePrice ?? freshPrice + 1, isRisky });
         if (!trade) continue;
         openFlips.add(deal.characterId);
-        if (isRisky) await markRiskyTrade();
-        const kind = isRisky ? 'Trade risqué du jour' : 'Trading';
+        const kind = isRisky ? 'Trade risqué' : 'Trading';
         const gain = computeNetProceeds(trade.price) - freshPrice;
         if (trade.paid === null) {
           notifyDesktop(`${kind} : doublon manqué`, `${deal.name} reste en vente à ${trade.price} ◆, sans exemplaire racheté.`, 'km-buy');

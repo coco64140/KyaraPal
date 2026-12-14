@@ -31,7 +31,7 @@ export interface ResaleDeal {
   at: number;
   soldAt?: number;
   soldFor?: number;
-  /** Trade risqué du jour. */
+  /** Trade risqué. */
   isRisky?: boolean;
   /** Exemplaire mis en vente dont le doublon n'a pas pu être racheté (`paid` vaut 0). */
   isLone?: boolean;

@@ -23,9 +23,11 @@ const SECTIONS: Array<[SettingsSection, string, string]> = [
 
 export const TRADING_LABEL = 'Vendre puis racheter moins cher';
 export const TRADING_HINT = 'Ta carte part en vente au meilleur prix, puis le pilote rachète un exemplaire moins cher. S\'il est déjà parti, ta carte reste en vente.';
-export const RISKY_LABEL = 'Un trade risqué par jour';
-export const RISKY_HINT = 'Sur une carte de 50 ◆ ou plus, avec une remise plus faible ou peu de ventes : le gain peut tarder ou être plus petit que prévu.';
-export const STAKE_LABEL = 'Mise maximum du trade risqué';
+export const RISKY_LABEL = 'Plusieurs trades risqués par jour';
+export const RISKY_HINT = 'Sur des cartes de 50 ◆ ou plus, à fort bénéfice mais parfois peu vendues : le gain peut tarder ou être plus petit que prévu.';
+export const STAKE_LABEL = 'Mise maximum par trade risqué';
+export const RATE_LABEL = 'Bénéfice minimum par trade risqué';
+export const DAILY_MAX_LABEL = 'Gain prévu maximum par jour';
 
 const GAMES: Array<[KyaraGameId, string]> = [
   ['all', 'Tous, à tour de rôle'],
@@ -280,6 +282,8 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
                   {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
                   {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}
                   {s.tradingEnabled && number('tradingMaxStake', STAKE_LABEL, 1, 50_000, '◆')}
+                  {s.tradingEnabled && number('tradingMinRate', RATE_LABEL, 1, 500, '%')}
+                  {s.tradingEnabled && number('tradingDailyMax', DAILY_MAX_LABEL, 1, 100_000, '◆')}
                 </>
               )}
               {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}

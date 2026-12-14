@@ -151,11 +151,15 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
     await ctx.shell.evaluate((id) => window.kyaraDesktop.updateAccount(id, { mode: 'silent' }), ctx.accountId);
     await ctx.shell.getByRole('tab', { name: 'Trading' }).click();
     await expect(ctx.shell.getByRole('row', { name: /Gamma/ })).toContainText(/100\s◆/);
-    await ctx.shell.getByRole('switch', { name: 'Un trade risqué par jour' }).click();
-    const stake = ctx.shell.getByRole('spinbutton', { name: 'Mise maximum du trade risqué' });
+    await ctx.shell.getByRole('switch', { name: 'Plusieurs trades risqués par jour' }).click();
+    const stake = ctx.shell.getByRole('spinbutton', { name: 'Mise maximum par trade risqué' });
     await stake.fill('150');
     await stake.press('Enter');
-    await expect.poll(async () => (await desktopState(ctx.shell)).accounts[0].settings).toMatchObject({ tradingEnabled: true, tradingMaxStake: 150 });
+    const rate = ctx.shell.getByRole('spinbutton', { name: 'Bénéfice minimum par trade risqué' });
+    await expect(rate).toHaveValue('25');
+    await rate.fill('30');
+    await rate.press('Enter');
+    await expect.poll(async () => (await desktopState(ctx.shell)).accounts[0].settings).toMatchObject({ tradingEnabled: true, tradingMaxStake: 150, tradingMinRate: 30 });
     if (process.env.KYARAPAL_SHOTS) await ctx.shell.screenshot({ path: `${process.env.KYARAPAL_SHOTS}/trading.png` });
   });
 });

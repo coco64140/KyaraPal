@@ -9,7 +9,7 @@ const LEGACY_KEY = 'kmFlips';
 /** shortcut: totals only cover the last 500 purchases, add running totals if that becomes too short. */
 const MAX_DEALS = 500;
 
-async function readDeals(): Promise<ResaleDeal[]> {
+export async function readDeals(): Promise<ResaleDeal[]> {
   const stored = (await chrome.storage.local.get([DEALS_KEY, LEGACY_KEY])) as { kmDeals?: ResaleDeal[]; kmFlips?: Record<string, Flip> };
   const legacy = Object.entries(stored.kmFlips || {}).flatMap(([id, flip]) =>
     Array.from({ length: flip.qty }, (_, i): ResaleDeal => ({

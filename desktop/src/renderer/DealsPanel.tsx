@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import type { AccountSnapshot } from '../shared/types';
-import { buildDealsReport, type DealRow, type DealStatus } from './deals-report';
+import { buildDealsReport, tradingDay, type DealRow, type DealStatus } from './deals-report';
 import type { InspectableCard } from './CardSheet';
-import { NumberField, RISKY_HINT, RISKY_LABEL, STAKE_LABEL, TRADING_HINT, TRADING_LABEL } from './AccountSettings';
+import { DAILY_MAX_LABEL, NumberField, RATE_LABEL, RISKY_HINT, RISKY_LABEL, STAKE_LABEL, TRADING_HINT, TRADING_LABEL } from './AccountSettings';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
 import { CardLink, chakra, num, plural, RARITY_NAMES, Seg, Switch } from './ui';
 
@@ -33,6 +33,7 @@ export const DealsPanel: React.FC<{
   const [accountId, setAccountId] = useState('ALL');
   const isMulti = accounts.length >= 2;
   const s = normalizeSettings(snap.settings);
+  const today = tradingDay(snap);
   const isGoalFirst = Boolean(s.goal && s.goal.kind !== 'chakra');
   const toggle = (key: 'autoMarketEnabled' | 'tradingEnabled', label: string, hint: string) => (
     <section>
@@ -109,10 +110,28 @@ export const DealsPanel: React.FC<{
         {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
         {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}
         {s.tradingEnabled && (
+          <>
+            <section>
+              <h2>{STAKE_LABEL}</h2>
+              <NumberField label={STAKE_LABEL} value={s.tradingMaxStake!} min={1} max={50_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingMaxStake: n })} />
+            </section>
+            <section>
+              <h2>{RATE_LABEL}</h2>
+              <NumberField label={RATE_LABEL} value={s.tradingMinRate!} min={1} max={500} unit="%" onSave={(n) => onPatch(snap.account.id, { tradingMinRate: n })} />
+            </section>
+            <section>
+              <h2>{DAILY_MAX_LABEL}</h2>
+              <NumberField label={DAILY_MAX_LABEL} value={s.tradingDailyMax!} min={1} max={100_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingDailyMax: n })} />
+              {today.warning && <p className="sub warn">{today.warning} Il se change dans À valider.</p>}
+              {s.askBeforeBuyAbove! > 0 && s.askBeforeBuyAbove! < s.tradingMaxStake! && <p className="sub">Au-dessus de {chakra(s.askBeforeBuyAbove!)}, le pilote te demande d'abord ton accord.</p>}
+            </section>
+          </>
+        )}
+        {(s.tradingEnabled || s.autoMarketEnabled) && (
           <section>
-            <h2>{STAKE_LABEL}</h2>
-            <NumberField label={STAKE_LABEL} value={s.tradingMaxStake!} min={1} max={50_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingMaxStake: n })} />
-            {s.askBeforeBuyAbove! > 0 && s.askBeforeBuyAbove! < s.tradingMaxStake! && <p className="sub">Au-dessus de {chakra(s.askBeforeBuyAbove!)}, le pilote te demande d'abord ton accord.</p>}
+            <h2>Gain prévu aujourd'hui</h2>
+            <p className={`total ${tone(today.gain) ?? ''}`}>{signed(today.gain)}</p>
+            <p>{today.status[0].toUpperCase() + today.status.slice(1)}</p>
           </section>
         )}
         <section>

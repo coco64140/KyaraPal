@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDealsReport } from '../src/renderer/deals-report';
+import { buildDealsReport, tradingDay } from '../src/renderer/deals-report';
 import { computeNetProceeds } from '../../src/lib/analytics/fees';
 import type { AccountSnapshot } from '../src/shared/types';
 
@@ -7,6 +7,17 @@ const now = Date.now();
 const deal = (id: string, over = {}) => ({ id, characterId: 1, name: id, rarity: 'E', paid: 100, target: 180, at: now - 1000, ...over });
 const account = (deals: unknown[], settings = {}, activeListings: unknown[] = []) =>
   ({ account: { id: 'a', name: 'A' }, settings: { masterEnabled: true, ...settings }, dashboard: { activeListings }, deals }) as unknown as AccountSnapshot;
+
+it('tradingDay compares the trades opened today with the targets, and tells when the budget is too small', () => {
+  const day = (deals: unknown[], settings = {}) => tradingDay(account(deals, settings), now);
+  const today = deal('t', { at: now });
+  const gain = computeNetProceeds(180) - 100;
+  expect(day([today, deal('old', { at: now - 48 * 3_600_000 }), deal('lone', { at: now, paid: 0, isLone: true })]).gain).toBe(gain);
+  expect(day([today], { tradingDailyMax: gain }).status).toBe('maximum du jour atteint');
+  expect(day([]).warning).toBeUndefined();
+  expect(day([], { dailyBuyBudget: 500 }).warning?.replace(/\s/g, ' ')).toContain("demande 2 000 ◆ d'achats");
+  expect(day([], { dailyBuyBudget: 2000 }).warning).toBeUndefined();
+});
 
 describe('buildDealsReport', () => {
   it('gives one listing to the oldest of two purchases of the same card', () => {

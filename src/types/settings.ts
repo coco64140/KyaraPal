@@ -70,9 +70,11 @@ export interface KyaraSettings {
   autoMarketMinProfit: number;
   autoMarketReserveChakra: number;
   autoBuyFlipEnabled?: boolean;
-  /** One riskier trade a day on a dear card, at most `tradingMaxStake` chakra. */
+  /** Riskier trades on dear cards: at most `tradingMaxStake` chakra each, `tradingMinRate` % of gain, until `tradingDailyMax` is planned for the day. */
   tradingEnabled?: boolean;
   tradingMaxStake?: number;
+  tradingMinRate?: number;
+  tradingDailyMax?: number;
   autoBuyMissingEnabled?: boolean;
   autoBuyMinChakraReserve?: number;
   autoBuyMissingMaxPrice?: number;
@@ -164,6 +166,8 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   autoBuyFlipEnabled: false,
   tradingEnabled: false,
   tradingMaxStake: 300,
+  tradingMinRate: 25,
+  tradingDailyMax: 1000,
   autoBuyMissingEnabled: false,
   autoBuyMinChakraReserve: 200,
   autoSellRarities: ['C', 'U', 'R', 'E'],
@@ -289,7 +293,9 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
   for (const key of ['askBeforeBuyAbove', 'dailyBuyBudget'] as const) {
     settings[key] = Math.max(0, Math.floor(Number(settings[key]) || 0));
   }
-  settings.tradingMaxStake = Math.max(1, Math.floor(Number(settings.tradingMaxStake) || DEFAULT_SETTINGS.tradingMaxStake!));
+  for (const key of ['tradingMaxStake', 'tradingMinRate', 'tradingDailyMax'] as const) {
+    settings[key] = Math.max(1, Math.floor(Number(settings[key]) || DEFAULT_SETTINGS[key]!));
+  }
   settings.goal = normalizeGoal(settings.goal);
   settings.renaissanceFocusEnabled = Boolean(settings.renaissanceFocusEnabled ?? false);
   const rawFocus = Array.isArray(settings.renaissanceTargetRarities)

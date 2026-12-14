@@ -211,16 +211,16 @@ it('/trading shows the trades and flips a switch once, even after two taps', asy
   ];
   await pair();
   say('Trading');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Trade risqué par jour : éteint[^]*Epsilon : rachetée 100\s◆, à vendre à 300\s◆, gain prévu \+179\s◆/));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Trades risqués : éteints[^]*Epsilon : rachetée 100\s◆, à vendre à 300\s◆, gain prévu \+179\s◆/));
   expect(texts('sendMessage').at(-1)).toMatch(/Alpha : à vendre à 90\s◆, pas rachetée/);
-  const turnOn = button('Allumer le trade risqué');
+  const turnOn = button('Allumer les trades risqués');
   press(turnOn, 666);
   press(turnOn);
   press(turnOn);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Trade risqué par jour : allumé, 300\s◆ au plus, fait aujourd'hui/));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Trades risqués : allumés, 300\s◆ au plus par carte, 25 % de bénéfice minimum\nGain prévu aujourd'hui : \+179\s◆ \(minimum de 50\s◆ atteint, objectif 500\s◆\)/));
   await new Promise((r) => setTimeout(r, 30));
   expect(patches).toEqual([{ tradingEnabled: true }]);
-  expect(button('Éteindre le trade risqué')).toBe('x:a:r:0');
+  expect(button('Éteindre les trades risqués')).toBe('x:a:r:0');
 });
 
 it('/retirer takes a card off the market once, after a confirmation, and protects it first', async () => {

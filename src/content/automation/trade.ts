@@ -3,21 +3,27 @@ import { evaluateDuplicate } from '../../lib/analytics/duplicates';
 import { computeNetProceeds, computeSpareCopies } from '../../lib/analytics/fees';
 import { listingHours } from '../../lib/analytics/sell-profile';
 import { approvalState, isApprovalLive } from '../../lib/approvals';
-import { rankRiskyTrades, RISKY_MIN_GAIN } from '../../lib/analytics/trading';
+import { gainToday, minRiskyGain, rankRiskyTrades, riskyGain } from '../../lib/analytics/trading';
 import { kyaraApi } from '../api';
 import { mayProceed, readApprovals } from '../approvals';
 import { errorText } from '../errors';
 import { appendJournal } from '../journal';
 import { loadCardLedger } from '../safety';
 import { state } from '../state';
-import { loadLoneSales, recordFlip, recordLoneSale } from './flips';
+import { loadLoneSales, readDeals, recordFlip, recordLoneSale } from './flips';
 import { fetchLiveStats } from './sell-live';
 
-const RISKY_DAY_KEY = 'kmRiskyTradeDay';
 const RETRY_MS = 5 * 60_000;
 const REFUSED_RETRY_MS = 30 * 60_000;
+/** Cards on sale without their replacement: past that, risky trades wait rather than give away more of them. */
+const MAX_LONE_SALES = 3;
+/** Risky trades waiting for the player's answer at the same time. */
+const MAX_ASKED = 3;
 /** Cards whose trade could not start, so that the market watch does not try them again at every scan. */
 const restingUntil = new Map<number, number>();
+
+/** A simulated trade leaves no trace: the same card must not come back at every scan. */
+export const restTrade = (characterId: number): void => void restingUntil.set(characterId, Date.now() + REFUSED_RETRY_MS);
 
 export const isTradeResting = (characterId: number): boolean => (restingUntil.get(characterId) || 0) > Date.now();
 
@@ -27,8 +33,6 @@ export interface TradeOffer extends Pick<MarketDeal, 'listingId' | 'characterId'
   isRisky?: boolean;
 }
 
-export const minTradeGain = (isRisky?: boolean): number => (isRisky ? RISKY_MIN_GAIN : Number(state.currentSettings.autoMarketMinProfit) || 1);
-
 /**
  * Lists the copy already owned at the best price, then buys the cheaper one, which Kyara locks for a while.
  * When that purchase fails, the listing stays up on its own: `paid` is null.
@@ -37,7 +41,7 @@ export const minTradeGain = (isRisky?: boolean): number => (isRisky ? RISKY_MIN_
 export async function sellThenBuy(offer: TradeOffer): Promise<{ price: number; paid: number | null } | null> {
   const { characterId, name, rarity, buyPrice } = offer;
   const settings = state.currentSettings;
-  const minGain = minTradeGain(offer.isRisky);
+  const minGain = offer.isRisky ? minRiskyGain(buyPrice, settings) : Number(settings.autoMarketMinProfit) || 1;
   const pass = () => {
     restingUntil.set(characterId, Date.now() + RETRY_MS);
     return null;
@@ -72,7 +76,7 @@ export async function sellThenBuy(offer: TradeOffer): Promise<{ price: number; p
         body: { characterId, type: 'fixed', price, buyoutPrice: null, durationHours: ev.sellProfile ? listingHours(ev.sellProfile, ev.sales7d) : 24 }
       });
     } catch (err) {
-      restingUntil.set(characterId, Date.now() + REFUSED_RETRY_MS);
+      restTrade(characterId);
       throw err;
     }
     if (created?.id) {
@@ -96,19 +100,29 @@ export async function sellThenBuy(offer: TradeOffer): Promise<{ price: number; p
   return { price, paid: buyPrice };
 }
 
-/** One risky trade a day, counted once the card is on the market. */
-export const markRiskyTrade = (): Promise<void> => chrome.storage.local.set({ [RISKY_DAY_KEY]: new Date().toDateString() });
-
-/** The offer to take today, or null: trading is off, already done, or the player has yet to answer about another one. */
-export async function pickRiskyTrade(deals: MarketDeal[]): Promise<MarketDeal | null> {
+/** Offers to take now. Empty when trading is off, or when the trades opened today already plan for the day's maximum. */
+export async function pickRiskyTrades(deals: MarketDeal[]): Promise<MarketDeal[]> {
   const s = state.currentSettings;
-  if (!s.tradingEnabled) return null;
-  const stored = (await chrome.storage.local.get(RISKY_DAY_KEY)) as { kmRiskyTradeDay?: string };
-  if (stored.kmRiskyTradeDay === new Date().toDateString()) return null;
-  const approvals = await readApprovals();
-  const asked = approvals.find((a) => a.isRisky && a.status === 'pending' && isApprovalLive(a));
-  return rankRiskyTrades(deals, s).find((d) =>
-    (!asked || asked.characterId === d.characterId) &&
-    approvalState(approvals, { kind: 'buy', characterId: d.characterId, rarity: d.rarity, amount: d.buyPrice, qty: 1 }, s) !== 'no'
-  ) ?? null;
+  if (!s.tradingEnabled) return [];
+  const [history, loneSales, approvals] = await Promise.all([readDeals(), loadLoneSales(), readApprovals()]);
+  let room = Number(s.tradingDailyMax) - gainToday(history);
+  let slots = MAX_LONE_SALES - loneSales.size;
+  const asked = new Set(approvals.filter((a) => a.isRisky && a.status === 'pending' && isApprovalLive(a)).map((a) => a.characterId));
+  const picked = new Map<number, MarketDeal>();
+  for (const d of rankRiskyTrades(deals, s)) {
+    const id = d.characterId;
+    const gain = riskyGain(d);
+    const verdict = approvalState(approvals, { kind: 'buy', characterId: id, rarity: d.rarity, amount: d.buyPrice, qty: 1 }, s);
+    if (picked.has(id) || verdict === 'no' || gain > room) continue;
+    if (verdict === 'ask' && !s.dryRun) {
+      // Takes no room until the player accepts, so that cheaper trades go on meanwhile.
+      if (!asked.has(id) && asked.size >= MAX_ASKED) continue;
+      asked.add(id);
+    } else {
+      if (!loneSales.has(id) && slots-- <= 0) continue;
+      room -= gain;
+    }
+    picked.set(id, d);
+  }
+  return [...picked.values()];
 }

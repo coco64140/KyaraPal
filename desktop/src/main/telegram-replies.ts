@@ -6,7 +6,7 @@ import { listApprovals } from '../renderer/approvals-report';
 import { attentionItems } from '../renderer/attention';
 import { awayFigures, awayGain, buildAwayReport, sinceLabel, type Visit } from '../renderer/away-report';
 import { cardStateLabel, listCardAccounts } from '../renderer/card-report';
-import { buildDealsReport } from '../renderer/deals-report';
+import { buildDealsReport, tradingDay } from '../renderer/deals-report';
 import { extractAccountMetrics } from '../renderer/dashboard-metrics';
 
 export interface Button {
@@ -101,14 +101,16 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
     text: [
       ...rows.map(({ snap, s }) => {
         const isAny = s.autoMarketEnabled || s.tradingEnabled;
-        const hasRiskyToday = (snap.deals || []).some((d) => d.isRisky && new Date(d.at).toDateString() === new Date(now).toDateString());
+        const today = tradingDay(snap, now);
         const blocked = !s.masterEnabled ? 'Pilote en pause : aucun trade pour le moment.'
           : s.goal && s.goal.kind !== 'chakra' ? 'En attente de la fin de ton objectif.'
           : s.dryRun ? 'Simulation active : aucun vrai trade.' : '';
         return [
           isMulti ? `${snap.account.name} :` : '',
           `Vendre puis racheter moins cher : ${s.autoMarketEnabled ? 'allumé' : 'éteint'}`,
-          `Trade risqué par jour : ${s.tradingEnabled ? `allumé, ${chakra(s.tradingMaxStake!)} au plus${hasRiskyToday ? ', fait aujourd\'hui' : ''}` : 'éteint'}`,
+          `Trades risqués : ${s.tradingEnabled ? `allumés, ${chakra(s.tradingMaxStake!)} au plus par carte, ${s.tradingMinRate} % de bénéfice minimum` : 'éteints'}`,
+          isAny ? `Gain prévu aujourd'hui : ${signed(today.gain)} (${today.status})` : '',
+          s.tradingEnabled ? today.warning ?? '' : '',
           isAny ? blocked : ''
         ].filter(Boolean).join('\n');
       }),
@@ -128,7 +130,7 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
         : ''
     ].filter(Boolean).join('\n\n'),
     buttons: rows.flatMap(({ snap, s }) =>
-      ([['m', 'les rachats', s.autoMarketEnabled], ['r', 'le trade risqué', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
+      ([['m', 'les rachats', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
         { text: `${isOn ? 'Éteindre' : 'Allumer'} ${label}${on(snap.account.name)}`, callback_data: `x:${snap.account.id}:${kind}:${isOn ? 0 : 1}` }
       ]))
   };

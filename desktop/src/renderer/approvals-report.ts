@@ -20,7 +20,7 @@ export function listApprovals(accounts: AccountSnapshot[], now = Date.now()): { 
 
 export const requestLabel = (a: Approval): string =>
   a.kind === 'sell' ? `Vendre à ${chakra(a.amount)}`
-    : a.kind === 'buy' ? `${a.isRisky ? 'Trade risqué du jour : racheter' : a.target ? 'Vendre le tien et racheter' : 'Acheter'} à ${chakra(a.amount)}`
+    : a.kind === 'buy' ? `${a.isRisky ? 'Trade risqué : racheter' : a.target ? 'Vendre le tien et racheter' : 'Acheter'} à ${chakra(a.amount)}`
     : `Recycler ${a.qty > 1 ? `${num(a.qty)} exemplaires` : 'un exemplaire'} pour ${chakra(a.amount)}`;
 
 export function decisionLabel(a: Approval): string {

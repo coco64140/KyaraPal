@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockChrome, mockLocks } from './chrome';
 import { DEFAULT_SETTINGS } from '../src/types/settings';
-import type { DuplicateCard, Flip, ResaleDeal } from '../src/types/kyara';
+import type { DuplicateCard, Flip, MarketDeal, ResaleDeal } from '../src/types/kyara';
 import { computeBreakEvenPrice, computeNetProceeds, computeRecyclableCopies, computeSpareCopies } from '../src/lib/analytics/fees';
 import { dealGain } from '../src/lib/analytics/resale';
+import { rankRiskyTrades } from '../src/lib/analytics/trading';
 import { evaluateDuplicate } from '../src/lib/analytics/duplicates';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), journal: vi.fn(), metric: vi.fn() }));
@@ -127,7 +128,7 @@ describe('resale after a purchase', () => {
         }
         return { user: { chakra: 5000 } };
       }
-      if (path.startsWith('/me/collection?')) return [{ characterId: 7, qty: 1 }, { characterId: 9, qty: 1 }, { characterId: 10, qty: 1, resaleLocked: true }, { characterId: 11, qty: 1 }];
+      if (path.startsWith('/me/collection?')) return [{ characterId: 7, qty: 1 }, { characterId: 9, qty: 1 }, { characterId: 10, qty: 1, resaleLocked: true }, { characterId: 11, qty: 1 }, { characterId: 12, qty: 1 }];
       if (path === '/me/bootstrap') return { me: { chakra: 5000 } };
       if (path === '/me/market') return { listings };
       const priced = items.find((l) => path === `/market/prices/${l.character.id}`);
@@ -193,25 +194,49 @@ describe('resale after a purchase', () => {
     expect(data.kmDeals).toEqual([]);
   });
 
-  it('takes one risky trade a day: the best gain among dear cards, within the stake', async () => {
-    const t = await trading({ tradingEnabled: true, tradingMaxStake: 300 }, [
-      { id: 'small', characterId: 7, price: 80, median: 100, sales7d: 1 },
-      { id: 'best', characterId: 11, price: 250, median: 310, sales7d: 1 },
-      { id: 'too-dear', characterId: 11, price: 400, median: 310, sales7d: 1 }
+  const risky = { tradingEnabled: true, autoMarketEnabled: false, autoBuyFlipEnabled: false };
+
+  it('takes several risky trades a day, each with the minimum gain rate', async () => {
+    const t = await trading(risky, [
+      { id: 'good', characterId: 7, price: 70, median: 110, sales7d: 2 }, { id: 'best', characterId: 11, price: 200, median: 310, sales7d: 2 }
     ]);
     await t.scan();
     await t.scan();
-    expect(t.writes).toEqual(['sell 11', 'buy best']);
-    expect(t.deals()).toEqual([expect.objectContaining({ characterId: 11, paid: 250, isRisky: true })]);
+    expect([...t.writes].sort()).toEqual(['buy best', 'buy good', 'sell 11', 'sell 7']);
+    for (const d of t.deals()) expect(dealGain(d, d.target)).toBeGreaterThanOrEqual(d.paid * 0.25);
   });
 
-  it('asks before a risky trade above the limit, about one card only', async () => {
-    const t = await trading({ tradingEnabled: true, askBeforeBuyAbove: 50 }, [
-      { id: 'small', characterId: 7, price: 80, median: 110, sales7d: 1 }, { id: 'best', characterId: 11, price: 250, median: 310, sales7d: 1 }
+  it('keeps dear cards with the gain rate, the stake and two sales in the week, best gain first', () => {
+    const offer = (listingId: string, buyPrice: number, refMedian: number, sales7d = 2) => ({ listingId, buyPrice, refMedian, sales7d, characterId: 1 }) as MarketDeal;
+    const offers = [offer('good', 70, 110), offer('thin', 80, 105), offer('best', 200, 310), offer('too-dear', 301, 900), offer('one-sale', 100, 300, 1), offer('cheap', 10, 49)];
+    expect(rankRiskyTrades(offers, { ...DEFAULT_SETTINGS, ...risky }).map((d) => d.listingId)).toEqual(['best', 'good']);
+  });
+
+  it('opens no risky trade that would pass the maximum of the day', async () => {
+    const opened = { id: 'd', characterId: 20, name: 'A', paid: 100, target: 1000, at: Date.now(), soldAt: Date.now(), soldFor: 1000 };
+    const offers = [{ id: 'best', characterId: 11, price: 200, median: 310, sales7d: 2 }];
+    const full = await trading({ ...risky, tradingDailyMax: 850 }, offers, { stored: { kmDeals: [opened] } });
+    await full.scan();
+    expect(full.writes).toEqual([]);
+    const nextDay = await trading({ ...risky, tradingDailyMax: 850 }, offers, { stored: { kmDeals: [{ ...opened, at: Date.now() - 48 * 3.6e6 }] } });
+    await nextDay.scan();
+    expect(nextDay.writes).toEqual(['sell 11', 'buy best']);
+  });
+
+  it('waits when three cards are already on sale without their replacement', async () => {
+    const lone = [20, 21, 22].map((characterId) => ({ id: String(characterId), characterId, name: 'A', paid: 0, target: 90, at: Date.now(), isLone: true }));
+    const t = await trading(risky, [{ id: 'best', characterId: 11, price: 200, median: 310, sales7d: 2 }], { stored: { kmDeals: lone } });
+    await t.scan();
+    expect(t.writes).toEqual([]);
+  });
+
+  it('asks before a risky trade above the limit, and goes on with the cheaper ones', async () => {
+    const t = await trading({ ...risky, askBeforeBuyAbove: 100 }, [
+      { id: 'small', characterId: 7, price: 70, median: 110, sales7d: 2 }, { id: 'best', characterId: 11, price: 200, median: 310, sales7d: 2 }
     ]);
     await t.scan();
     await t.scan();
-    expect(t.writes).toEqual([]);
+    expect(t.writes).toEqual(['sell 7', 'buy small']);
     expect(t.data.kmApprovals).toEqual([expect.objectContaining({ kind: 'buy', characterId: 11, isRisky: true, status: 'pending' })]);
   });
 

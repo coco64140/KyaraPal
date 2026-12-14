@@ -14,7 +14,7 @@ import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
 import { recordFlip, recordUnsoldListing } from './automation/flips';
-import { markRiskyTrade, sellThenBuy } from './automation/trade';
+import { sellThenBuy } from './automation/trade';
 import { fetchLiveStats } from './automation/sell-live';
 import { runtimeCache } from './cache';
 import { DEFAULT_RECYCLE_VALUES } from '../lib/analytics/constants';
@@ -54,7 +54,6 @@ async function tradeApproved(request: Approval, target: number): Promise<number>
   const buyPrice = await readOffer(String(request.listingId), request.amount);
   const trade = await sellThenBuy({ ...request, rarity: request.rarity as Rarity, listingId: String(request.listingId), buyPrice, target });
   if (!trade) throw new Error("Échange abandonné : ton exemplaire ne peut pas être mis en vente à un bon prix pour l'instant.");
-  if (request.isRisky) await markRiskyTrade();
   if (trade.paid === null) throw new Error(`Doublon déjà parti. Ta carte reste en vente à ${trade.price} ◆.`);
   return trade.paid;
 }

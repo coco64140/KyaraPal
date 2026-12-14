@@ -1,5 +1,8 @@
 import type { Rarity, ResaleDeal } from '../../../src/types/kyara';
 import { dealGain, isDealTracked } from '../../../src/lib/analytics/resale';
+import { DAILY_FLOOR, DAILY_GOAL, gainToday } from '../../../src/lib/analytics/trading';
+import { normalizeSettings } from '../../../src/types/settings';
+import { chakra } from '../shared/format';
 import type { AccountSnapshot } from '../shared/types';
 
 /** listed: on the market. waiting: not listed yet. dropped: unsold after 30 days, back to the normal rules. */
@@ -25,6 +28,24 @@ export interface DealsReport {
   tied: number;
   open: number;
   byRarity: Array<{ rarity: Rarity; gain: number; sold: number }>;
+}
+
+/** Where the account stands against its trading targets of the day. */
+export function tradingDay(snap: AccountSnapshot, now = Date.now()): { gain: number; status: string; warning?: string } {
+  const s = normalizeSettings(snap.settings);
+  const gain = gainToday(snap.deals || [], now);
+  const goal = Math.min(DAILY_GOAL, s.tradingDailyMax!);
+  const needed = Math.ceil((goal * 100) / s.tradingMinRate!);
+  return {
+    gain,
+    status: gain >= s.tradingDailyMax! ? 'maximum du jour atteint'
+      : gain >= goal ? `objectif de ${chakra(goal)} atteint`
+      : gain >= DAILY_FLOOR ? `minimum de ${chakra(DAILY_FLOOR)} atteint, objectif ${chakra(goal)}`
+      : `minimum ${chakra(DAILY_FLOOR)}, objectif ${chakra(goal)}`,
+    warning: s.dailyBuyBudget! > 0 && s.dailyBuyBudget! < needed
+      ? `À ${s.tradingMinRate} % de bénéfice, gagner ${chakra(goal)} demande ${chakra(needed)} d'achats. Ton plafond est de ${chakra(s.dailyBuyBudget!)} par jour.`
+      : undefined
+  };
 }
 
 const STATUS_ORDER: DealStatus[] = ['waiting', 'listed', 'sold', 'dropped'];

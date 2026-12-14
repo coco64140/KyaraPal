@@ -361,6 +361,7 @@ async function boot(): Promise<void> {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
     },
+    patchSettings,
     pauseAll,
     resumeAll,
     onStatus: () => schedulePushState()

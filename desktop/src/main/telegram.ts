@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { computeNetProceeds } from '../../../src/lib/analytics/fees';
+import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
 import type { ExtensionCommand } from '../../../src/types/messages';
 import { chakra } from '../shared/format';
 import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/types';
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
-import { cardReply, matchesReply, RARITY, salesReply, stateReply, type CardPrice, type Reply } from './telegram-replies';
+import { cardReply, matchesReply, RARITY, salesReply, stateReply, tradingReply, type CardPrice, type Reply } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -30,6 +31,7 @@ const COMMANDS = [
   { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
   { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
   { command: 'ventes', label: 'Ventes', description: 'Annonces en cours et dernières ventes' },
+  { command: 'trading', label: 'Trading', description: 'Trades en cours, et les allumer ou les éteindre' },
   { command: 'carte', label: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
@@ -38,7 +40,7 @@ const HELP = `${COMMANDS.map((c) => `/${c.command} : ${c.description}`).join('\n
 const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
 /** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
 const KEYBOARD = {
-  keyboard: [COMMANDS.slice(0, 3), COMMANDS.slice(3)].map((row) => row.map((c) => ({ text: c.label }))),
+  keyboard: [COMMANDS.slice(0, 4), COMMANDS.slice(4)].map((row) => row.map((c) => ({ text: c.label }))),
   resize_keyboard: true,
   is_persistent: true
 };
@@ -116,6 +118,7 @@ export interface TelegramDeps {
   filmOpening: (accountId: string, characterId: number, revealId: string) => Promise<Clip[] | null>;
   /** Resolves to an error message, or null when the account carried the command out. */
   sendCommand: (accountId: string, command: ExtensionCommand) => Promise<string | null>;
+  patchSettings: (accountId: string, patch: Partial<KyaraSettings>) => void;
   pauseAll: () => void;
   resumeAll: () => void;
   onStatus: () => void;
@@ -527,6 +530,8 @@ export class TelegramRemote {
       await this.resendRequests();
     } else if (command === '/ventes') {
       await this.send(salesReply(this.deps.getAccounts()));
+    } else if (command === '/trading') {
+      await this.reply(tradingReply(this.deps.getAccounts()));
     } else if (command === '/carte' && !arg) {
       await this.send("Écris le nom d'une carte, par exemple : gojo");
     } else if (command === '/carte' || !command.startsWith('/')) {
@@ -576,6 +581,7 @@ export class TelegramRemote {
     const [choice, ...args] = data.split(':');
     if (choice === 'a' || choice === 'r') await this.answer(choice, args[0], args[1]);
     else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
+    else if (choice === 'x') await this.switchTrading(args[0], args[1], args[2] === '1', messageId);
     else if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
       // A second tap must not skip a step.
@@ -591,6 +597,16 @@ export class TelegramRemote {
       // Under a photo, which cannot become a text.
       else if (choice === 'v') await this.reply(this.describeCard(card));
     }
+  }
+
+  /** The button carries the wanted state: a second tap changes nothing. */
+  private async switchTrading(accountId: string, kind: string, isOn: boolean, messageId?: number): Promise<void> {
+    const snap = this.deps.getAccounts().find((a) => a.account.id === accountId);
+    if (!snap) return;
+    const key = kind === 'r' ? 'tradingEnabled' : 'autoMarketEnabled';
+    if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return;
+    this.deps.patchSettings(accountId, { [key]: isOn });
+    await this.reply(tradingReply(this.deps.getAccounts()), messageId);
   }
 
   private async askSale(accountId: string, card: CatalogCard, price: number, messageId?: number): Promise<void> {

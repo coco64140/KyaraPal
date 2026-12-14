@@ -19,6 +19,7 @@ const sendCommand = vi.fn<(accountId: string, command: object) => Promise<string
 let snap: AccountSnapshot;
 let hasPicture: boolean;
 let film: ((folder: string) => Clip[]) | null;
+let patches: object[];
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -51,6 +52,7 @@ const make = () => new TelegramRemote({
   getPrice: () => ({ median: 480, lowest: 520 }),
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
+  patchSettings: (_id, patch) => { patches.push(patch); Object.assign(snap.settings, patch); },
   sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -70,6 +72,7 @@ beforeEach(() => {
   approvals = [];
   calls = [];
   updates = [];
+  patches = [];
   fail = () => null;
   hasPicture = true;
   film = null;
@@ -199,6 +202,25 @@ it('/ventes lists what is on the market and the latest sales', async () => {
   await pair();
   say('/ventes');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Epsilon : 480\s◆, encore 5 h[^]*Alpha pour 10 ◆/));
+});
+
+it('/trading shows the trades and flips a switch once, even after two taps', async () => {
+  snap.deals = [
+    { id: 'd', characterId: 5, name: 'Epsilon', paid: 100, target: 300, at: Date.now(), isRisky: true },
+    { id: 'l', characterId: 7, name: 'Alpha', paid: 0, target: 90, at: Date.now(), isLone: true }
+  ];
+  await pair();
+  say('Trading');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Trade risqué par jour : éteint[^]*Epsilon : rachetée 100\s◆, à vendre à 300\s◆, gain prévu \+179\s◆/));
+  expect(texts('sendMessage').at(-1)).toMatch(/Alpha : à vendre à 90\s◆, pas rachetée/);
+  const turnOn = button('Allumer le trade risqué');
+  press(turnOn, 666);
+  press(turnOn);
+  press(turnOn);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Trade risqué par jour : allumé, 300\s◆ au plus, fait aujourd'hui/));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(patches).toEqual([{ tradingEnabled: true }]);
+  expect(button('Éteindre le trade risqué')).toBe('x:a:r:0');
 });
 
 it('finds a card without accents and lists it for sale once, after a confirmation', async () => {

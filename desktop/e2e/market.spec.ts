@@ -61,7 +61,7 @@ test.describe('vente automatique', () => {
 
   test("estime le lot d'un joueur avec les prix du moment", async () => {
     const { shell } = ctx;
-    await shell.getByRole('tab', { name: 'Affaires' }).click();
+    await shell.getByRole('tab', { name: 'Trading' }).click();
     await shell.getByRole('button', { name: 'Estimer un lot' }).click();
     const dialog = shell.getByRole('dialog', { name: 'Estimer un lot' });
     await dialog.getByLabel('Cartes du lot, une par ligne').fill('epsilon x2\nInconnue');
@@ -136,19 +136,27 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
   });
   test.afterAll(async () => { await ctx?.run.stop(); });
 
-  test("achète, remet aussitôt en vente l'exemplaire déjà possédé et ne recycle rien", async () => {
+  test("met en vente l'exemplaire possédé, puis rachète le moins cher, et ne recycle rien", async () => {
     await patchSettings(ctx.shell, ctx.accountId, { masterEnabled: true, autoMarketEnabled: true });
     const listings = () => ctx.run.fake.writes.filter((w) => w.method === 'POST' && w.path === '/api/market/listings');
     await expect.poll(bought, { timeout: 60_000 }).toBe(true);
     await expect.poll(() => listings().length, { timeout: 20_000 }).toBe(1);
     expect(listings()[0].body).toMatchObject({ characterId: 3, type: 'fixed' });
+    const order = ctx.run.fake.writes.map((w) => w.path);
+    expect(order.indexOf('/api/market/listings')).toBeLessThan(order.findIndex((p) => p.endsWith('/deal-3/buy')));
     expect((listings()[0].body as { price: number }).price).toBeGreaterThan(200);
     expect(ctx.run.fake.writes.filter((w) => w.path.endsWith('/recycle'))).toEqual([]);
 
-    // The purchase shows up in the Affaires screen with what it cost.
+    // The purchase shows up in the Trading screen with what it cost.
     await ctx.shell.evaluate((id) => window.kyaraDesktop.updateAccount(id, { mode: 'silent' }), ctx.accountId);
-    await ctx.shell.getByRole('tab', { name: 'Affaires' }).click();
+    await ctx.shell.getByRole('tab', { name: 'Trading' }).click();
     await expect(ctx.shell.getByRole('row', { name: /Gamma/ })).toContainText(/100\s◆/);
+    await ctx.shell.getByRole('switch', { name: 'Un trade risqué par jour' }).click();
+    const stake = ctx.shell.getByRole('spinbutton', { name: 'Mise maximum du trade risqué' });
+    await stake.fill('150');
+    await stake.press('Enter');
+    await expect.poll(async () => (await desktopState(ctx.shell)).accounts[0].settings).toMatchObject({ tradingEnabled: true, tradingMaxStake: 150 });
+    if (process.env.KYARAPAL_SHOTS) await ctx.shell.screenshot({ path: `${process.env.KYARAPAL_SHOTS}/trading.png` });
   });
 });
 

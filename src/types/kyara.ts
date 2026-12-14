@@ -31,6 +31,10 @@ export interface ResaleDeal {
   at: number;
   soldAt?: number;
   soldFor?: number;
+  /** Trade risqué du jour. */
+  isRisky?: boolean;
+  /** Exemplaire mis en vente dont le doublon n'a pas pu être racheté (`paid` vaut 0). */
+  isLone?: boolean;
   /** Frais des annonces restées sans acheteur, avant celle qui a vendu la carte. */
   fees?: number;
 }

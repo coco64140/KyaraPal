@@ -34,4 +34,10 @@ describe('buildDealsReport', () => {
     expect(blocked({ masterEnabled: false })).toBe('Pilote en pause');
     expect(blocked({ autoSellEnabled: false })).toBe('Vente automatique éteinte');
   });
+
+  it('follows a card sold without its replacement apart from the gains', () => {
+    const lone = { id: 'l', characterId: 5, name: 'E', paid: 0, target: 90, at: Date.now(), isLone: true };
+    expect(buildDealsReport([account([lone], {}, [{ characterId: 5, price: 90 }])])).toMatchObject({ gain: 0, open: 0, tied: 0, rows: [{ status: 'listed', price: 90 }] });
+    expect(buildDealsReport([account([{ ...lone, soldAt: Date.now(), soldFor: 90 }])])).toMatchObject({ gain: 0, sold: 0, rows: [{ status: 'sold' }] });
+  });
 });

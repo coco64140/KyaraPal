@@ -7,8 +7,9 @@ import { runtimeCache } from '../cache';
 import { state } from '../state';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
-import { loadFlips, recordFlip } from './flips';
-import { computeSpareCopies, isResaleBlocked } from '../../lib/analytics/fees';
+import { loadFlips, loadLoneSales } from './flips';
+import { isTradeResting, markRiskyTrade, pickRiskyTrade, sellThenBuy } from './trade';
+import { computeNetProceeds, computeSpareCopies, isResaleBlocked } from '../../lib/analytics/fees';
 import { buyGoalSeries } from './goal';
 import { notifyDesktop } from '../utils';
 import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
@@ -144,8 +145,8 @@ function syncDashboardRenaissance(
 
 export async function executeAutoBuy(
   dashboard: DashboardInput | null,
-  options: { manual?: boolean } = {}
-): Promise<{ boughtCount: number; dealsFound: number; resellable?: number }> {
+  options: { manual?: boolean; inCycle?: boolean } = {}
+): Promise<{ boughtCount: number; dealsFound: number }> {
   const s = state.currentSettings;
   if (s.goal?.kind === 'series') {
     return { boughtCount: await buyGoalSeries(s.goal.series, Boolean(options.manual)), dealsFound: 0 };
@@ -171,14 +172,18 @@ export async function executeAutoBuy(
   };
   const wishlistMap = new Map((Array.isArray(kmWishlist) ? kmWishlist : []).map((w) => [Number(w.characterId), w]));
 
-  // Kyara locks a bought card, so buying to resell only works when a copy already owned can be sold in its place,
-  // and for one purchase of that card at a time.
+  // Kyara locks a bought card, so a trade needs a copy already owned to sell in its place, one trade per card at a
+  // time. A cycle may be selling or recycling that same copy: outside of it, trades wait for its end.
+  const canTrade = Boolean(options.inCycle) || !state.isCycleRunning;
   const openFlips = new Set((await loadFlips()).keys());
+  const loneSales = await loadLoneSales();
   const heldBack = new Set([...(kmPinnedCards || []), ...(kmSisterNeededIds || [])].map(Number));
   const entryById = new Map(rawColl.map((e) => [Number(e.characterId), e]));
   const canResell = (characterId: number): boolean => {
     const entry = entryById.get(characterId);
-    if (!entry || openFlips.has(characterId) || heldBack.has(characterId) || isResaleBlocked(entry)) return false;
+    if (!canTrade || !entry || openFlips.has(characterId) || heldBack.has(characterId) || isTradeResting(characterId)) return false;
+    if (loneSales.has(characterId)) return true;
+    if (isResaleBlocked(entry)) return false;
     const listed = (dashboard?.activeListings || []).filter((l) => Number(l?.characterId) === characterId).length;
     return computeSpareCopies({ ...entry, qty: Number(entry.qty) + 1 }, listed, s.autoRecycleKeepCopies) > 0;
   };
@@ -291,7 +296,7 @@ export async function executeAutoBuy(
   const dailyBudget = Number(s.dailyBuyBudget) || 0;
   let spentToday = dailyBudget > 0 ? await readSpentToday() : 0;
   let boughtCount = 0;
-  let resellable = 0;
+  const risky = await pickRiskyTrade(deals.filter((d) => canResell(d.characterId)));
   const boughtByRarity: Partial<Record<Rarity, number>> = {};
 
   for (const deal of deals) {
@@ -299,8 +304,9 @@ export async function executeAutoBuy(
     const rarity = deal.rarity as Rarity;
     const rarityRemaining = remainingByRarity[rarity];
     const rarityStillNeededForRenaissance = rarityRemaining === undefined || rarityRemaining > 0;
+    const isRisky = deal === risky;
     const shouldBuyFlip = Boolean(
-      (s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip && canResell(deal.characterId)
+      (isRisky || ((s.autoBuyFlipEnabled || s.autoMarketEnabled) && deal.isGoodFlip)) && canResell(deal.characterId)
     );
     const isRenaissanceBuy =
       Boolean(s.renaissanceFocusEnabled) &&
@@ -321,7 +327,7 @@ export async function executeAutoBuy(
     if (!s.dryRun) {
       const target = ownedSet.has(deal.characterId) && deal.targetResalePrice ? { target: deal.targetResalePrice } : {};
       if (!(await mayProceed({
-        kind: 'buy', characterId: deal.characterId, name: deal.name, rarity: deal.rarity, qty: 1, amount: deal.buyPrice, listingId: String(deal.listingId), ...target
+        kind: 'buy', characterId: deal.characterId, name: deal.name, rarity: deal.rarity, qty: 1, amount: deal.buyPrice, listingId: String(deal.listingId), ...target, ...(isRisky ? { isRisky } : {})
       }))) continue;
     }
 
@@ -347,16 +353,40 @@ export async function executeAutoBuy(
         const wasUnowned = !ownedSet.has(deal.characterId);
         ownedSet.add(deal.characterId);
         if (shouldBuyFlip) openFlips.add(deal.characterId);
+        if (isRisky) await markRiskyTrade();
         if (wasUnowned && remainingByRarity[rarity] !== undefined) {
           remainingByRarity[rarity] = Math.max(0, remainingByRarity[rarity]! - 1);
         }
         await appendJournal(
           'buy',
-          `[SIMULATION] Achèterait ${deal.name} [${deal.rarity}] à ${freshPrice} ◆ (${
-            shouldBuyWish ? 'Envie de collection' : shouldBuyFlip ? `Flip net +${deal.flipProfit} ◆` : isRenaissanceBuy ? `Renaissance [${deal.rarity}]` : 'Carte manquante'
+          `[SIMULATION] ${shouldBuyFlip ? 'Vendrait son exemplaire puis rachèterait' : 'Achèterait'} ${deal.name} [${deal.rarity}] à ${freshPrice} ◆ (${
+            shouldBuyWish ? 'Envie de collection' : isRisky ? 'Trade risqué du jour' : shouldBuyFlip ? `Flip net +${deal.flipProfit} ◆` : isRenaissanceBuy ? `Renaissance [${deal.rarity}]` : 'Carte manquante'
           })`,
           { dryRun: true, characterId: deal.characterId, name: deal.name, rarity: deal.rarity, price: freshPrice }
         );
+        continue;
+      }
+
+      if (shouldBuyFlip) {
+        const trade = await sellThenBuy({ ...deal, buyPrice: freshPrice, target: deal.targetResalePrice ?? freshPrice + 1, isRisky });
+        if (!trade) continue;
+        openFlips.add(deal.characterId);
+        if (isRisky) await markRiskyTrade();
+        const kind = isRisky ? 'Trade risqué du jour' : 'Trading';
+        const gain = computeNetProceeds(trade.price) - freshPrice;
+        if (trade.paid === null) {
+          notifyDesktop(`${kind} : doublon manqué`, `${deal.name} reste en vente à ${trade.price} ◆, sans exemplaire racheté.`, 'km-buy');
+          continue;
+        }
+        boughtCount += 1;
+        currentChakra -= freshPrice;
+        spentToday += freshPrice;
+        await addSpentToday(freshPrice);
+        await appendJournal('buy', `${kind} : ${deal.name} [${deal.rarity}] rachetée ${freshPrice} ◆, l'autre exemplaire est en vente à ${trade.price} ◆ (gain prévu +${gain} ◆)`, {
+          characterId: deal.characterId, name: deal.name, rarity: deal.rarity, price: freshPrice,
+          mode: isRisky ? 'risky' : 'flip', targetResalePrice: trade.price, flipProfit: gain, refMedian: deal.refMedian ?? null
+        });
+        notifyDesktop(kind, `${deal.name} rachetée ${freshPrice} ◆, en vente à ${trade.price} ◆ (gain prévu +${gain} ◆).`, 'km-buy');
         continue;
       }
 
@@ -371,11 +401,6 @@ export async function executeAutoBuy(
       await addSpentToday(freshPrice);
       const wasUnowned = !ownedSet.has(deal.characterId);
       ownedSet.add(deal.characterId);
-      if (!wasUnowned && deal.targetResalePrice) {
-        openFlips.add(deal.characterId);
-        await recordFlip({ characterId: deal.characterId, name: deal.name, rarity: deal.rarity, paid: freshPrice, target: deal.targetResalePrice });
-        resellable += 1;
-      }
       if (wasUnowned) {
         boughtByRarity[rarity] = (boughtByRarity[rarity] || 0) + 1;
         if (remainingByRarity[rarity] !== undefined) {
@@ -384,17 +409,15 @@ export async function executeAutoBuy(
       }
       const reasonTag = shouldBuyWish
         ? `Envie de collection (budget max : ${deal.wishlistMatch?.maxBudget} ◆)`
-        : shouldBuyFlip
-          ? `Flip : revente cible ~${deal.targetResalePrice} ◆ (net +${deal.flipProfit} ◆, -${deal.discountPct}%)`
-          : isRenaissanceBuy
-            ? `Renaissance [${deal.rarity}] (médiane ${deal.refMedian ?? '?'} ◆)`
-            : `Nouvelle carte pour la collection (médiane ${deal.refMedian ?? '?'} ◆)`;
+        : isRenaissanceBuy
+          ? `Renaissance [${deal.rarity}] (médiane ${deal.refMedian ?? '?'} ◆)`
+          : `Nouvelle carte pour la collection (médiane ${deal.refMedian ?? '?'} ◆)`;
       await appendJournal('buy', `Achat auto : ${deal.name} [${deal.rarity}] pour ${freshPrice} ◆ · ${reasonTag}`, {
         characterId: deal.characterId,
         name: deal.name,
         rarity: deal.rarity,
         price: freshPrice,
-        mode: shouldBuyWish ? 'wishlist' : shouldBuyFlip ? 'flip' : isRenaissanceBuy ? 'renaissance' : 'missing',
+        mode: shouldBuyWish ? 'wishlist' : isRenaissanceBuy ? 'renaissance' : 'missing',
         targetResalePrice: deal.targetResalePrice ?? null,
         flipProfit: deal.flipProfit ?? null,
         refMedian: deal.refMedian ?? null
@@ -467,5 +490,5 @@ export async function executeAutoBuy(
     await appendJournal('info', `Observation marché : ${deals.length} opportunité(s) analysée(s), ${boughtCount} achat(s)`);
   }
 
-  return { boughtCount, dealsFound: deals.length, ...(resellable > 0 ? { resellable } : {}) };
+  return { boughtCount, dealsFound: deals.length };
 }

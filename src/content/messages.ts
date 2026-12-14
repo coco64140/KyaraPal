@@ -14,6 +14,7 @@ import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
 import { recordFlip } from './automation/flips';
+import { markRiskyTrade, sellThenBuy } from './automation/trade';
 import { fetchLiveStats } from './automation/sell-live';
 import { runtimeCache } from './cache';
 import { DEFAULT_RECYCLE_VALUES } from '../lib/analytics/constants';
@@ -28,18 +29,34 @@ import { handleTradeCommand } from './trade-commands';
 
 const MAX_PRICED_CARDS = 60;
 
-/** Buys a listing if it is still there at no more than `maxPrice`, and returns the price paid. */
-async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target'> & { rarity?: string }): Promise<number> {
+/** Price of an offer still there at no more than `maxPrice`. */
+async function readOffer(listingId: string, maxPrice: number): Promise<number> {
   const listing = await kyaraApi<ApiListing | null>(`/market/listings/${encodeURIComponent(listingId)}`);
-  const paid = Number(listing?.type === 'fixed' ? listing.price : listing?.buyoutPrice);
-  if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(paid) || paid <= 0 || paid > maxPrice) {
+  const price = Number(listing?.type === 'fixed' ? listing.price : listing?.buyoutPrice);
+  if (listing?.status !== 'active' || listing?.isMine || !Number.isFinite(price) || price <= 0 || price > maxPrice) {
     throw new Error('Annonce indisponible ou prix modifié. Actualise le marché.');
   }
+  return price;
+}
+
+/** Buys a listing if it is still there at no more than `maxPrice`, and returns the price paid. */
+async function buyListing(listingId: string, maxPrice: number, resale?: Pick<ResaleDeal, 'characterId' | 'name' | 'target'> & { rarity?: string }): Promise<number> {
+  const paid = await readOffer(listingId, maxPrice);
   await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/buy`, { method: 'POST', withPass: true });
   if (resale) {
     await recordFlip({ characterId: resale.characterId, name: resale.name, rarity: resale.rarity as Rarity, paid, target: resale.target });
   }
   return paid;
+}
+
+/** An accepted trade: the owned copy goes on sale first. Returns the price paid for the other one. */
+async function tradeApproved(request: Approval, target: number): Promise<number> {
+  const buyPrice = await readOffer(String(request.listingId), request.amount);
+  const trade = await sellThenBuy({ ...request, rarity: request.rarity as Rarity, listingId: String(request.listingId), buyPrice, target });
+  if (!trade) throw new Error("Échange abandonné : ton exemplaire ne peut pas être mis en vente à un bon prix pour l'instant.");
+  if (request.isRisky) await markRiskyTrade();
+  if (trade.paid === null) throw new Error(`Doublon déjà parti. Ta carte reste en vente à ${trade.price} ◆.`);
+  return trade.paid;
 }
 
 /** Buys at once, since a good listing does not wait for the pilot's next pass. */
@@ -50,7 +67,7 @@ async function buyApproved(request: Approval): Promise<void> {
   if (!(Number(bootstrap?.me?.chakra) - request.amount >= reserve)) throw new Error(`Cet achat entamerait ta réserve de ${reserve} ◆.`);
   // Dropped whatever happens: if the card is still for sale, the pilot asks again.
   await forgetApproval(request);
-  const paid = await buyListing(String(request.listingId), request.amount, request.target ? { ...request, target: request.target } : undefined);
+  const paid = request.target ? await tradeApproved(request, request.target) : await buyListing(String(request.listingId), request.amount);
   await addSpentToday(paid);
   await appendJournal('buy', `Achat accepté : ${request.name} [${request.rarity}] pour ${paid} ◆`, { characterId: request.characterId, name: request.name, rarity: request.rarity, price: paid });
   await refreshDashboardSnapshot({ forcePrices: false });

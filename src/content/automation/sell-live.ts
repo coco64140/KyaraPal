@@ -12,12 +12,15 @@ export interface LiveStats {
   bestBuyOrder: number | null;
 }
 
-/** Reads the live market for one card (three independent GETs, run together). */
+/**
+ * Reads the live market for one card (three independent GETs, run together).
+ * `ignoredListingId`: an offer about to be bought, which will not compete with ours.
+ */
 export async function fetchLiveStats(cand: {
   characterId: number;
   referenceMedian?: number | null;
   sales7d?: number | null;
-}): Promise<LiveStats> {
+}, ignoredListingId?: string): Promise<LiveStats> {
   const id = cand.characterId;
   const [listings, orders, prices] = await Promise.all([
     kyaraApi<{ items?: ApiListing[] } | null>(`/market/listings?characterId=${id}&type=fixed&sort=price_asc&pageSize=20`, { auth: true }).catch(() => null),
@@ -25,7 +28,7 @@ export async function fetchLiveStats(cand: {
     kyaraApi<{ median7d?: number | null; median30d?: number | null; sales7d?: number | null } | null>(`/market/prices/${id}`, { auth: false }).catch(() => null)
   ]);
   const refMedian = prices?.median7d ?? cand.referenceMedian ?? null;
-  const liveDepth = computeLiveMarketDepth(listings?.items, refMedian);
+  const liveDepth = computeLiveMarketDepth(listings?.items?.filter((l) => String(l.id) !== ignoredListingId), refMedian);
   const orderItems = (orders as { items?: unknown } | null)?.items;
   const orderList = (Array.isArray(orders) ? orders : Array.isArray(orderItems) ? orderItems : []) as Array<{ isMine?: boolean; price?: number } | null>;
   const bids = orderList.filter((o) => !o?.isMine).map((o) => Number(o?.price) || 0);

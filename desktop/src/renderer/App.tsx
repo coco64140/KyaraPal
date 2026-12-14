@@ -444,7 +444,7 @@ export const App: React.FC = () => {
             onInspectCard={setInspectedCard}
           />
         ) : activeTab === 'deals' ? (
-          <DealsPanel accounts={data.accounts} onInspectCard={setInspectedCard} onOpenLot={() => setShowLotModal(true)} />
+          <DealsPanel accounts={data.accounts} snap={selected} onSelect={(id) => void window.kyaraDesktop.selectAccount(id)} onPatch={patchSettings} onInspectCard={setInspectedCard} onOpenLot={() => setShowLotModal(true)} />
         ) : activeTab === 'agenda' ? (
           <AgendaPanel accounts={data.accounts} onInspectCard={setInspectedCard} onOpenAdvent={openAdvent} />
         ) : activeTab === 'approvals' ? (

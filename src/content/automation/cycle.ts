@@ -90,25 +90,6 @@ async function runMarketStage(dashboard: DashboardInput, summary: CycleSummary):
   return summary.recycledCopies > 0 || summary.listed > 0 || summary.repriced > 0;
 }
 
-/** Lists the owned copy of cards just bought for resale, right after the cycle in progress if there is one. */
-export async function sellAfterPurchase(manual: boolean): Promise<void> {
-  await navigator.locks.request('kyara-manager-cycle', async () => {
-    const { autoSellEnabled, masterEnabled } = state.currentSettings;
-    if (state.disposed || !autoSellEnabled || (!manual && !masterEnabled)) return;
-    state.abortWhenMasterOff = !manual;
-    try {
-      const dashboard = await refreshDashboardSnapshot({ forcePrices: false });
-      if (!dashboard.authenticated) return;
-      const sold = await executeAutoSell(dashboard);
-      if (sold.listedCount > 0) await refreshDashboardSnapshot({ forcePrices: false });
-    } catch (err) {
-      await appendJournal('error', `Vente après achat : ${errorText(err)}`);
-    } finally {
-      state.abortWhenMasterOff = false;
-    }
-  });
-}
-
 async function executeCycle(manual: boolean): Promise<CycleResult> {
   if (state.isCycleRunning) {
     return { ok: false, error: "Un cycle d'automatisation est déjà en cours." };
@@ -201,15 +182,11 @@ async function executeCycle(manual: boolean): Promise<CycleResult> {
           'kyara-manager-domain-market-buy',
           { ifAvailable: !manual },
           async (lock) => {
-            return lock ? executeAutoBuy(dashboard, { manual }) : null;
+            return lock ? executeAutoBuy(dashboard, { manual, inCycle: true }) : null;
           }
         );
         summary.bought = buyRes?.boughtCount ?? 0;
         dirty = summary.bought > 0;
-        if (buyRes?.resellable && settings.autoSellEnabled && canContinue()) {
-          dashboard = await refreshDashboardSnapshot({ forcePrices: false });
-          summary.listed += (await executeAutoSell(dashboard)).listedCount;
-        }
       } catch (err) {
         await appendJournal('error', `Achats auto : ${errorText(err)}`);
       }

@@ -33,7 +33,7 @@ async function updateDeals(change: (deals: ResaleDeal[]) => ResaleDeal[]): Promi
 export async function loadFlips(now = Date.now()): Promise<Map<number, Flip>> {
   const flips = new Map<number, Flip>();
   for (const deal of await readDeals()) {
-    if (!isDealTracked(deal, now)) continue;
+    if (deal.isLone || !isDealTracked(deal, now)) continue;
     const prev = flips.get(deal.characterId);
     flips.set(deal.characterId, {
       qty: (prev?.qty || 0) + 1,
@@ -46,8 +46,24 @@ export async function loadFlips(now = Date.now()): Promise<Map<number, Flip>> {
   return flips;
 }
 
-export function recordFlip(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rarity' | 'paid' | 'target'>): Promise<void> {
-  return updateDeals((deals) => [{ ...deal, id: crypto.randomUUID(), at: Date.now() }, ...deals]);
+const isOpenLone = (d: ResaleDeal, characterId: number): boolean => Boolean(d.isLone) && !d.soldAt && d.characterId === characterId;
+
+/** The purchase replaces the lone sale of the same card, if there is one: the copy on sale has its replacement. */
+export function recordFlip(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rarity' | 'paid' | 'target' | 'isRisky'>): Promise<void> {
+  return updateDeals((deals) => [{ ...deal, id: crypto.randomUUID(), at: Date.now() }, ...deals.filter((d) => !isOpenLone(d, deal.characterId))]);
+}
+
+/** The owned copy is on sale but its replacement could not be bought. */
+export function recordLoneSale(deal: Pick<ResaleDeal, 'characterId' | 'name' | 'rarity' | 'target' | 'isRisky'>): Promise<void> {
+  return updateDeals((deals) => [
+    { ...deal, paid: 0, isLone: true, id: crypto.randomUUID(), at: Date.now() },
+    ...deals.filter((d) => !isOpenLone(d, deal.characterId))
+  ]);
+}
+
+/** Price asked for each card listed without its replacement. */
+export async function loadLoneSales(): Promise<Map<number, number>> {
+  return new Map((await readDeals()).filter((d) => isOpenLone(d, d.characterId)).map((d) => [d.characterId, d.target]));
 }
 
 /** The purchase that a listing of this card stands for: the oldest one still open. */
@@ -75,6 +91,8 @@ export async function recordUnsoldListing(listingId: string, info: { characterId
   if (!openDeal(await readDeals(), info.characterId)) return true;
   await updateDeals((deals) => {
     const deal = openDeal(deals, info.characterId);
+    // The card is back in the collection: nothing is left to follow.
+    if (deal?.isLone) return deals.filter((d) => d !== deal);
     return deals.map((d) => (d === deal ? { ...d, fees: (d.fees || 0) + fee } : d));
   });
   return true;

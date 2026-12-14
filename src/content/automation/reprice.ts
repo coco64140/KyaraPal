@@ -9,7 +9,7 @@ import { DEFAULT_RECYCLE_VALUES, RARITY_PRICE_FLOORS } from '../../lib/analytics
 import { computeListingFee, computeNetProceeds, isRecyclingWorthIt } from '../../lib/analytics/fees';
 import { nextRepriceCeiling, patienceMinutes, resolveSellProfile } from '../../lib/analytics/sell-profile';
 import type { CardLedger } from '../safety';
-import { recordUnsoldListing } from './flips';
+import { loadLoneSales, recordUnsoldListing } from './flips';
 import type { ApiListing, DuplicateCard, Rarity } from '../../types/kyara';
 import { isRarityAllowedForAutoSell } from '../../types/settings';
 
@@ -126,6 +126,7 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
   const pinned = new Set<number>((Array.isArray(kmPinnedCards) ? kmPinnedCards : []).map(Number));
   const recycleRarities: string[] = Array.isArray(settings.autoRecycleRarities) ? settings.autoRecycleRarities : ['C', 'U'];
   const approvals = await readApprovals();
+  const loneSales = await loadLoneSales();
   const dupById = new Map<number, DuplicateCard>(duplicates.map((d) => [Number(d.characterId), d]));
   const listedIds = new Set<number>(book.listings.map((l) => listingCharacterId(l)).filter(Boolean));
 
@@ -143,7 +144,8 @@ export async function retireStaleListings({ book, duplicates, hints, settings }:
     const characterId = listingCharacterId(listing);
     const rarity = listing.character?.rarity || listing.rarity || dupById.get(characterId)?.rarity;
     const createdMs = Date.parse(listing.createdAt || '');
-    if (!Number.isFinite(createdMs) || pinned.has(characterId)) continue;
+    // Without its replacement, the copy stays on sale at the price it was given.
+    if (!Number.isFinite(createdMs) || pinned.has(characterId) || loneSales.has(characterId)) continue;
     const dup = dupById.get(characterId);
     if (rarity && !dup?.flip && !isRarityAllowedForAutoSell(rarity as Rarity, settings)) continue;
 

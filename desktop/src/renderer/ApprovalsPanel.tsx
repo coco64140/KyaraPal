@@ -71,7 +71,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
                     {card(row)}
                     <td>
                       {requestLabel(row)}
-                      {row.target && <span className="sub">Pour la revendre {chakra(row.target)}</span>}
+                      {row.target && <span className="sub">Ton exemplaire est mis en vente à {chakra(row.target)} ou plus</span>}
                       <button
                         type="button" className="link" disabled={busy !== null}
                         onClick={() => void decide(row, 'accept').then((ok) => { if (ok) onPatch(row.accountId, always.patch); })}
@@ -122,7 +122,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
         <section>
           <h2>Me demander avant de vendre</h2>
           <Rarities label="Me demander avant de vendre" allowed="CUREML" value={s.askBeforeSellRarities!} onChange={(next) => onPatch(snap.account.id, { askBeforeSellRarities: next })} />
-          <p className="sub">Sauf les cartes achetées pour être revendues.</p>
+          <p className="sub">Sauf pour le trading : tu choisis de l'allumer dans l'écran Trading.</p>
         </section>
         <section>
           <h2>Me demander avant de recycler</h2>

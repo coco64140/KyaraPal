@@ -21,6 +21,12 @@ const SECTIONS: Array<[SettingsSection, string, string]> = [
   ['general', 'Général', 'Sécurité, notifications et rythme du pilote.']
 ];
 
+export const TRADING_LABEL = 'Vendre puis racheter moins cher';
+export const TRADING_HINT = 'Ta carte part en vente au meilleur prix, puis le pilote rachète un exemplaire moins cher. S\'il est déjà parti, ta carte reste en vente.';
+export const RISKY_LABEL = 'Un trade risqué par jour';
+export const RISKY_HINT = 'Sur une carte de 50 ◆ ou plus, avec une remise plus faible ou peu de ventes : le gain peut tarder ou être plus petit que prévu.';
+export const STAKE_LABEL = 'Mise maximum du trade risqué';
+
 const GAMES: Array<[KyaraGameId, string]> = [
   ['all', 'Tous, à tour de rôle'],
   ['main-du-jour', 'Main du Jour'],
@@ -269,7 +275,13 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
                   <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
                 </div>
               )}
-              {(!s.goal || s.goal.kind === 'chakra') && toggle('autoMarketEnabled', 'Acheter pour revendre', 'Seulement des cartes que tu as déjà : l\'ancien exemplaire est revendu, car Kyara bloque celui qui vient d\'être acheté.')}
+              {(!s.goal || s.goal.kind === 'chakra') && (
+                <>
+                  {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
+                  {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}
+                  {s.tradingEnabled && number('tradingMaxStake', STAKE_LABEL, 1, 50_000, '◆')}
+                </>
+              )}
               {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
               {!s.goal && toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
               {!s.goal && toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}
@@ -284,8 +296,8 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
               <ActionButton label="Chercher des offres maintenant" action="buy" onRun={onRun} />
               {more(
                 <>
-                  {number('autoMarketMinProfit', 'Gain minimum par revente', 1, 500, '◆')}
-                  {number('autoMarketMinMarginPct', 'Marge minimum par revente', 5, 80, '%')}
+                  {number('autoMarketMinProfit', 'Gain minimum par échange', 1, 500, '◆')}
+                  {number('autoMarketMinMarginPct', 'Marge minimum par échange', 5, 80, '%')}
                 </>
               )}
             </>

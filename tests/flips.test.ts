@@ -108,26 +108,111 @@ describe('resale after a purchase', () => {
     expect(ev.prices!.minSafe).toBe(computeBreakEvenPrice(104));
   });
 
-  it('buys for resale only a card whose owned copy can be sold, once at a time', async () => {
-    const item = (id: string, characterId: number) => ({ id, status: 'active', type: 'fixed', price: 40, character: { id: characterId, name: `Card ${characterId}`, rarity: 'E' }, prices: { median7d: 100, median30d: 100, sales7d: 20 } });
-    const market = [item('owned', 7), item('owned-again', 7), item('unowned', 8), item('protected', 9), item('locked', 10)];
-    mockChrome({ kmPinnedCards: [9] });
-    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
-      if (o.method === 'POST') return { user: { chakra: 5000 } };
-      if (path.startsWith('/me/collection?')) return [{ characterId: 7, qty: 1 }, { characterId: 9, qty: 1 }, { characterId: 10, qty: 1, resaleLocked: true }];
+  type Offer = { id: string; characterId: number; price?: number; median?: number; sales7d?: number };
+  async function trading(settings: object, offers: Offer[], opts: { stored?: object; refuse?: (path: string) => boolean } = {}) {
+    const { data } = mockChrome({ kmPinnedCards: [9], ...opts.stored });
+    const items = offers.map(({ id, characterId, price = 40, median = 100, sales7d = 20 }) => ({
+      id, status: 'active', type: 'fixed', price, character: { id: characterId, name: `Card ${characterId}`, rarity: 'E' },
+      prices: { median7d: median, median30d: median, sales7d }
+    }));
+    const listings: Array<{ id: string; characterId: number; price: number; status: string }> = [];
+    const writes: string[] = [];
+    mocks.api.mockImplementation(async (path: string, o: { method?: string; body?: { characterId: number; price: number } } = {}) => {
+      if (o.method === 'POST') {
+        writes.push(path === '/market/listings' ? `sell ${o.body!.characterId}` : path.split('/').slice(-2).reverse().join(' '));
+        if (opts.refuse?.(path)) throw new Error('refused');
+        if (path === '/market/listings') {
+          listings.push({ id: `mine-${listings.length}`, status: 'active', ...o.body! });
+          return listings.at(-1);
+        }
+        return { user: { chakra: 5000 } };
+      }
+      if (path.startsWith('/me/collection?')) return [{ characterId: 7, qty: 1 }, { characterId: 9, qty: 1 }, { characterId: 10, qty: 1, resaleLocked: true }, { characterId: 11, qty: 1 }];
       if (path === '/me/bootstrap') return { me: { chakra: 5000 } };
-      if (path.startsWith('/market/listings?')) return { items: market };
-      return market.find((l) => path === `/market/listings/${l.id}`) ?? {};
+      if (path === '/me/market') return { listings };
+      const priced = items.find((l) => path === `/market/prices/${l.character.id}`);
+      if (priced) return priced.prices;
+      const ofCard = path.match(/characterId=(\d+)/);
+      if (path.startsWith('/market/listings?')) return { items: ofCard ? items.filter((l) => l.character.id === Number(ofCard[1])) : items };
+      return items.find((l) => path === `/market/listings/${l.id}`) ?? {};
     });
     const { state } = await import('../src/content/state');
-    state.currentSettings = { ...DEFAULT_SETTINGS, autoMarketEnabled: true, autoBuyFlipEnabled: true };
+    state.currentSettings = { ...DEFAULT_SETTINGS, ...settings };
     const { executeAutoBuy } = await import('../src/content/automation/auto-buy');
-    const buys = () => mocks.api.mock.calls.filter(([p, o]) => String(p).endsWith('/buy') && o?.method === 'POST').map(([p]) => p);
-    await executeAutoBuy(null);
-    expect(buys()).toHaveLength(1);
-    expect(buys()[0]).toContain('/owned');
-    await executeAutoBuy(null);
-    expect(buys()).toHaveLength(1);
+    return { data, writes, listings, scan: () => executeAutoBuy(null), deals: () => data.kmDeals as ResaleDeal[] };
+  }
+  const tradingOn = { autoMarketEnabled: true, autoBuyFlipEnabled: true };
+
+  it('lists the owned copy at its best price, then buys the cheaper one, once at a time', async () => {
+    const t = await trading(tradingOn, [
+      { id: 'owned', characterId: 7 }, { id: 'owned-again', characterId: 7 }, { id: 'unowned', characterId: 8 },
+      { id: 'protected', characterId: 9 }, { id: 'locked', characterId: 10 }
+    ]);
+    await t.scan();
+    await t.scan();
+    expect(t.writes).toEqual(['sell 7', 'buy owned']);
+    expect(t.listings[0].price).toBeGreaterThan(40);
+    expect(t.deals()).toEqual([expect.objectContaining({ characterId: 7, paid: 40, target: t.listings[0].price })]);
+  });
+
+  it('buys nothing when the copy cannot be listed', async () => {
+    const t = await trading(tradingOn, [{ id: 'owned', characterId: 7 }], { refuse: (path) => path === '/market/listings' });
+    await t.scan();
+    await t.scan();
+    expect(t.writes).toEqual(['sell 7']);
+    expect(t.deals()).toBeUndefined();
+  });
+
+  it('leaves the card on sale when its replacement is gone, then takes the next cheap one', async () => {
+    let isGone = true;
+    const t = await trading(tradingOn, [{ id: 'owned', characterId: 7 }], { refuse: (path) => isGone && path.endsWith('/buy') });
+    await t.scan();
+    expect(t.writes).toEqual(['sell 7', 'buy owned']);
+    expect(t.deals()).toEqual([expect.objectContaining({ characterId: 7, paid: 0, isLone: true })]);
+
+    const { retireStaleListings } = await import('../src/content/automation/reprice');
+    const { state } = await import('../src/content/state');
+    const { loadCardLedger } = await import('../src/content/safety');
+    Object.assign(t.listings[0], { rarity: 'R', createdAt: new Date(Date.now() - 23 * 3.6e6).toISOString(), endsAt: new Date(Date.now() + 3.6e6).toISOString() });
+    expect((await retireStaleListings({ book: await loadCardLedger(), duplicates: [], hints: new Map(), settings: state.currentSettings })).cancelled).toBe(0);
+
+    isGone = false;
+    vi.useFakeTimers({ now: Date.now() + 6 * 60_000, toFake: ['Date'] });
+    await t.scan();
+    vi.useRealTimers();
+    expect(t.writes.slice(2)).toEqual(['buy owned']);
+    expect(t.deals()).toEqual([expect.objectContaining({ characterId: 7, paid: 40, target: t.listings[0].price })]);
+    expect(t.deals()[0].isLone).toBeUndefined();
+  });
+
+  it('forgets a lone sale that ended without a buyer', async () => {
+    const { data } = mockChrome();
+    const { recordLoneSale, recordUnsoldListing } = await import('../src/content/automation/flips');
+    await recordLoneSale({ characterId: 7, name: 'Card 7', rarity: 'E', target: 180 });
+    await recordUnsoldListing('l1', { characterId: 7, price: 180 });
+    expect(data.kmDeals).toEqual([]);
+  });
+
+  it('takes one risky trade a day: the best gain among dear cards, within the stake', async () => {
+    const t = await trading({ tradingEnabled: true, tradingMaxStake: 300 }, [
+      { id: 'small', characterId: 7, price: 80, median: 100, sales7d: 1 },
+      { id: 'best', characterId: 11, price: 250, median: 310, sales7d: 1 },
+      { id: 'too-dear', characterId: 11, price: 400, median: 310, sales7d: 1 }
+    ]);
+    await t.scan();
+    await t.scan();
+    expect(t.writes).toEqual(['sell 11', 'buy best']);
+    expect(t.deals()).toEqual([expect.objectContaining({ characterId: 11, paid: 250, isRisky: true })]);
+  });
+
+  it('asks before a risky trade above the limit, about one card only', async () => {
+    const t = await trading({ tradingEnabled: true, askBeforeBuyAbove: 50 }, [
+      { id: 'small', characterId: 7, price: 80, median: 110, sales7d: 1 }, { id: 'best', characterId: 11, price: 250, median: 310, sales7d: 1 }
+    ]);
+    await t.scan();
+    await t.scan();
+    expect(t.writes).toEqual([]);
+    expect(t.data.kmApprovals).toEqual([expect.objectContaining({ kind: 'buy', characterId: 11, isRisky: true, status: 'pending' })]);
   });
 
   it('waits before trying again when Kyara refuses the sale', async () => {

@@ -663,7 +663,7 @@ export class TelegramRemote {
     return [
       requestLabel(row),
       `${row.name}, ${RARITY[row.rarity] || row.rarity}`,
-      row.target ? `Pour la revendre ${chakra(row.target)}` : '',
+      row.target ? `Ton exemplaire est mis en vente à ${chakra(row.target)} ou plus` : '',
       this.deps.getAccounts().length > 1 ? `Compte : ${row.accountName}` : ''
     ].filter(Boolean).join('\n');
   }

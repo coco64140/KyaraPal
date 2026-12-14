@@ -8,7 +8,7 @@ export const MAIN_TABS: Array<[MainTab, string]> = [
   ['accounts', 'Comptes'],
   ['collections', 'Collection'],
   ['activity', 'Activité'],
-  ['deals', 'Affaires'],
+  ['deals', 'Trading'],
   ['goals', 'Objectifs'],
   ['approvals', 'À valider'],
   ['agenda', 'Agenda']

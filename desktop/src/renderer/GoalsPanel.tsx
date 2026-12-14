@@ -269,7 +269,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect
                 <p>
                   {report.goal.kind === 'series' ? 'Il achète les cartes manquantes à 10 % au plus au-dessus de leur prix habituel. Celles à plus de 5 000 ◆ ou sans prix connu te sont laissées.'
                     : report.goal.kind === 'renaissance' ? 'Il achète et ouvre en priorité ce qui manque aux raretés cochées.'
-                    : settings.autoMarketEnabled ? 'Il ne dépense plus rien, sauf pour des cartes que tu as déjà et qu\'il revend aussitôt.'
+                    : settings.autoMarketEnabled || settings.tradingEnabled ? 'Il ne dépense plus rien, sauf pour le trading.'
                     : 'Il ne dépense plus rien.'}
                   {report.goal.kind !== 'chakra' && ' Les autres achats automatiques sont en pause.'}
                 </p>

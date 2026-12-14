@@ -63,7 +63,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
   const countdown = useLiveCountdown(m.nextFreeAt) || m.nextFreeLabel;
   const ref = { id: account.id, name: account.name };
   const neverConnected = snap.needsLogin && !m.synced;
-  const buys = [s.autoMarketEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
+  const buys = [s.autoMarketEnabled, s.tradingEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
 
   const themes: Array<{ id: SettingsSection; label: string; now: string; on?: boolean; key?: keyof KyaraSettings; warn?: boolean }> = [
     { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine', warn: !countdown },

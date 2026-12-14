@@ -154,14 +154,14 @@ export async function scanMarketDealsInternal(
       queries.push(`/market/listings?type=fixed&sort=price_asc&rarity=${encodeURIComponent(r)}&pageSize=50&page=2`);
       queries.push(`/market/listings?type=fixed&sort=newest&rarity=${encodeURIComponent(r)}&pageSize=50&page=1`);
     }
-    if (state.currentSettings.autoMarketEnabled || state.currentSettings.autoBuyFlipEnabled) {
+    if (state.currentSettings.autoMarketEnabled || state.currentSettings.autoBuyFlipEnabled || state.currentSettings.tradingEnabled) {
       for (const highR of ['L', 'M'] as Rarity[]) {
         if (!rawFocus.includes(highR)) {
           queries.push(`/market/listings?type=fixed&sort=price_asc&rarity=${highR}&pageSize=50&page=1`);
         }
       }
     }
-  } else if (state.currentSettings.autoBuyMissingEnabled || state.currentSettings.autoMarketEnabled || state.currentSettings.autoBuyFlipEnabled) {
+  } else if (state.currentSettings.autoBuyMissingEnabled || state.currentSettings.autoMarketEnabled || state.currentSettings.autoBuyFlipEnabled || state.currentSettings.tradingEnabled) {
     for (const r of ['U', 'R', 'E', 'L', 'M'] as Rarity[]) {
       queries.push(`/market/listings?type=fixed&sort=price_asc&rarity=${r}&pageSize=50&page=1`);
     }

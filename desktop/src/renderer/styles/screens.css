@@ -134,7 +134,7 @@
 .shared { margin-top: 12px; }
 .chart__axis { display: flex; justify-content: space-between; margin-top: 6px; }
 
-/* Affaires */
+/* Trading */
 .deals { width: 100%; border-collapse: collapse; }
 .deals th, .deals td { padding: 10px 0 10px 16px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; font-weight: 400; }
 .deals th:first-child { padding-left: 0; }

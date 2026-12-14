@@ -54,8 +54,9 @@ export function buildDealsReport(accounts: AccountSnapshot[], now = Date.now()):
       return { ...base, status: listed ? 'listed' : 'waiting', price, gain: dealGain(deal, price), blocked: listed ? undefined : blockedReason(snap) };
     });
   });
-  const sold = rows.filter((r) => r.status === 'sold');
-  const open = rows.filter((r) => r.status === 'listed' || r.status === 'waiting');
+  // A lone sale gave a card away for its price: that is not a gain.
+  const sold = rows.filter((r) => r.status === 'sold' && !r.isLone);
+  const open = rows.filter((r) => !r.isLone && (r.status === 'listed' || r.status === 'waiting'));
   const sum = (list: DealRow[], key: 'gain' | 'paid') => list.reduce((total, r) => total + r[key], 0);
   return {
     rows: rows.sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || (b.soldAt ?? b.at) - (a.soldAt ?? a.at)),

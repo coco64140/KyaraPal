@@ -90,9 +90,9 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
     {
       id: 'nav-deals',
       group: 'Écrans',
-      title: 'Affaires',
-      subtitle: 'Cartes achetées pour être revendues',
-      keywords: 'flip achat revente gain perte profit',
+      title: 'Trading',
+      subtitle: 'Cartes vendues puis rachetées moins cher',
+      keywords: 'affaires trade risque flip achat revente gain perte profit',
       run: () => params.onNavigateTab('deals')
     },
     {

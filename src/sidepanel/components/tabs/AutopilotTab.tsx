@@ -330,7 +330,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
             >
               <p className="module-card__desc">{t('modMarketDesc')}</p>
               <div className="switch-row switch-row--compact">
-                <label htmlFor="sw-autobuy-flip" className="module-card__sublabel">Flips rentables (achat/revente sous la médiane)</label>
+                <label htmlFor="sw-autobuy-flip" className="module-card__sublabel">Trading : vendre sa carte, puis racheter un exemplaire moins cher</label>
                 <input
                   type="checkbox"
                   role="switch"

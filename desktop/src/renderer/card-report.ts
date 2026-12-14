@@ -107,7 +107,7 @@ export function listCardEvents(characterId: number, accounts: AccountSnapshot[])
       };
       for (const deal of snap.deals || []) {
         if (deal.characterId !== characterId) continue;
-        addOnce({ ...base, kind: 'buy', at: deal.at, price: deal.paid, qty: 1 });
+        if (!deal.isLone) addOnce({ ...base, kind: 'buy', at: deal.at, price: deal.paid, qty: 1 });
         if (deal.soldAt) addOnce({ ...base, kind: 'sold', at: deal.soldAt, price: deal.soldFor ?? 0, qty: 1 });
       }
       for (const pull of snap.bestPulls.length ? snap.bestPulls : snap.dashboard?.bestPulls || []) {

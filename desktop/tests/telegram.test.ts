@@ -294,3 +294,13 @@ it('makes the player guess a mythic, the series then the character, without givi
   say('alpha');
   await vi.waitFor(() => expect(saga('Alpha, Commune')).toBe(true));
 });
+
+it('/etat counts the boosters left before a sure mythic, once Kyara gave the counter', async () => {
+  await pair();
+  say('/etat');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+  expect(texts('sendMessage').at(-1)).not.toContain('Mythique');
+  snap.dashboard = { ...snap.dashboard, authenticated: true, me: { chakra: 100, pity: 242 } } as unknown as AccountSnapshot['dashboard'];
+  say('/etat');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Mythique garantie dans 8\sboosters au plus/));
+});

@@ -30,7 +30,11 @@ export function stateReply(accounts: AccountSnapshot[], visit?: Visit): string {
   const lines = accounts.map((snap) => {
     const m = extractAccountMetrics(snap);
     const pilot = snap.account.mode === 'manual' ? 'sans pilote' : snap.settings.masterEnabled ? 'pilote lancé' : 'pilote en pause';
-    return `${snap.account.name} : ${pilot}${m.synced ? `, ${chakra(m.chakra)}` : ''}`;
+    // Without the counter, 250 left would be a guess.
+    const mythic = m.synced && snap.dashboard?.me?.pity != null
+      ? `\nMythique garantie dans ${plural(Math.max(1, m.pityRemaining), 'booster')} au plus`
+      : '';
+    return `${snap.account.name} : ${pilot}${m.synced ? `, ${chakra(m.chakra)}` : ''}${mythic}`;
   });
   const problems = attentionItems(accounts).map((item) => item.title);
   const waiting = listApprovals(accounts).pending.length;

@@ -85,7 +85,8 @@ export const TelegramModal: React.FC<{
               <dt>/lancer</dt><dd>lance tous les pilotes</dd>
             </dl>
             <p>Chaque commande a aussi son bouton sous la discussion.</p>
-            <p>Le bot t'écrit aussi pour une Mythique tirée, un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
+            <p>Quand un booster contient une Mythique, le bot te la fait deviner : d'abord l'anime, puis le personnage, avec trois indices au plus pour chacun.</p>
+            <p>Il t'écrit aussi pour un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
             <p className="sub">Le PC doit être allumé et KyaraPal lancé pour que tes réponses soient prises en compte.</p>
           </>
         )}

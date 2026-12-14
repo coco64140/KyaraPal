@@ -26,6 +26,8 @@ const make = () => new TelegramRemote({
   encrypt: (t) => Buffer.from(t).toString('base64'),
   decrypt: (t) => Buffer.from(t, 'base64').toString(),
   fetchImpl: async (url, init) => {
+    // No clue from AniList: the letters are enough for these tests.
+    if (!url.includes('telegram')) throw new Error('offline');
     const method = url.split('/').pop()!;
     const body = JSON.parse(String(init.body));
     const error = fail(method);
@@ -229,10 +231,10 @@ it('tells once about a mythic, a stuck pilot and a login lost for a minute', asy
   await pair();
   await remote.sync();
   const count = (text: string) => texts('sendMessage').filter((t) => t.includes(text)).length;
-  snap.bestPulls = [{ characterId: 6, name: 'Nouvelle Mythique', rarity: 'M', pulledAt: Date.now() + 1_000 }, ...snap.bestPulls];
+  snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M', pulledAt: Date.now() + 1_000 }, ...snap.bestPulls];
   snap.pilotIssue = { since: Date.now(), message: 'La page Kyara ne répond pas.', isDown: true };
   await vi.waitFor(() => expect(count('pilote bloqué')).toBe(1));
-  await vi.waitFor(() => expect(count('Nouvelle Mythique')).toBe(1));
+  await vi.waitFor(() => expect(count('a tiré une Mythique !')).toBe(1));
   snap.needsLogin = true;
   await remote.sync();
   expect(count('déconnecté')).toBe(0);
@@ -244,7 +246,7 @@ it('tells once about a mythic, a stuck pilot and a login lost for a minute', asy
   } finally {
     clock.mockRestore();
   }
-  expect([count('déconnecté'), count('pilote bloqué'), count('Nouvelle Mythique'), count('Vieille Mythique')]).toEqual([1, 1, 1, 0]);
+  expect([count('déconnecté'), count('pilote bloqué'), count('a tiré une Mythique !'), count('Vieille Mythique')]).toEqual([1, 1, 1, 0]);
 });
 
 it('offers a button for each command, and obeys it like the command', async () => {
@@ -259,4 +261,36 @@ it('offers a button for each command, and obeys it like the command', async () =
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
   say('État');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+});
+
+it('makes the player guess a mythic, the series then the character, without giving it away', async () => {
+  await pair();
+  const saga = (name: string) => texts('sendMessage').at(-1)!.includes(name);
+  approvals = [ask({ characterId: 6, name: 'Épsilon Zéro', rarity: 'M' })];
+  snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', packName: 'Pack Saga', rarity: 'M', medianPrice: 900, pulledAt: Date.now() + 1_000 }];
+  await vi.waitFor(() => expect(saga('De quel anime')).toBe(true));
+  await remote.sync();
+  expect(texts('sendMessage').some((t) => /Zéro|Pack Saga|Titre : Saga/.test(t))).toBe(false);
+
+  const giveUp = button('Je ne sais pas');
+  press(giveUp);
+  press(giveUp);
+  await vi.waitFor(() => expect(saga("C'était Saga.")).toBe(true));
+  expect(saga('Et le personnage ?')).toBe(true);
+
+  // A restart keeps the question, without asking it again.
+  remote.dispose();
+  updates = [];
+  const before = texts('sendMessage').length;
+  remote = make();
+  await remote.start();
+  await remote.sync();
+  expect(texts('sendMessage')).toHaveLength(before);
+
+  say('epsilon zero');
+  await vi.waitFor(() => expect(texts('sendMessage').some((t) => /^Bravo, c'est Épsilon Zéro !\nDans Pack Saga\nPrix habituel 900/.test(t))).toBe(true));
+  // The request about the card comes once the card is known.
+  await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.includes('Épsilon Zéro, Mythique'))).toBe(true));
+  say('alpha');
+  await vi.waitFor(() => expect(saga('Alpha, Commune')).toBe(true));
 });

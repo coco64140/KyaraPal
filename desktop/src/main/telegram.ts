@@ -8,6 +8,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
+import { buildQuiz, isGivingUp, isRightAnswer, type QuizRound } from './mythic-quiz';
 import { cardReply, matchesReply, RARITY, salesReply, stateReply, type CardPrice, type Reply } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 
@@ -20,6 +21,8 @@ const STALE_ORDER_SEC = 10 * 60;
 const CONFIRM_MS = 10 * 60_000;
 /** A login lost for less than this may only be a page reloading. */
 const OFFLINE_MS = 60_000;
+/** A request about a card still to be guessed would give it away, but cannot wait for ever. */
+const SECRET_MS = 60 * 60_000;
 const COMMANDS = [
   { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
   { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
@@ -52,6 +55,22 @@ interface Watch {
   lastPullAt?: number;
 }
 
+/** A mythic to guess. */
+interface Quiz {
+  id: string;
+  characterId: number;
+  at: number;
+  /** First line of the first question. */
+  intro: string;
+  /** Told once the card is known. */
+  details: string;
+  rounds: QuizRound[];
+  round: number;
+  clue: number;
+  /** The question on screen, missing until it is sent. */
+  messageId?: number;
+}
+
 interface Saved {
   token?: string;
   botName?: string;
@@ -60,6 +79,8 @@ interface Saved {
   sent?: Record<string, SentRequest>;
   visit?: Visit;
   watch?: Record<string, Watch>;
+  /** The first one is being played. */
+  quizzes?: Quiz[];
 }
 
 interface Update {
@@ -125,6 +146,7 @@ export class TelegramRemote {
   private sendError: string | null = null;
   private isSyncing = false;
   private needsSync = false;
+  private isAsking = false;
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
   private sale: { id: string; accountId: string; card: CatalogCard; price: number; at: number } | null = null;
   private readonly offlineSince = new Map<string, number>();
@@ -206,6 +228,7 @@ export class TelegramRemote {
     this.needsSync = false;
     try {
       await this.reportEvents();
+      await this.askQuiz();
       const sent = (this.saved.sent ??= {});
       const { pending, decided } = listApprovals(this.deps.getAccounts());
       const open = new Set(pending.map(slotOf));
@@ -214,6 +237,7 @@ export class TelegramRemote {
         const status = decided.find((d) => slotOf(d) === slot)?.status;
         await this.close(slot, entry, status === 'accepted' ? 'Accepté sur le PC.' : status === 'refused' ? 'Refusé sur le PC.' : OUTDATED);
       }
+      const secrets = new Set((this.saved.quizzes || []).filter((q) => Date.now() - q.at < SECRET_MS).map((q) => q.characterId));
       let isFirst = true;
       // Oldest first, so that the newest request is the last message of the chat.
       for (const row of pending.reverse()) {
@@ -221,7 +245,7 @@ export class TelegramRemote {
         const slot = slotOf(row);
         const entry = sent[slot];
         const text = this.describe(row);
-        if (this.answering.has(slot) || entry?.text === text) continue;
+        if (this.answering.has(slot) || entry?.text === text || (!entry && secrets.has(Number(row.characterId)))) continue;
         if (entry) {
           await this.edit(entry, text, row);
         } else {
@@ -279,15 +303,80 @@ export class TelegramRemote {
         .filter((p) => p.rarity === 'M' && Number(p.pulledAt) > (watch.lastPullAt ?? now))
         .sort((a, b) => Number(a.pulledAt) - Number(b.pulledAt));
       for (const pull of mythics) {
-        await this.send([
-          `${name} a tiré une Mythique : ${pull.name || 'carte inconnue'}`,
+        const characterId = Number(pull.characterId);
+        const card = this.deps.getCatalog().find((c) => Number(c.id) === characterId);
+        const details = [
           pull.packName ? `Dans ${pull.packName}` : '',
           Number(pull.medianPrice) > 0 ? `Prix habituel ${chakra(Number(pull.medianPrice))}` : ''
-        ].filter(Boolean).join('\n'));
+        ].filter(Boolean).join('\n');
+        const cardName = card?.name || pull.name || '';
+        const isPlayable = cardName !== '' && !cardName.startsWith('Carte #');
+        if (isPlayable) {
+          const rounds = await buildQuiz({ name: cardName, series: card?.series || pull.series || '' }, this.deps.getCatalog(), this.deps.fetchImpl);
+          (this.saved.quizzes ??= []).push({
+            id: crypto.randomBytes(6).toString('hex'), characterId, at: now, intro: `${name} a tiré une Mythique !`, details, rounds, round: 0, clue: 0
+          });
+        } else await this.send(`${name} a tiré une Mythique : carte inconnue\n${details}`);
         watch.lastPullAt = Number(pull.pulledAt);
+        this.save();
       }
       if (JSON.stringify(watch) !== before) this.save();
     }
+  }
+
+  /** Sends the current question if it is not on screen yet. */
+  private async askQuiz(lead = ''): Promise<void> {
+    const quiz = this.saved.quizzes?.[0];
+    if (!quiz || quiz.messageId || this.isAsking) return;
+    this.isAsking = true;
+    try {
+      const { clues } = quiz.rounds[quiz.round];
+      const isSeries = quiz.round < quiz.rounds.length - 1;
+      const isFirst = quiz.round === 0 && quiz.clue === 0;
+      const hasMore = quiz.clue < clues.length - 1;
+      const key = `${quiz.id}:${quiz.round}:${quiz.clue}`;
+      const message = await this.send([
+        lead || (isFirst ? quiz.intro : ''),
+        quiz.clue === 0 ? (isSeries ? "De quel anime vient-elle ? Écris ta réponse." : 'Et le personnage ? Écris ta réponse.') : '',
+        `Indice ${quiz.clue + 1} sur ${clues.length} : ${clues[quiz.clue]}`
+      ].filter(Boolean).join('\n\n'), {
+        reply_markup: {
+          inline_keyboard: [[
+            ...(hasMore ? [{ text: 'Autre indice', callback_data: `q:${key}` }] : []),
+            { text: 'Je ne sais pas', callback_data: `g:${key}` }
+          ]]
+        }
+      });
+      quiz.messageId = message.message_id;
+      this.save();
+    } finally {
+      this.isAsking = false;
+    }
+  }
+
+  /** Right, next clue, or the solution when there is no clue left or the player gives up. */
+  private async playQuiz(quiz: Quiz, answer: string | null, isGiving = false): Promise<void> {
+    const { solution, accepted, clues } = quiz.rounds[quiz.round];
+    const isRight = answer !== null && isRightAnswer(answer, accepted);
+    const isOver = isRight || isGiving || quiz.clue >= clues.length - 1;
+    const isLast = quiz.round >= quiz.rounds.length - 1;
+    const previous = quiz.messageId;
+    const verdict = isRight ? `Bravo, c'est ${solution} !` : isOver ? `C'était ${solution}.` : answer === null ? '' : "Non, ce n'est pas ça.";
+    quiz.messageId = undefined;
+    if (!isOver) quiz.clue += 1;
+    else if (!isLast) {
+      quiz.round += 1;
+      quiz.clue = 0;
+    } else this.saved.quizzes = this.saved.quizzes?.filter((q) => q !== quiz);
+    this.save();
+    // Old buttons would act on a question already closed.
+    if (previous) await this.call('editMessageReplyMarkup', { chat_id: this.saved.chatId, message_id: previous }).catch(() => {});
+    if (isOver && isLast) {
+      await this.send([verdict, quiz.details].filter(Boolean).join('\n'), {
+        reply_markup: { inline_keyboard: [[{ text: 'Voir la carte', callback_data: `c:${quiz.characterId}` }]] }
+      });
+      await this.askQuiz();
+    } else await this.askQuiz(verdict);
   }
 
   private async openPairing(): Promise<void> {
@@ -378,6 +467,9 @@ export class TelegramRemote {
       await this.send(salesReply(this.deps.getAccounts()));
     } else if (command === '/carte' && !arg) {
       await this.send("Écris le nom d'une carte, par exemple : gojo");
+    } else if (!command.startsWith('/') && this.saved.quizzes?.[0]) {
+      const isGiving = isGivingUp(text);
+      await this.playQuiz(this.saved.quizzes[0], isGiving ? null : text, isGiving);
     } else if (command === '/carte' || !command.startsWith('/')) {
       await this.searchCard(command === '/carte' ? arg : text);
     } else {
@@ -425,6 +517,11 @@ export class TelegramRemote {
     const [choice, ...args] = data.split(':');
     if (choice === 'a' || choice === 'r') await this.answer(choice, args[0], args[1]);
     else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
+    else if (choice === 'q' || choice === 'g') {
+      const quiz = this.saved.quizzes?.[0];
+      // A second tap must not use up the next clue.
+      if (quiz && args.join(':') === `${quiz.id}:${quiz.round}:${quiz.clue}`) await this.playQuiz(quiz, null, choice === 'g');
+    }
     else {
       const [accountId, cardId, value] = choice === 'c' ? ['', args[0], ''] : args;
       const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));

@@ -60,6 +60,8 @@ await esbuild.build({
   }
 });
 
+fs.copyFileSync(path.join(desktopDir, 'resources/card-back.jpg'), path.join(desktopDistDir, 'main/card-back.jpg'));
+
 console.log('🔌 [3/3] Bundling Preload scripts (CJS)...');
 const preloadEntries = ['kyara-preload.ts', 'cockpit-preload.ts', 'shell-preload.ts'];
 for (const entry of preloadEntries) {

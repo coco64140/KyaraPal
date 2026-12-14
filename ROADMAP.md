@@ -43,7 +43,7 @@ Ce qui distingue déjà KyaraPal de Kyara Manager, puis les chantiers suivants, 
 - Estimer un lot : coller la liste des cartes proposées par un autre joueur donne leur prix du moment, le prix à ne pas dépasser et le gain prudent. À confirmer sur le vrai site : une carte reçue par échange peut-elle être revendue ou recyclée tout de suite ?
 - Cartes sans acheteur : une carte remise en vente sans succès est laissée 7 jours quand ses frais d'annonce ont mangé la moitié du gain attendu, ou après 5 annonces.
 - Fichiers abîmés (coupure de courant) : comptes, réglages et données de chaque compte sont copiés au démarrage puis toutes les 12 h, et la copie est reprise d'elle-même avec une notification.
-- Deviner une mythique : quand un booster en contient une, le bot Telegram fait deviner l'anime puis le personnage, trois indices au plus pour chacun, avec un bouton « Je ne sais pas ». Les indices sont écrits à la main pour les séries connues (`desktop/src/main/quiz-clues.ts`), sinon demandés à AniList.
+- Révéler une mythique : quand un booster en contient une, le bot Telegram envoie la carte face cachée. Le joueur la retourne en trois appuis dans le même message : floue, plus nette, puis la carte avec son nom et son prix. Une demande d'accord sur cette carte attend une heure au plus, pour ne pas la dévoiler.
 
 ## Avant la première release
 

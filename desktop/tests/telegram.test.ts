@@ -16,6 +16,7 @@ let updates: Array<Record<string, unknown> & { update_id: number }>;
 let fail: (method: string) => { error_code: number; description: string } | null;
 const sendCommand = vi.fn<(accountId: string, command: object) => Promise<string | null>>();
 let snap: AccountSnapshot;
+let hasPicture: boolean;
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -26,10 +27,10 @@ const make = () => new TelegramRemote({
   encrypt: (t) => Buffer.from(t).toString('base64'),
   decrypt: (t) => Buffer.from(t, 'base64').toString(),
   fetchImpl: async (url, init) => {
-    // No clue from AniList: the letters are enough for these tests.
-    if (!url.includes('telegram')) throw new Error('offline');
     const method = url.split('/').pop()!;
-    const body = JSON.parse(String(init.body));
+    const body = init.body instanceof FormData
+      ? Object.fromEntries([...init.body].map(([k, v]) => [k, typeof v === 'string' ? (/^[{[\d]/.test(v) ? JSON.parse(v) : v) : v]))
+      : JSON.parse(String(init.body));
     const error = fail(method);
     if (error) return Response.json({ ok: false, ...error });
     if (method === 'getUpdates') {
@@ -46,14 +47,15 @@ const make = () => new TelegramRemote({
     { id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }
   ],
   getPrice: () => ({ median: 480, lowest: 520 }),
+  drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
 const say = (text: string, id = OWNER, ageSec = 0) => push({ message: { date: Date.now() / 1_000 - ageSec, text, chat: { id, type: 'private' } } });
 const press = (data: string, id = OWNER) => push({ callback_query: { id: 'q', from: { id }, data, message: { message_id: 99 } } });
-const texts = (method: string) => calls.filter((c) => c.method === method).map((c) => String(c.body.text));
-const button = (label: string): string => calls.filter((c) => c.body.reply_markup?.inline_keyboard?.length).at(-1)!
-  .body.reply_markup.inline_keyboard[0].find((b: { text: string }) => b.text === label).callback_data;
+const texts = (method: string) => calls.filter((c) => c.method === method).map((c) => String(c.body.text ?? c.body.caption ?? c.body.media?.caption));
+const button = (label: string): string => calls.flatMap((c) => c.body.reply_markup?.inline_keyboard?.flat() ?? [])
+  .filter((b: { text: string }) => b.text === label).at(-1).callback_data;
 const pair = async () => {
   expect((await remote.connect(TOKEN)).ok).toBe(true);
   say(`/start ${remote.getStatus().link!.split('start=')[1]}`);
@@ -66,6 +68,7 @@ beforeEach(() => {
   calls = [];
   updates = [];
   fail = () => null;
+  hasPicture = true;
   vi.clearAllMocks();
   sendCommand.mockResolvedValue(null);
   snap = {
@@ -230,7 +233,7 @@ it('tells once about a mythic, a stuck pilot and a login lost for a minute', asy
   snap.bestPulls = [{ characterId: 6, name: 'Vieille Mythique', rarity: 'M', pulledAt: Date.now() - 60_000 }];
   await pair();
   await remote.sync();
-  const count = (text: string) => texts('sendMessage').filter((t) => t.includes(text)).length;
+  const count = (text: string) => [...texts('sendMessage'), ...texts('sendPhoto')].filter((t) => t.includes(text)).length;
   snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M', pulledAt: Date.now() + 1_000 }, ...snap.bestPulls];
   snap.pilotIssue = { since: Date.now(), message: 'La page Kyara ne répond pas.', isDown: true };
   await vi.waitFor(() => expect(count('pilote bloqué')).toBe(1));
@@ -263,36 +266,55 @@ it('offers a button for each command, and obeys it like the command', async () =
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
 });
 
-it('makes the player guess a mythic, the series then the character, without giving it away', async () => {
+it('sends a mythic face down, and the player turns it over step by step', async () => {
   await pair();
-  const saga = (name: string) => texts('sendMessage').at(-1)!.includes(name);
+  const turned = () => calls.filter((c) => c.method === 'editMessageMedia');
+  const sides = () => Promise.all(turned().map(async (c) => new Uint8Array(await c.body.photo.arrayBuffer())[0]));
   approvals = [ask({ characterId: 6, name: 'Épsilon Zéro', rarity: 'M' })];
   snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', packName: 'Pack Saga', rarity: 'M', medianPrice: 900, pulledAt: Date.now() + 1_000 }];
-  await vi.waitFor(() => expect(saga('De quel anime')).toBe(true));
+  await vi.waitFor(() => expect(texts('sendPhoto')).toHaveLength(1));
+
+  const first = button('Retourner la carte');
+  fail = (method) => (method === 'editMessageMedia' ? { error_code: 500, description: 'down' } : null);
+  press(first);
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === 'answerCallbackQuery')).toHaveLength(1));
   await remote.sync();
-  expect(texts('sendMessage').some((t) => /Zéro|Pack Saga|Titre : Saga/.test(t))).toBe(false);
+  fail = () => null;
+  press(first);
+  press(first);
+  await vi.waitFor(() => expect(turned()).toHaveLength(1));
+  const second = button('Voir plus net');
 
-  const giveUp = button('Je ne sais pas');
-  press(giveUp);
-  press(giveUp);
-  await vi.waitFor(() => expect(saga("C'était Saga.")).toBe(true));
-  expect(saga('Et le personnage ?')).toBe(true);
-
-  // A restart keeps the question, without asking it again.
+  // A restart keeps the card where it was, without sending it again.
   remote.dispose();
   updates = [];
-  const before = texts('sendMessage').length;
   remote = make();
   await remote.start();
   await remote.sync();
-  expect(texts('sendMessage')).toHaveLength(before);
+  expect(texts('sendPhoto')).toHaveLength(1);
+  press(second);
+  await vi.waitFor(() => expect(turned()).toHaveLength(2));
+  // Nothing, not even the request about this card, names it before the last turn.
+  expect(JSON.stringify(calls)).not.toMatch(/Zéro|Saga/);
 
-  say('epsilon zero');
-  await vi.waitFor(() => expect(texts('sendMessage').some((t) => /^Bravo, c'est Épsilon Zéro !\nDans Pack Saga\nPrix habituel 900/.test(t))).toBe(true));
-  // The request about the card comes once the card is known.
+  press(button('Révéler'));
+  await vi.waitFor(() => expect(texts('editMessageMedia').at(-1)).toMatch(/^Épsilon Zéro\nSaga\nDans Pack Saga\nPrix habituel 900/));
+  expect(await sides()).toEqual([1, 2, 3]);
+  expect(turned().every((c) => c.body.message_id === turned()[0].body.message_id)).toBe(true);
+  const see = button('Voir la carte');
   await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.includes('Épsilon Zéro, Mythique'))).toBe(true));
-  say('alpha');
-  await vi.waitFor(() => expect(saga('Alpha, Commune')).toBe(true));
+  const before = texts('sendMessage').length;
+  press(see);
+  await vi.waitFor(() => expect(texts('sendMessage').length).toBe(before + 1));
+});
+
+it('names a mythic at the first turn when its picture cannot be had', async () => {
+  hasPicture = false;
+  await pair();
+  snap.bestPulls = [{ characterId: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M', pulledAt: Date.now() + 1_000 }];
+  await vi.waitFor(() => expect(texts('sendPhoto')).toHaveLength(1));
+  press(button('Retourner la carte'));
+  await vi.waitFor(() => expect(texts('editMessageCaption')).toEqual(['Épsilon Zéro\nSaga']));
 });
 
 it('/etat counts the boosters left before a sure mythic, once Kyara gave the counter', async () => {

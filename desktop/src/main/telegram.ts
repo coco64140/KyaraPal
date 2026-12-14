@@ -8,7 +8,6 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
-import { buildQuiz, isGivingUp, isRightAnswer, type QuizRound } from './mythic-quiz';
 import { cardReply, matchesReply, RARITY, salesReply, stateReply, type CardPrice, type Reply } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 
@@ -21,8 +20,10 @@ const STALE_ORDER_SEC = 10 * 60;
 const CONFIRM_MS = 10 * 60_000;
 /** A login lost for less than this may only be a page reloading. */
 const OFFLINE_MS = 60_000;
-/** A request about a card still to be guessed would give it away, but cannot wait for ever. */
+/** A request about a card still face down would give it away, but cannot wait for ever. */
 const SECRET_MS = 60 * 60_000;
+/** What the button says on each side of the card: face down, blurred, less blurred. The next one shows it. */
+const TURNS = ['Retourner la carte', 'Voir plus net', 'Révéler'];
 const COMMANDS = [
   { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
   { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
@@ -55,19 +56,17 @@ interface Watch {
   lastPullAt?: number;
 }
 
-/** A mythic to guess. */
-interface Quiz {
+/** A mythic the player turns over step by step. */
+interface Reveal {
   id: string;
   characterId: number;
   at: number;
-  /** First line of the first question. */
+  /** Shown while the card is hidden. */
   intro: string;
-  /** Told once the card is known. */
+  /** Shown once the card is. */
   details: string;
-  rounds: QuizRound[];
-  round: number;
-  clue: number;
-  /** The question on screen, missing until it is sent. */
+  step: number;
+  /** Missing until the card is sent. */
   messageId?: number;
 }
 
@@ -79,8 +78,7 @@ interface Saved {
   sent?: Record<string, SentRequest>;
   visit?: Visit;
   watch?: Record<string, Watch>;
-  /** The first one is being played. */
-  quizzes?: Quiz[];
+  reveals?: Reveal[];
 }
 
 interface Update {
@@ -106,6 +104,8 @@ export interface TelegramDeps {
   getAccounts: () => AccountSnapshot[];
   getCatalog: () => CatalogCard[];
   getPrice: (characterId: number) => CardPrice | null;
+  /** The card as a JPEG: 0 is its back, each step is sharper. Null when its picture cannot be had. */
+  drawCard: (characterId: number, step: number) => Promise<Uint8Array<ArrayBuffer> | null>;
   /** Resolves to an error message, or null when the account carried the command out. */
   sendCommand: (accountId: string, command: ExtensionCommand) => Promise<string | null>;
   pauseAll: () => void;
@@ -133,6 +133,14 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', done);
   });
 
+/** Telegram takes a file only in a form, where every other value is text. */
+function photoForm(params: Record<string, unknown>, photo: Uint8Array<ArrayBuffer>): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(params)) form.append(key, typeof value === 'string' ? value : JSON.stringify(value));
+  form.append('photo', new Blob([photo], { type: 'image/jpeg' }), 'carte.jpg');
+  return form;
+}
+
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const slotOf = (row: ApprovalRow): string => `${row.accountId}|${row.kind === 'buy' ? 'buy' : 'stock'}|${row.characterId}`;
 
@@ -146,7 +154,6 @@ export class TelegramRemote {
   private sendError: string | null = null;
   private isSyncing = false;
   private needsSync = false;
-  private isAsking = false;
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
   private sale: { id: string; accountId: string; card: CatalogCard; price: number; at: number } | null = null;
   private readonly offlineSince = new Map<string, number>();
@@ -228,7 +235,6 @@ export class TelegramRemote {
     this.needsSync = false;
     try {
       await this.reportEvents();
-      await this.askQuiz();
       const sent = (this.saved.sent ??= {});
       const { pending, decided } = listApprovals(this.deps.getAccounts());
       const open = new Set(pending.map(slotOf));
@@ -237,7 +243,7 @@ export class TelegramRemote {
         const status = decided.find((d) => slotOf(d) === slot)?.status;
         await this.close(slot, entry, status === 'accepted' ? 'Accepté sur le PC.' : status === 'refused' ? 'Refusé sur le PC.' : OUTDATED);
       }
-      const secrets = new Set((this.saved.quizzes || []).filter((q) => Date.now() - q.at < SECRET_MS).map((q) => q.characterId));
+      const secrets = new Set((this.saved.reveals || []).filter((r) => Date.now() - r.at < SECRET_MS).map((r) => r.characterId));
       let isFirst = true;
       // Oldest first, so that the newest request is the last message of the chat.
       for (const row of pending.reverse()) {
@@ -259,6 +265,7 @@ export class TelegramRemote {
         }
         this.save();
       }
+      await this.sendReveals();
       this.setErrors({ send: null });
     } catch (err) {
       // Tried again after the next poll.
@@ -310,11 +317,14 @@ export class TelegramRemote {
           Number(pull.medianPrice) > 0 ? `Prix habituel ${chakra(Number(pull.medianPrice))}` : ''
         ].filter(Boolean).join('\n');
         const cardName = card?.name || pull.name || '';
-        const isPlayable = cardName !== '' && !cardName.startsWith('Carte #');
-        if (isPlayable) {
-          const rounds = await buildQuiz({ name: cardName, series: card?.series || pull.series || '' }, this.deps.getCatalog(), this.deps.fetchImpl);
-          (this.saved.quizzes ??= []).push({
-            id: crypto.randomBytes(6).toString('hex'), characterId, at: now, intro: `${name} a tiré une Mythique !`, details, rounds, round: 0, clue: 0
+        if (cardName && !cardName.startsWith('Carte #')) {
+          (this.saved.reveals ??= []).push({
+            id: crypto.randomBytes(6).toString('hex'),
+            characterId,
+            at: now,
+            intro: `${name} a tiré une Mythique !`,
+            details: [cardName, card?.series || pull.series || '', details].filter(Boolean).join('\n'),
+            step: 0
           });
         } else await this.send(`${name} a tiré une Mythique : carte inconnue\n${details}`);
         watch.lastPullAt = Number(pull.pulledAt);
@@ -324,59 +334,44 @@ export class TelegramRemote {
     }
   }
 
-  /** Sends the current question if it is not on screen yet. */
-  private async askQuiz(lead = ''): Promise<void> {
-    const quiz = this.saved.quizzes?.[0];
-    if (!quiz || quiz.messageId || this.isAsking) return;
-    this.isAsking = true;
-    try {
-      const { clues } = quiz.rounds[quiz.round];
-      const isSeries = quiz.round < quiz.rounds.length - 1;
-      const isFirst = quiz.round === 0 && quiz.clue === 0;
-      const hasMore = quiz.clue < clues.length - 1;
-      const key = `${quiz.id}:${quiz.round}:${quiz.clue}`;
-      const message = await this.send([
-        lead || (isFirst ? quiz.intro : ''),
-        quiz.clue === 0 ? (isSeries ? "De quel anime vient-elle ? Écris ta réponse." : 'Et le personnage ? Écris ta réponse.') : '',
-        `Indice ${quiz.clue + 1} sur ${clues.length} : ${clues[quiz.clue]}`
-      ].filter(Boolean).join('\n\n'), {
-        reply_markup: {
-          inline_keyboard: [[
-            ...(hasMore ? [{ text: 'Autre indice', callback_data: `q:${key}` }] : []),
-            { text: 'Je ne sais pas', callback_data: `g:${key}` }
-          ]]
-        }
-      });
-      quiz.messageId = message.message_id;
+  /** Sends, face down, the mythics not sent yet. */
+  private async sendReveals(): Promise<void> {
+    for (const reveal of this.saved.reveals || []) {
+      if (reveal.messageId) continue;
+      const photo = await this.deps.drawCard(reveal.characterId, 0);
+      const params = {
+        chat_id: this.saved.chatId,
+        caption: `${reveal.intro}\nElle est face cachée : retourne-la quand tu veux.`,
+        reply_markup: this.turnButton(reveal)
+      };
+      const message = await this.call<{ message_id: number }>('sendPhoto', params, { photo });
+      reveal.messageId = message.message_id;
       this.save();
-    } finally {
-      this.isAsking = false;
     }
   }
 
-  /** Right, next clue, or the solution when there is no clue left or the player gives up. */
-  private async playQuiz(quiz: Quiz, answer: string | null, isGiving = false): Promise<void> {
-    const { solution, accepted, clues } = quiz.rounds[quiz.round];
-    const isRight = answer !== null && isRightAnswer(answer, accepted);
-    const isOver = isRight || isGiving || quiz.clue >= clues.length - 1;
-    const isLast = quiz.round >= quiz.rounds.length - 1;
-    const previous = quiz.messageId;
-    const verdict = isRight ? `Bravo, c'est ${solution} !` : isOver ? `C'était ${solution}.` : answer === null ? '' : "Non, ce n'est pas ça.";
-    quiz.messageId = undefined;
-    if (!isOver) quiz.clue += 1;
-    else if (!isLast) {
-      quiz.round += 1;
-      quiz.clue = 0;
-    } else this.saved.quizzes = this.saved.quizzes?.filter((q) => q !== quiz);
+  private turnButton(reveal: Reveal) {
+    return { inline_keyboard: [[{ text: TURNS[reveal.step], callback_data: `t:${reveal.id}:${reveal.step}` }]] };
+  }
+
+  /** Shows the next side of the card in the same message. Its name only comes with the last one. */
+  private async turnCard(reveal: Reveal): Promise<void> {
+    const next = { ...reveal, step: reveal.step + 1 };
+    const photo = await this.deps.drawCard(reveal.characterId, next.step);
+    // Without a picture there is nothing to sharpen: the card is named at once.
+    const isShown = !photo || next.step >= TURNS.length;
+    const caption = isShown ? reveal.details : reveal.intro;
+    const target = {
+      chat_id: this.saved.chatId,
+      message_id: reveal.messageId,
+      reply_markup: isShown ? { inline_keyboard: [[{ text: 'Voir la carte', callback_data: `v:${reveal.characterId}` }]] } : this.turnButton(next)
+    };
+    if (photo) await this.call('editMessageMedia', { ...target, media: { type: 'photo', media: 'attach://photo', caption } }, { photo });
+    else await this.call('editMessageCaption', { ...target, caption });
+    // Only now: after a failure the same button still works.
+    reveal.step = next.step;
+    if (isShown) this.saved.reveals = this.saved.reveals?.filter((r) => r !== reveal);
     this.save();
-    // Old buttons would act on a question already closed.
-    if (previous) await this.call('editMessageReplyMarkup', { chat_id: this.saved.chatId, message_id: previous }).catch(() => {});
-    if (isOver && isLast) {
-      await this.send([verdict, quiz.details].filter(Boolean).join('\n'), {
-        reply_markup: { inline_keyboard: [[{ text: 'Voir la carte', callback_data: `c:${quiz.characterId}` }]] }
-      });
-      await this.askQuiz();
-    } else await this.askQuiz(verdict);
   }
 
   private async openPairing(): Promise<void> {
@@ -467,9 +462,6 @@ export class TelegramRemote {
       await this.send(salesReply(this.deps.getAccounts()));
     } else if (command === '/carte' && !arg) {
       await this.send("Écris le nom d'une carte, par exemple : gojo");
-    } else if (!command.startsWith('/') && this.saved.quizzes?.[0]) {
-      const isGiving = isGivingUp(text);
-      await this.playQuiz(this.saved.quizzes[0], isGiving ? null : text, isGiving);
     } else if (command === '/carte' || !command.startsWith('/')) {
       await this.searchCard(command === '/carte' ? arg : text);
     } else {
@@ -517,18 +509,20 @@ export class TelegramRemote {
     const [choice, ...args] = data.split(':');
     if (choice === 'a' || choice === 'r') await this.answer(choice, args[0], args[1]);
     else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
-    else if (choice === 'q' || choice === 'g') {
-      const quiz = this.saved.quizzes?.[0];
-      // A second tap must not use up the next clue.
-      if (quiz && args.join(':') === `${quiz.id}:${quiz.round}:${quiz.clue}`) await this.playQuiz(quiz, null, choice === 'g');
+    else if (choice === 't') {
+      const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
+      // A second tap must not skip a step.
+      if (reveal && String(reveal.step) === args[1]) await this.turnCard(reveal);
     }
     else {
-      const [accountId, cardId, value] = choice === 'c' ? ['', args[0], ''] : args;
+      const [accountId, cardId, value] = choice === 'c' || choice === 'v' ? ['', args[0], ''] : args;
       const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
       if (!card) return;
       if (choice === 's') await this.askSale(accountId, card, Number(value), messageId);
       else if (choice === 'p') await this.protect(accountId, card, value === '1', messageId);
       else if (choice === 'c') await this.reply(this.describeCard(card), messageId);
+      // Under a photo, which cannot become a text.
+      else if (choice === 'v') await this.reply(this.describeCard(card));
     }
   }
 
@@ -656,7 +650,7 @@ export class TelegramRemote {
   private async call<T>(
     method: string,
     params: Record<string, unknown>,
-    opts: { token?: string; signal?: AbortSignal; timeoutMs?: number } = {}
+    opts: { token?: string; signal?: AbortSignal; timeoutMs?: number; photo?: Uint8Array<ArrayBuffer> | null } = {}
   ): Promise<T> {
     const signals = [AbortSignal.timeout(opts.timeoutMs ?? 20_000)];
     if (opts.signal) signals.push(opts.signal);
@@ -664,8 +658,7 @@ export class TelegramRemote {
     try {
       const res = await this.deps.fetchImpl(`${API}/bot${opts.token ?? this.token}/${method}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
+        ...(opts.photo ? { body: photoForm(params, opts.photo) } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) }),
         signal: AbortSignal.any(signals)
       });
       body = (await res.json()) as ApiReply<T>;

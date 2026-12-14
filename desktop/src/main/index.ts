@@ -7,7 +7,8 @@ import { AccountViewsManager } from './account-views';
 import { ChromeBridge } from './chrome-bridge';
 import { PowerAndTrayManager } from './power-and-tray';
 import { SharedMarketHub } from './shared-market-hub';
-import { DiscordDropNotifier } from './discord-webhook';
+import { drawCard } from './card-reveal';
+import { DiscordDropNotifier, resolveCardImageUrl } from './discord-webhook';
 import { AutoTraderService } from './auto-trader';
 import { TelegramRemote } from './telegram';
 import { DesktopUpdater } from './updater';
@@ -334,6 +335,7 @@ async function boot(): Promise<void> {
     pushStateNow();
   };
 
+  const cardImageUrls = new Map<number, string>();
   const telegram = new TelegramRemote({
     file: path.join(app.getPath('userData'), 'telegram.json'),
     encrypt: (text) => {
@@ -348,6 +350,7 @@ async function boot(): Promise<void> {
       const last = priceHistory?.series(characterId, Date.now() - 30 * 86_400_000).at(-1);
       return last ? { median: last.median7d, lowest: last.lowestFixed } : null;
     },
+    drawCard: (characterId, step) => drawCard(characterId, step, () => resolveCardImageUrl(characterId, null, store, fetch, cardImageUrls)),
     sendCommand: async (accountId, command) => {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";

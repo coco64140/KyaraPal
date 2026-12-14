@@ -264,6 +264,29 @@ it('/trading finds undervalued cards once it is on, and buys the chosen one only
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Achat de Alpha non confirmé : Délai dépassé. Vérifie avec /trading.'));
 });
 
+it('tells once when a card chosen here goes on sale, even after a restart or a lower price', async () => {
+  const deal = { id: 'd', characterId: 5, name: 'Epsilon', paid: 100, target: 300, at: Date.now(), isInvest: true };
+  snap.deals = [deal, { ...deal, id: 'pilot', characterId: 7, name: 'Alpha', isInvest: undefined }];
+  Object.assign(snap.dashboard!, { activeListings: [{ characterId: 7, price: 90 }] });
+  await pair();
+  await remote.sync();
+  const told = () => texts('sendMessage').filter((t) => t.includes('est en vente'));
+  expect(told()).toEqual([]);
+  Object.assign(snap.dashboard!, { activeListings: [{ characterId: 5, price: 300 }] });
+  await vi.waitFor(() => expect(told()).toHaveLength(1));
+  expect(told()[0]).toMatch(/^Principal : Epsilon est en vente à 300\s◆\.\nAchetée 100\s◆, gain prévu \+179\s◆/);
+  remote.dispose();
+  updates = [];
+  remote = make();
+  await remote.start();
+  Object.assign(snap.dashboard!, { activeListings: [] });
+  await remote.sync();
+  Object.assign(snap.dashboard!, { activeListings: [{ characterId: 5, price: 250 }] });
+  await remote.sync();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(told()).toHaveLength(1);
+});
+
 it('tells why the search for undervalued cards failed', async () => {
   snap.settings.tradingEnabled = true;
   findBargains.mockRejectedValue(new Error('Le marché est illisible.'));

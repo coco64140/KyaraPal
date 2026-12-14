@@ -167,9 +167,10 @@ test.describe('bonne affaire sur une carte déjà possédée', () => {
 test.describe('carte sous-évaluée choisie sur Telegram', () => {
   let ctx: Awaited<ReturnType<typeof startLoggedIn>>;
   let isUnlocked = false;
+  let investor: ReturnType<typeof user>;
   const buys = () => (ctx?.run.fake.writes ?? []).filter((w) => w.path.endsWith('/buy')).map((w) => w.path.split('/').at(-2));
   test.beforeAll(async () => {
-    const investor = user('t-invest', 'Investisseur', [{ characterId: 1, qty: 1 }], 5_000);
+    investor = user('t-invest', 'Investisseur', [{ characterId: 1, qty: 1 }], 5_000);
     investor.collection.push({
       characterId: 3,
       get qty() { return buys().length ? 1 : 0; },
@@ -220,6 +221,9 @@ test.describe('carte sous-évaluée choisie sur Telegram', () => {
     isUnlocked = true;
     await expect.poll(async () => { await cycle(); return listings(); }, { timeout: 60_000 }).toMatchObject([{ characterId: 3, type: 'fixed' }]);
     expect((listings()[0] as { price: number }).price).toBeGreaterThan(200);
+    (investor.listings ??= []).push({ ...(listings()[0] as object), id: 'mine-3', status: 'active', character: { id: 3, name: 'Gamma', rarity: 'L' } });
+    await cycle();
+    await expect.poll(() => last('sendMessage').text, { timeout: 20_000 }).toMatch(/Gamma est en vente à/);
     expect(run.fake.writes.filter((w) => w.path.endsWith('/recycle'))).toEqual([]);
   });
 });

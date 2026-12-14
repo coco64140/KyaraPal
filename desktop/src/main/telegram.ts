@@ -8,6 +8,7 @@ import type { ExtensionCommand } from '../../../src/types/messages';
 import { chakra } from '../shared/format';
 import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/types';
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
+import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
 import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
@@ -61,6 +62,8 @@ interface Watch {
   isOnline?: boolean;
   isStuck?: boolean;
   lastPullAt?: number;
+  /** Purchases chosen here whose sale was announced: a new listing at a lower price is not told again. */
+  listedDeals?: string[];
 }
 
 /** A mythic the player discovers gesture by gesture: the opening of its booster, or else the card alone. */
@@ -341,6 +344,16 @@ export class TelegramRemote {
         if (issue && !watch.isStuck) await this.send(`${name} : ${issue.isDown ? 'pilote bloqué' : 'une tâche échoue à chaque fois'}.\n${issue.message}`);
         watch.isStuck = Boolean(issue);
       }
+      const invested = buildDealsReport([snap], now).rows.filter((r) => r.isInvest && (r.status === 'listed' || r.status === 'waiting'));
+      const told = (watch.listedDeals || []).filter((dealId) => invested.some((r) => r.id === dealId));
+      for (const row of invested) {
+        if (row.status !== 'listed' || told.includes(row.id)) continue;
+        await this.send(`${name} : ${row.name} est en vente à ${chakra(row.price)}.\nAchetée ${chakra(row.paid)}, gain prévu ${row.gain > 0 ? '+' : ''}${chakra(row.gain)} après les frais.`);
+        told.push(row.id);
+        watch.listedDeals = told;
+        this.save();
+      }
+      if (watch.listedDeals) watch.listedDeals = told;
       const mythics = snap.bestPulls
         .filter((p) => p.rarity === 'M' && Number(p.pulledAt) > (watch.lastPullAt ?? now))
         .sort((a, b) => Number(a.pulledAt) - Number(b.pulledAt));

@@ -33,6 +33,15 @@ describe('content command safeguards', () => {
     expect((await message({ type: 'km:cmd:single-recycle', characterId: 1, qty: 1 })).ok).toBe(false);
     expect(mocks.api).not.toHaveBeenCalled();
   });
+  it('forgets a lone trade and counts the fee when its listing is taken down by hand', async () => {
+    const { state, message, data } = await start();
+    data.kmDeals = [{ id: 'd', characterId: 7, name: 'A', paid: 0, target: 180, at: Date.now(), isLone: true }];
+    state.previousActiveListings.set('l1', { characterId: 7, name: 'A', price: 180, endsAt: null, createdAt: null });
+    mocks.api.mockResolvedValue({});
+    expect((await message({ type: 'km:cmd:cancel-listing', listingId: 'l1', name: 'A' })).ok).toBe(true);
+    expect(data.kmDeals).toEqual([]);
+    expect(mocks.metric).toHaveBeenCalledWith({ chakraFromSales: -4 });
+  });
   it('caps bulk recycle to fresh availability and reports actual counts', async () => {
     const { message } = await start();
     mocks.snapshot.mockResolvedValue({ duplicates: [{ characterId: 1, name: 'A', rarity: 'C', spare: 7, recycleValue: 2, verdict: 'RECYCLER' }] });

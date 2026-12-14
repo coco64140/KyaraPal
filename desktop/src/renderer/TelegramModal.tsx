@@ -81,6 +81,7 @@ export const TelegramModal: React.FC<{
               <dt>/demandes</dt><dd>renvoie les demandes en attente</dd>
               <dt>/ventes</dt><dd>annonces en cours et dernières ventes</dd>
               <dt>/trading</dt><dd>trades en cours, à allumer ou éteindre</dd>
+              <dt>/retirer</dt><dd>retire une carte de la vente et la protège</dd>
               <dt>/carte</dt><dd>cherche une carte, pour la vendre ou la protéger</dd>
               <dt>/pause</dt><dd>met tous les pilotes en pause</dd>
               <dt>/lancer</dt><dd>lance tous les pilotes</dd>

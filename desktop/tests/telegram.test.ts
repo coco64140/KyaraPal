@@ -223,6 +223,41 @@ it('/trading shows the trades and flips a switch once, even after two taps', asy
   expect(button('Éteindre le trade risqué')).toBe('x:a:r:0');
 });
 
+it('/retirer takes a card off the market once, after a confirmation, and protects it first', async () => {
+  Object.assign(snap.dashboard!, { activeListings: [{ id: 'l5', characterId: 5, name: 'Epsilon', price: 480 }, { id: 'l7', characterId: 7, name: 'Alpha', price: 90 }] });
+  await pair();
+  say('Retirer');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Quelle carte retirer de la vente ?'));
+  const labels = calls.at(-1)!.body.reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text.replace(/\s/g, ' '));
+  expect(labels).toEqual(['Alpha, 90 ◆, seul exemplaire', 'Epsilon, 480 ◆']);
+  press(calls.at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Retirer Alpha de la vente'));
+  expect(sendCommand).not.toHaveBeenCalled();
+  const confirm = button('Retirer et protéger');
+  press(confirm, 666);
+  press(confirm);
+  press(confirm);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("Alpha n'est plus en vente, et elle est protégée"));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(sendCommand.mock.calls).toEqual([
+    ['a', { type: 'km:cmd:toggle-pin', characterId: 7 }],
+    ['a', { type: 'km:cmd:cancel-listing', listingId: 'l7', name: 'Alpha' }]
+  ]);
+});
+
+it('/retirer does nothing for a card sold in the meantime', async () => {
+  Object.assign(snap.dashboard!, { activeListings: [{ id: 'l7', characterId: 7, name: 'Alpha', price: 90 }] });
+  await pair();
+  say('/retirer');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Quelle carte retirer de la vente ?'));
+  press(calls.at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Retirer Alpha de la vente'));
+  Object.assign(snap.dashboard!, { activeListings: [] });
+  press(button('Retirer et protéger'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("Alpha n'est plus en vente. Renvoie /retirer"));
+  expect(sendCommand).not.toHaveBeenCalled();
+});
+
 it('finds a card without accents and lists it for sale once, after a confirmation', async () => {
   await pair();
   say('epsilon');

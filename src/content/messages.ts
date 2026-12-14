@@ -13,7 +13,7 @@ import { executeAutoSell } from './automation/auto-sell';
 import { executeAutoRecycle, recycleCopies } from './automation/auto-recycle';
 import { executeAutoOpenBoosters, pilotLiveBoosterOpening } from './automation/live-opening';
 import { executeBatchMissingBuy, previewBatchMissingBuy } from './automation/batch-buy';
-import { recordFlip } from './automation/flips';
+import { recordFlip, recordUnsoldListing } from './automation/flips';
 import { markRiskyTrade, sellThenBuy } from './automation/trade';
 import { fetchLiveStats } from './automation/sell-live';
 import { runtimeCache } from './cache';
@@ -350,7 +350,10 @@ export function setupMessageListener(): () => void {
         if (message.type === 'km:cmd:cancel-listing') {
           const { listingId, name = 'Annonce' } = message;
           await kyaraApi(`/market/listings/${encodeURIComponent(listingId)}/cancel`, { method: 'POST' });
+          const withdrawn = state.previousActiveListings.get(String(listingId));
           state.previousActiveListings.delete(String(listingId));
+          // Its fee is lost, and a trade waiting on it has nothing left to follow.
+          if (withdrawn) await recordUnsoldListing(String(listingId), withdrawn).catch(() => {});
           await appendJournal('info', `Annonce retirée : ${name}`);
           const dashboard = await refreshAfterAction({ forcePrices: false });
           sendResponse({ ok: true, dashboard });

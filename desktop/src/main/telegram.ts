@@ -10,7 +10,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { atomicWriteJson, safeReadJson } from './accounts';
-import { cardReply, matchesReply, RARITY, salesReply, stateReply, tradingReply, type CardPrice, type Reply } from './telegram-replies';
+import { cardReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -32,6 +32,7 @@ const COMMANDS = [
   { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
   { command: 'ventes', label: 'Ventes', description: 'Annonces en cours et dernières ventes' },
   { command: 'trading', label: 'Trading', description: 'Trades en cours, et les allumer ou les éteindre' },
+  { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
   { command: 'carte', label: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
@@ -181,6 +182,8 @@ export class TelegramRemote {
   private isFilming = false;
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
   private sale: { id: string; accountId: string; card: CatalogCard; price: number; at: number } | null = null;
+  /** The last list of listings shown to be taken back. */
+  private withdrawals: { id: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
   private readonly offlineSince = new Map<string, number>();
   /** Requests being answered: their message must not change meanwhile. */
   private readonly answering = new Set<string>();
@@ -532,6 +535,8 @@ export class TelegramRemote {
       await this.send(salesReply(this.deps.getAccounts()));
     } else if (command === '/trading') {
       await this.reply(tradingReply(this.deps.getAccounts()));
+    } else if (command === '/retirer') {
+      await this.offerWithdrawals();
     } else if (command === '/carte' && !arg) {
       await this.send("Écris le nom d'une carte, par exemple : gojo");
     } else if (command === '/carte' || !command.startsWith('/')) {
@@ -581,6 +586,7 @@ export class TelegramRemote {
     const [choice, ...args] = data.split(':');
     if (choice === 'a' || choice === 'r') await this.answer(choice, args[0], args[1]);
     else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
+    else if (choice === 'w' || choice === 'k' || choice === 'l') await this.withdraw(choice, args[0], Number(args[1]), messageId);
     else if (choice === 'x') await this.switchTrading(args[0], args[1], args[2] === '1', messageId);
     else if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
@@ -607,6 +613,39 @@ export class TelegramRemote {
     if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return;
     this.deps.patchSettings(accountId, { [key]: isOn });
     await this.reply(tradingReply(this.deps.getAccounts()), messageId);
+  }
+
+  private async offerWithdrawals(messageId?: number): Promise<void> {
+    const accounts = this.deps.getAccounts();
+    this.withdrawals = { id: crypto.randomBytes(6).toString('hex'), rows: listWithdrawals(accounts) };
+    await this.reply(withdrawalsReply(this.withdrawals.rows, this.withdrawals.id, accounts.length > 1), messageId);
+  }
+
+  /** w: a listing is chosen. l: it stays. k: it is taken down, and its card protected from the pilot. */
+  private async withdraw(choice: 'w' | 'k' | 'l', listId: string, index: number, messageId?: number): Promise<void> {
+    const list = this.withdrawals?.id === listId ? this.withdrawals : null;
+    // A second tap on the same button: the first result must stay on screen.
+    if (list?.isDone) return;
+    if (choice === 'l') return this.offerWithdrawals(messageId);
+    const row = list?.rows[index];
+    const snap = this.deps.getAccounts().find((a) => a.account.id === row?.accountId);
+    if (!list || !row || !snap) return this.reply({ text: "Cette liste n'est plus à jour. Renvoie /retirer." }, messageId);
+    if (choice === 'w') return this.reply(confirmWithdrawalReply(row, listId, index), messageId);
+
+    list.isDone = true;
+    if (!listWithdrawals([snap]).some((r) => r.listingId === row.listingId)) {
+      return this.reply({ text: `${row.name} n'est plus en vente. Renvoie /retirer pour voir les annonces du moment.` }, messageId);
+    }
+    await this.reply({ text: `Retrait de ${row.name}…` }, messageId).catch(() => {});
+    // Protected first: the pilot must not list it again in between.
+    const isPinned = snap.pinnedCards.some((id) => Number(id) === row.characterId);
+    const failure = (isPinned ? null : await this.deps.sendCommand(row.accountId, { type: 'km:cmd:toggle-pin', characterId: row.characterId }))
+      ?? (await this.deps.sendCommand(row.accountId, { type: 'km:cmd:cancel-listing', listingId: row.listingId, name: row.name }));
+    await this.reply({
+      text: failure
+        ? `Retrait de ${row.name} non confirmé : ${failure} Vérifie avec /ventes.`
+        : `${row.name} n'est plus en vente, et elle est protégée. Pour enlever la protection : /carte ${row.name}`
+    }, messageId);
   }
 
   private async askSale(accountId: string, card: CatalogCard, price: number, messageId?: number): Promise<void> {

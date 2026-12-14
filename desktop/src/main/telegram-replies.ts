@@ -1,4 +1,5 @@
 import { normalizeSettings } from '../../../src/types/settings';
+import { computeListingFee } from '../../../src/lib/analytics/fees';
 import { chakra, num, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
 import { listApprovals } from '../renderer/approvals-report';
@@ -132,6 +133,49 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
       ]))
   };
 }
+
+/** A card on the market that the player may take back. */
+export interface Withdrawal {
+  accountId: string;
+  accountName: string;
+  listingId: string;
+  characterId: number;
+  name: string;
+  price: number;
+  /** No other copy is owned: once sold, the card is gone. */
+  isLast: boolean;
+}
+
+/** Listings in progress, only copies on top, then the dearest. */
+export const listWithdrawals = (accounts: AccountSnapshot[]): Withdrawal[] =>
+  accounts
+    .filter((snap) => !snap.needsLogin)
+    .flatMap((snap) => (snap.dashboard?.activeListings || []).flatMap((l) => {
+      const characterId = Number(l?.characterId);
+      if (!l?.id || !characterId) return [];
+      const isLast = !(Number(snap.ownedCounts?.[characterId]) > 1);
+      return [{ accountId: snap.account.id, accountName: snap.account.name, listingId: String(l.id), characterId, name: l.name || 'Carte', price: Number(l.price) || 0, isLast }];
+    }))
+    .sort((a, b) => Number(b.isLast) - Number(a.isLast) || b.price - a.price)
+    .slice(0, MAX_LISTINGS);
+
+/** `listId` ties the buttons to the rows the player saw. */
+export function withdrawalsReply(rows: Withdrawal[], listId: string, isMulti: boolean): Reply {
+  if (!rows.length) return { text: 'Aucune carte en vente.' };
+  return {
+    text: 'Quelle carte retirer de la vente ?',
+    buttons: rows.map((r, i) => [{ text: `${r.name}, ${chakra(r.price)}${r.isLast ? ', seul exemplaire' : ''}${isMulti ? ` (${r.accountName})` : ''}`, callback_data: `w:${listId}:${i}` }])
+  };
+}
+
+export const confirmWithdrawalReply = (row: Withdrawal, listId: string, index: number): Reply => ({
+  text: [
+    `Retirer ${row.name} de la vente (${chakra(row.price)}) ?`,
+    `Les frais de l'annonce, ${chakra(computeListingFee(row.price))}, sont perdus.`,
+    'La carte sera aussi protégée, pour que le pilote ne la remette pas en vente.'
+  ].join('\n'),
+  buttons: [[{ text: 'Laisser en vente', callback_data: `l:${listId}` }, { text: 'Retirer et protéger', callback_data: `k:${listId}:${index}` }]]
+});
 
 export function matchesReply(cards: CatalogCard[]): Reply {
   const hidden = cards.length - MAX_MATCHES;

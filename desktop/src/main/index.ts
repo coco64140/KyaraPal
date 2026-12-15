@@ -18,7 +18,7 @@ import { PriceHistory } from './price-history';
 import { isKyaraHttpsUrl } from './ipc-guard';
 import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
-import { spentSince, totalSpent } from '../../../src/lib/analytics/spending';
+import { buildAccountSnapshot, SNAPSHOT_KEYS } from '../shared/snapshot';
 import type { CommandResponse } from '../../../src/types/messages';
 import type { AccountSnapshot, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
@@ -138,63 +138,10 @@ async function boot(): Promise<void> {
   const buildSnapshot = (accountId: string): AccountSnapshot | null => {
     const acc = store.getAccount(accountId);
     if (!acc) return null;
-    const raw = store.storageGet(accountId, 'local', [
-      'settings',
-      'kmDashboard',
-      'kmBestPulls',
-      'kmJournal',
-      'kmCumulativeStats',
-      'kmDeals',
-      'kmApprovals',
-      'kmBuySpent',
-      'kmBuyHistory',
-      'kmRepriceHints',
-      'kmAdventCache',
-      'kmPinnedCards',
-      'kmWishlist',
-      'kmOwnedIds',
-      'kmOwnedCounts'
-    ]);
-    const meta = views.getViewMeta(accountId);
-    const dashboard = raw.kmDashboard || null;
-    const isGuest = Boolean(dashboard?.isGuest);
-    const needsLogin = Boolean(
-      !dashboard ||
-      dashboard.authenticated !== true ||
-      isGuest ||
-      /\/(login|connexion|auth)\b/i.test(meta.url)
-    );
-    return {
-      account: acc,
-      settings: raw.settings || {},
-      dashboard,
-      bestPulls: Array.isArray(raw.kmBestPulls) ? raw.kmBestPulls : [],
-      journal: Array.isArray(raw.kmJournal) ? raw.kmJournal : [],
-      cumulativeStats: raw.kmCumulativeStats || null,
-      deals: Array.isArray(raw.kmDeals) ? raw.kmDeals : [],
-      approvals: Array.isArray(raw.kmApprovals) ? raw.kmApprovals : [],
-      buySpent: raw.kmBuySpent || null,
-      spent: {
-        total: totalSpent(raw.kmCumulativeStats, raw.kmBuyHistory),
-        last24h: spentSince(raw.kmBuyHistory, Date.now() - 86_400_000)
-      },
-      restUntil: Object.fromEntries(
-        Object.entries(raw.kmRepriceHints || {}).flatMap(([id, hint]) => (Number(hint?.evictedUntil) > Date.now() ? [[id, Number(hint!.evictedUntil)]] : []))
-      ),
-      advent: raw.kmAdventCache || null,
-      pinnedCards: Array.isArray(raw.kmPinnedCards) ? raw.kmPinnedCards : [],
-      wishlist: Array.isArray(raw.kmWishlist) ? raw.kmWishlist : [],
-      ownedIds: Array.isArray(raw.kmOwnedIds) ? raw.kmOwnedIds.map(Number).filter(Number.isFinite) : [],
-      ownedCounts: raw.kmOwnedCounts && typeof raw.kmOwnedCounts === 'object' ? raw.kmOwnedCounts : {},
-      url: meta.url,
-      loading: meta.loading,
+    return buildAccountSnapshot(acc, store.storageGet(accountId, 'local', [...SNAPSHOT_KEYS]), views.getViewMeta(accountId), {
       busy: bridge.isGamesRunActive(accountId),
-      gamesTabOpen: meta.gamesTabOpen,
-      needsLogin,
-      isGuest,
-      lastError: meta.lastError,
-      pilotIssue: acc.mode === 'manual' ? null : bridge.getPilotIssue(accountId)
-    };
+      pilotIssue: bridge.getPilotIssue(accountId)
+    });
   };
 
   const readCachedCatalog = (): CatalogPayload => {

@@ -52,6 +52,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.kyaramanager.mobile.webview.ShellBridge
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +87,6 @@ import com.kyaramanager.mobile.ui.components.MultiAccountWarningDialog
 import com.kyaramanager.mobile.ui.components.UpdateModalDialog
 import com.kyaramanager.mobile.ui.screens.ActivityScreen
 import com.kyaramanager.mobile.ui.screens.CockpitScreen
-import com.kyaramanager.mobile.ui.screens.DashboardScreen
 import com.kyaramanager.mobile.ui.screens.KyaraLiveScreen
 import com.kyaramanager.mobile.ui.screens.SettingsScreen
 import com.kyaramanager.mobile.ui.theme.KyaraObsidianTheme
@@ -211,6 +213,36 @@ private fun KyaraMobileRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     val density = LocalDensity.current
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    // The desktop screens, kept alive across tabs. Opening the site or a phone setting leaves them as they were.
+    val shellView = remember {
+        ShellBridge.createWebView(context) { wv ->
+            ShellBridge(
+                runtime = runtime,
+                onOpenSite = { id, url ->
+                    runtime.selectAccount(id)
+                    if (url.isNotBlank()) runtime.webViewPool.loadUrl(id, url)
+                    runtime.setActiveTab(MobileTab.KYARA_LIVE)
+                },
+                onOpenNative = { screen ->
+                    when (screen) {
+                        "trades" -> runtime.setActiveTab(MobileTab.ACTIVITY, activitySection = 1)
+                        "cockpit" -> runtime.setActiveTab(MobileTab.COCKPIT)
+                        else -> runtime.setActiveTab(MobileTab.SETTINGS)
+                    }
+                },
+                onOpenExternal = onOpenExternalUrl,
+                evaluate = { js -> wv.evaluateJavascript(js, null) }
+            )
+        }
+    }
+    DisposableEffect(shellView) {
+        onDispose {
+            (shellView.parent as? ViewGroup)?.removeView(shellView)
+            shellView.destroy()
+        }
+    }
+    LaunchedEffect(state) { shellView.evaluateJavascript("window.__kpPush&&window.__kpPush()", null) }
 
     val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { scanResult ->
         val contents = scanResult?.contents
@@ -295,32 +327,12 @@ private fun KyaraMobileRoot(
                             label = "mobileTabExpressive"
                         ) { tab ->
                             when (tab) {
-                                MobileTab.DASHBOARD -> DashboardScreen(
-                                    state = state,
-                                    onSelectAccount = { runtime.selectAccount(it) },
-                                    onToggleMaster = { id, on -> runtime.setAccountMasterEnabled(id, on) },
-                                    onCycleMode = { id, mode -> runtime.updateAccountMode(id, mode) },
-                                    onSyncAccount = { runtime.syncAccount(it) },
-                                    onOpenKyara = { id ->
-                                        runtime.selectAccount(id)
-                                        runtime.setActiveTab(MobileTab.KYARA_LIVE)
+                                MobileTab.DASHBOARD -> AndroidView(
+                                    factory = {
+                                        (shellView.parent as? ViewGroup)?.removeView(shellView)
+                                        shellView
                                     },
-                                    onOpenCockpit = { id ->
-                                        runtime.selectAccount(id)
-                                        runtime.setActiveTab(MobileTab.COCKPIT)
-                                    },
-                                    onDeleteAccount = { runtime.deleteAccount(it) },
-                                    onRequestAddAccount = { showMultiAccountDialog = true },
-                                    onRequestBatteryExemption = onRequestBatteryExemption,
-                                    onSyncAll = { runtime.syncAllAccounts() },
-                                    onInstallUpdate = { runtime.downloadAndInstallUpdate() },
-                                    onOpenTrades = { runtime.setActiveTab(MobileTab.ACTIVITY, activitySection = 1) },
-                                    onOpenBooster = { id ->
-                                        runtime.runCockpitAction(id, "km:cmd:open-recommended", "Ouverture booster") { _, msg ->
-                                            runtime.showStatusBanner(msg)
-                                        }
-                                    },
-                                    onOpenTrophies = { runtime.setActiveTab(MobileTab.ACTIVITY, activitySection = 0) }
+                                    modifier = Modifier.fillMaxSize().navigationBarsPadding()
                                 )
 
                                 MobileTab.COCKPIT -> CockpitScreen(
@@ -370,7 +382,7 @@ private fun KyaraMobileRoot(
                 }
             }
 
-            FloatingExpressiveNavBar(
+            if (state.activeTab != MobileTab.DASHBOARD) FloatingExpressiveNavBar(
                 activeTab = state.activeTab,
                 onSelectTab = { tab ->
                     if (tab == MobileTab.ACTIVITY) {

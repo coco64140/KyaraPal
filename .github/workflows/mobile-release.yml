@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'mobile/**'
+      - 'desktop/src/renderer/**'
+      - 'desktop/src/shared/**'
       - '.github/workflows/mobile-release.yml'
     tags:
       - 'mobile-v*'
@@ -54,6 +56,7 @@ jobs:
       - name: Install root dependencies & sync extension assets
         run: |
           npm ci
+          npm ci --prefix desktop
           node mobile/scripts/sync-extension.mjs
 
       - name: Run Kotlin unit tests & assemble debug APK
@@ -94,6 +97,7 @@ jobs:
       - name: Install root dependencies & sync extension assets
         run: |
           npm ci
+          npm ci --prefix desktop
           node mobile/scripts/sync-extension.mjs
 
       - name: Read Android versionName

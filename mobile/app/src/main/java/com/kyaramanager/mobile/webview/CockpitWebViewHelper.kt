@@ -126,7 +126,8 @@ object CockpitWebViewHelper {
         ""
     }
 
-    private fun guessMimeType(relPath: String): String = when {
+    fun guessMimeType(relPath: String): String = when {
+        relPath.endsWith(".jpg", true) || relPath.endsWith(".jpeg", true) -> "image/jpeg"
         relPath.endsWith(".js", true) || relPath.endsWith(".mjs", true) -> "application/javascript"
         relPath.endsWith(".css", true) -> "text/css"
         relPath.endsWith(".html", true) -> "text/html"

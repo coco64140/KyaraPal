@@ -57,7 +57,7 @@ interface DeleteAccountModalProps {
 export const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ accountName, onConfirm, onClose }) => (
   <Dialog title={`Supprimer « ${accountName} » ?`} onClose={onClose}>
     <p>
-      La session Kyara et les réglages de ce compte seront effacés de cet ordinateur. Ton compte sur kyara.games reste intact.
+      La session Kyara et les réglages de ce compte seront effacés de cet appareil. Ton compte sur kyara.games reste intact.
     </p>
     <div className="modal__foot">
       <button type="button" className="btn" onClick={onClose}>Annuler</button>

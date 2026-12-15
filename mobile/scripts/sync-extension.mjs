@@ -47,3 +47,12 @@ copyDir(path.join(rootDistDir, 'icons'), path.join(androidExtDir, 'icons'));
 fs.copyFileSync(path.join(rootDistDir, 'manifest.json'), path.join(androidExtDir, 'manifest.json'));
 
 console.log('✅ Synced extension assets into mobile/app/src/main/assets/extension.');
+
+// The desktop screens, run on the phone by ShellBridge.kt (desktop/src/renderer/android-host.ts).
+const desktopDir = path.join(rootDir, 'desktop');
+const shellDir = path.join(mobileDir, 'app', 'src', 'main', 'assets', 'shell');
+execFileSync(process.execPath, [path.join(desktopDir, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--outDir', shellDir, '--emptyOutDir'], {
+  cwd: desktopDir,
+  stdio: 'inherit'
+});
+console.log('✅ Built the desktop screens into mobile/app/src/main/assets/shell.');

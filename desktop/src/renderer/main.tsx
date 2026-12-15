@@ -2,14 +2,17 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/rubik';
 import { App } from './App';
+import { installAndroidHost } from './android-host';
 import './styles/base.css';
 import './styles/screens.css';
 import './styles/dialogs.css';
+import './styles/phone.css';
 
 // The main process passes the stored theme in the hash, so the first paint already has it.
 if (window.location.hash === '#light') document.documentElement.dataset.theme = 'light';
 
 async function bootstrap(): Promise<void> {
+  if (window.KyaraPalHost && !window.kyaraDesktop) installAndroidHost(window.KyaraPalHost);
   if (import.meta.env.DEV) {
     const { installDevPreviewIfNeeded } = await import('./dev-preview');
     installDevPreviewIfNeeded();

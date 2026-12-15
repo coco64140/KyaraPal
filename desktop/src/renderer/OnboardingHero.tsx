@@ -15,7 +15,7 @@ export const OnboardingHero: React.FC<{ onConnectFirstAccount: () => void }> = (
         <li>Choisis ce que le pilote a le droit de faire.</li>
       </ol>
       <button type="button" className="btn btn--primary" onClick={onConnectFirstAccount}>Connecter mon compte</button>
-      <p className="sub">Ta connexion reste sur cet ordinateur. Rien n'est vendu ni acheté tant que tu n'as pas lancé le pilote.</p>
+      <p className="sub">Ta connexion reste sur cet appareil. Rien n'est vendu ni acheté tant que tu n'as pas lancé le pilote.</p>
     </div>
     <div className="welcome__cards" aria-hidden="true">
       {[0, 1, 2].map((i) => <img key={i} src={cardBack} alt="" />)}

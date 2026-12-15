@@ -44,6 +44,7 @@ import type { PriceAlertInput, PriceHistoryResult } from './PriceHistoryPanel';
 import { buildCommandItems, CommandPalette } from './CommandPalette';
 import type { CommandResponse } from '../../../src/types/messages';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
+import { isAndroid } from './android-host';
 
 const RELEASES_FALLBACK_URL = 'https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest';
 
@@ -353,12 +354,15 @@ export const App: React.FC = () => {
       hint: theme === 'light' ? 'Clair' : 'Sombre',
       run: () => void window.kyaraDesktop.updateConfig({ theme: theme === 'light' ? 'dark' : 'light' })
     },
-    ...(isFirstTimeOnboarding ? [] : [
+    ...(isFirstTimeOnboarding || isAndroid() ? [] : [
       { label: 'Fenêtre compacte', hint: 'Ctrl M', run: () => void window.kyaraDesktop.setMiniMode(true) }
     ]),
     { label: 'Son des tirages rares', hint: soundEnabled ? 'Oui' : 'Non', run: toggleSound },
     { label: 'Aide', run: () => setShowGuideModal(true) },
-    { label: 'Préférences', run: () => setShowPrefsModal(true) }
+    ...(window.KyaraPalHost ? [
+      { label: 'Échanges entre comptes', run: () => window.KyaraPalHost?.openNative('trades') },
+      { label: 'Réglages du téléphone', run: () => window.KyaraPalHost?.openNative('settings') }
+    ] : [{ label: 'Préférences', run: () => setShowPrefsModal(true) }])
   ];
 
   return (

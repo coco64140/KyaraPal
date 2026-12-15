@@ -10,6 +10,7 @@ desktop/test-results/
 desktop/playwright-report/
 desktop/resources/extension/
 mobile/app/src/main/assets/extension/
+mobile/app/src/main/assets/shell/
 mobile/.gradle/
 mobile/build/
 mobile/app/build/

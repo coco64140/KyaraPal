@@ -26,6 +26,9 @@ export interface CardPrice {
   lowest: number | null;
 }
 
+/** Puts the account first, in brackets, once there are several: `[Second] `. */
+export const tag = (name: string, isMulti: boolean): string => (isMulti ? `[${name}] ` : '');
+
 export const RARITY: Record<string, string> = { C: 'Commune', U: 'Peu commune', R: 'Rare', E: 'Épique', L: 'Légendaire', M: 'Mythique' };
 const HOUR_MS = 3_600_000;
 const MAX_LISTINGS = 20;
@@ -40,7 +43,8 @@ export function stateReply(accounts: AccountSnapshot[], visit?: Visit): string {
     const mythic = m.synced && snap.dashboard?.me?.pity != null
       ? `\nMythique garantie dans ${plural(Math.max(1, m.pityRemaining), 'booster')} au plus`
       : '';
-    return `${snap.account.name} : ${pilot}${m.synced ? `, ${chakra(m.chakra)}` : ''}${mythic}`;
+    const who = accounts.length > 1 ? `[${snap.account.name}] ` : `${snap.account.name} : `;
+    return `${who}${pilot}${m.synced ? `, ${chakra(m.chakra)}` : ''}${mythic}`;
   });
   const problems = attentionItems(accounts).map((item) => item.title);
   const waiting = listApprovals(accounts).pending.length;
@@ -68,17 +72,18 @@ function timeLeft(endsAt: string | null | undefined, now: number): string {
 
 /** Listings in progress, the first to end on top, then the latest sales. */
 export function salesReply(accounts: AccountSnapshot[], now = Date.now()): string {
-  const on = (snap: AccountSnapshot) => (accounts.length > 1 ? ` (${snap.account.name})` : '');
+  // One section per account, each under its name.
+  if (accounts.length > 1) return accounts.map((snap) => `[${snap.account.name}]\n${salesReply([snap], now)}`).join('\n\n');
   const listings = accounts
     .flatMap((snap) => (snap.dashboard?.activeListings || []).map((l) => ({
       endsAt: Date.parse(String(l?.endsAt)) || Infinity,
-      line: `${l?.name || 'Carte'} : ${chakra(Number(l?.price) || 0)}${timeLeft(l?.endsAt, now)}${on(snap)}`
+      line: `${l?.name || 'Carte'} : ${chakra(Number(l?.price) || 0)}${timeLeft(l?.endsAt, now)}`
     })))
     .sort((a, b) => a.endsAt - b.endsAt);
   const sales = accounts
     .flatMap((snap) => (snap.journal || [])
       .filter((entry) => entry.type === 'sold')
-      .map((entry) => ({ ts: Number(entry.ts), line: `${entry.message.replace(/^Carte vendue : /, '')}, ${sinceLabel(Number(entry.ts), now)}${on(snap)}` })))
+      .map((entry) => ({ ts: Number(entry.ts), line: `${entry.message.replace(/^Carte vendue : /, '')}, ${sinceLabel(Number(entry.ts), now)}` })))
     .sort((a, b) => b.ts - a.ts)
     .slice(0, MAX_SALES);
   const hidden = listings.length - MAX_LISTINGS;
@@ -96,38 +101,42 @@ const signed = (n: number): string => `${n > 0 ? '+' : ''}${chakra(n)}`;
 export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Reply {
   const isMulti = accounts.length > 1;
   const on = (name: string) => (isMulti ? ` (${name})` : '');
-  const report = buildDealsReport(accounts, now);
-  const open = report.rows.filter((r) => r.status === 'listed' || r.status === 'waiting');
-  const hidden = open.length - MAX_LISTINGS;
   const rows = accounts.map((snap) => ({ snap, s: normalizeSettings(snap.settings) }));
   return {
     text: [
+      // One section per account: its switches, its gains, its trades.
       ...rows.map(({ snap, s }) => {
+        const report = buildDealsReport([snap], now);
+        const open = report.rows.filter((r) => r.status === 'listed' || r.status === 'waiting');
+        const hidden = open.length - MAX_LISTINGS;
         const isAny = s.autoMarketEnabled || s.tradingEnabled;
         const today = tradingDay(snap, now);
         const blocked = !s.masterEnabled ? 'Pilote en pause : aucun trade pour le moment.'
           : s.goal && s.goal.kind !== 'chakra' ? 'En attente de la fin de ton objectif.'
           : s.dryRun ? 'Simulation active : aucun vrai trade.' : '';
-        return [
-          isMulti ? `${snap.account.name} :` : '',
+        const switches = [
+          isMulti ? `[${snap.account.name}]` : '',
           `Vendre puis racheter moins cher : ${s.autoMarketEnabled ? 'allumé' : 'éteint'}`,
           `Trades risqués : ${s.tradingEnabled ? `allumés, ${chakra(s.tradingMaxStake!)} au plus par carte, ${s.tradingMinRate} % de bénéfice minimum` : 'éteints'}`,
           isAny ? `Gain prévu aujourd'hui : ${signed(today.gain)} (${today.status})` : '',
           s.tradingEnabled ? today.warning ?? '' : '',
           isAny ? blocked : ''
         ].filter(Boolean).join('\n');
+        return [
+          switches,
+          report.sold > 0 ? `Gain réel : ${signed(report.gain)} sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}` : 'Aucune carte revendue pour le moment.',
+          open.length
+            ? [
+                `En cours (${num(open.length)}) :`,
+                ...open.slice(0, MAX_LISTINGS).map((r) => {
+                  const sale = `${r.status === 'listed' ? 'en vente' : 'à vendre'} à ${chakra(r.price)}`;
+                  return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `${r.isInvest ? 'achetée' : 'rachetée'} ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}`;
+                }),
+                hidden > 0 ? `et ${plural(hidden, 'autre')}` : ''
+              ].filter(Boolean).join('\n')
+            : 'Aucun trade en cours.'
+        ].join('\n\n');
       }),
-      report.sold > 0 ? `Gain réel : ${signed(report.gain)} sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}` : 'Aucune carte revendue pour le moment.',
-      open.length
-        ? [
-            `En cours (${num(open.length)}) :`,
-            ...open.slice(0, MAX_LISTINGS).map((r) => {
-              const sale = `${r.status === 'listed' ? 'en vente' : 'à vendre'} à ${chakra(r.price)}`;
-              return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `${r.isInvest ? 'achetée' : 'rachetée'} ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}${on(r.accountName)}`;
-            }),
-            hidden > 0 ? `et ${plural(hidden, 'autre')}` : ''
-          ].filter(Boolean).join('\n')
-        : 'Aucun trade en cours.',
       rows.some(({ s }) => !s.autoMarketEnabled || !s.tradingEnabled)
         ? "Avant d'allumer : si l'exemplaire à racheter est déjà parti, ta carte reste en vente, même si c'est la seule. Protège celles que tu veux garder."
         : ''
@@ -153,17 +162,19 @@ export interface Bargains {
 }
 
 /** The numbers stay those of the first list once an offer is taken. */
-export function bargainsReply({ id, rows, scanned }: Bargains): Reply {
+/** `accountName`: given once there are several accounts. */
+export function bargainsReply({ id, rows, scanned }: Bargains, accountName?: string): Reply {
+  const who = accountName ? `[${accountName}] ` : '';
   const open = rows.map((d, i) => ({ d, i })).filter(({ d }) => !d.isTaken);
   const half = rows.filter(isHalfPrice).length;
   if (!open.length) {
-    return { text: rows.length ? 'Plus aucune offre dans cette liste. Renvoie /trading pour chercher à nouveau.' : `Aucune carte sous-évaluée à ta portée sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Réessaie plus tard.` };
+    return { text: who + (rows.length ? 'Plus aucune offre dans cette liste. Renvoie /trading pour chercher à nouveau.' : `Aucune carte sous-évaluée à ta portée sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Réessaie plus tard.`) };
   }
   return {
     text: [
-      half === rows.length
+      who + (half === rows.length
         ? `${plural(rows.length, 'offre')} à moitié prix ou moins, sur ${plural(scanned, 'annonce lue', 'annonces lues')} :`
-        : `${half ? `Seulement ${plural(half, 'offre')}` : 'Aucune offre'} à moitié prix sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Voici les plus dévaluées :`,
+        : `${half ? `Seulement ${plural(half, 'offre')}` : 'Aucune offre'} à moitié prix sur ${plural(scanned, 'annonce lue', 'annonces lues')}. Voici les plus dévaluées :`),
       ...open.map(({ d, i }) => [
         `${i + 1}. ${d.name}, ${RARITY[d.rarity] || d.rarity}`,
         `${chakra(d.buyPrice)} au lieu de ${chakra(d.refMedian!)} (-${d.discountPct} %), ${plural(d.sales7d, 'vente')} en 7 jours`,
@@ -175,12 +186,12 @@ export function bargainsReply({ id, rows, scanned }: Bargains): Reply {
   };
 }
 
-export function confirmBargainReply({ id, rows }: Bargains, index: number, snap: AccountSnapshot): Reply {
+export function confirmBargainReply({ id, rows }: Bargains, index: number, snap: AccountSnapshot, isMulti = false): Reply {
   const d = rows[index];
   const blocked = blockedReason(snap);
   return {
     text: [
-      `Acheter ${d.name} à ${chakra(d.buyPrice)} ?`,
+      `${tag(snap.account.name, isMulti)}Acheter ${d.name} à ${chakra(d.buyPrice)} ?`,
       `Revente visée ${chakra(d.targetResalePrice!)}, gain prévu ${signed(d.flipProfit!)} après les frais. Ce gain n'est pas garanti.`,
       d.isMissing
         ? "KyaraPal la note et la met en vente dès que Kyara autorise sa revente."
@@ -228,9 +239,9 @@ export function withdrawalsReply(rows: Withdrawal[], listId: string, isMulti: bo
   };
 }
 
-export const confirmWithdrawalReply = (row: Withdrawal, listId: string, index: number): Reply => ({
+export const confirmWithdrawalReply = (row: Withdrawal, listId: string, index: number, isMulti = false): Reply => ({
   text: [
-    `Retirer ${row.name} de la vente (${chakra(row.price)}) ?`,
+    `${tag(row.accountName, isMulti)}Retirer ${row.name} de la vente (${chakra(row.price)}) ?`,
     `Les frais de l'annonce, ${chakra(computeListingFee(row.price))}, sont perdus.`,
     'La carte sera aussi protégée, pour que le pilote ne la remette pas en vente.'
   ].join('\n'),
@@ -295,7 +306,8 @@ export function findPotential(cards: CatalogCard[], prices: Record<number, CardP
     .sort((a, b) => b.price - b.median - (a.price - a.median));
 }
 
-export function potentialReply(found: Potential[], checked: number): Reply {
+/** `owners`: on which accounts each card is, once there are several. */
+export function potentialReply(found: Potential[], checked: number, owners?: (card: CatalogCard) => string): Reply {
   const analysed = plural(checked, 'carte analysée', 'cartes analysées');
   if (!found.length) {
     return { text: `Aucune de tes légendaires ou mythiques ne se vend nettement au-dessus de son prix habituel en ce moment (${analysed}).` };
@@ -305,7 +317,7 @@ export function potentialReply(found: Potential[], checked: number): Reply {
     text: [
       `${found.length > 1 ? `${num(found.length)} cartes se vendent` : '1 carte se vend'} bien au-dessus de ${found.length > 1 ? 'leur' : 'son'} prix habituel (${analysed}) :`,
       ...shown.map(({ card, median, lowest, sales7d, price }, i) => [
-        `${i + 1}. ${card.name}, ${RARITY[card.rarity] || card.rarity}`,
+        `${i + 1}. ${card.name}, ${RARITY[card.rarity] || card.rarity}${owners ? ` [${owners(card)}]` : ''}`,
         `En vente dès ${chakra(lowest)}, prix habituel ${chakra(median)} (+${Math.round((lowest / median - 1) * 100)} %)${sales7d != null ? `, ${plural(sales7d, 'vente')} en 7 jours` : ''}`,
         `À vendre vers ${chakra(price)} : tu recevrais ${chakra(computeNetProceeds(price))}.`
       ].join('\n')),

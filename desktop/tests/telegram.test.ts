@@ -24,6 +24,7 @@ let film: ((folder: string) => Clip[]) | null;
 let patches: object[];
 const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; scanned: number }>>();
 const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | null; lowest: number | null; sales7d: number | null; recycle: number }>> => ({}));
+let others: AccountSnapshot[];
 let known: Record<number, { median: number; lowest: number } | null>;
 const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
@@ -53,7 +54,7 @@ const make = () => new TelegramRemote({
     calls.push({ method, body });
     return Response.json({ ok: true, result: method === 'getMe' ? { username: 'unit_bot' } : { message_id: calls.length } });
   },
-  getAccounts: () => [{ ...snap, approvals }],
+  getAccounts: () => [{ ...snap, approvals }, ...others],
   getCatalog: () => [
     { id: 5, name: 'Epsilon', series: 'Saga', rarity: 'E' },
     { id: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M' },
@@ -85,6 +86,7 @@ beforeEach(() => {
   updates = [];
   patches = [];
   known = {};
+  others = [];
   fail = () => null;
   hasPicture = true;
   film = null;
@@ -575,4 +577,21 @@ it('points out the legendaries and mythics on sale well above their usual price'
   cardPrices.mockResolvedValue({ 6: { median: 480, lowest: 500, sales7d: 3, recycle: 1 } });
   say('/analyse');
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Aucune de tes légendaires ou mythiques/));
+});
+
+it('puts the account first in every message once there are several', async () => {
+  others = [{
+    ...snap, account: { id: 'b', name: 'Second', mode: 'silent' }, settings: { masterEnabled: false },
+    approvals: [ask({ characterId: 7, name: 'Alpha', rarity: 'C' })],
+    dashboard: { duplicates: [], activeListings: [{ characterId: 7, name: 'Alpha', price: 90 }] }
+  } as unknown as AccountSnapshot];
+  await pair();
+  await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.startsWith('[Second] Vendre'))).toBe(true));
+  expect(texts('sendMessage').join('\n')).not.toContain('Compte :');
+  say('/ventes');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\]\nAucune carte en vente\.[^]*\n\n\[Second\]\nEn vente \(1\) :\nAlpha : 90\s◆/));
+  say('Pilotes');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('[Principal] pilote lancé\n[Second] pilote en pause'));
+  say('/etat');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
 });

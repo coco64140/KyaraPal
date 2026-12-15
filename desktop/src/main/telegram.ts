@@ -7,7 +7,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { bargainsReply, cardReply, findPotential, potentialReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -357,29 +357,32 @@ export class TelegramRemote {
   private async reportEvents(): Promise<void> {
     const watched = (this.saved.watch ??= {});
     const now = Date.now();
-    for (const snap of this.deps.getAccounts()) {
+    const accounts = this.deps.getAccounts();
+    for (const snap of accounts) {
       const { id, name, mode } = snap.account;
+      // `[Second] Pilote bloqué` among several accounts, `Principal : pilote bloqué` with one.
+      const about = (text: string) => (accounts.length > 1 ? `[${name}] ${text[0].toUpperCase()}${text.slice(1)}` : `${name} : ${text}`);
       const watch = (watched[id] ??= { lastPullAt: now });
       const before = JSON.stringify(watch);
       if (snap.needsLogin) {
         const since = this.offlineSince.get(id) ?? now;
         this.offlineSince.set(id, since);
         if (watch.isOnline && now - since >= OFFLINE_MS) {
-          if (mode !== 'manual') await this.send(`${name} : compte déconnecté. Le pilote ne peut plus jouer. Reconnecte-toi sur le PC.`);
+          if (mode !== 'manual') await this.send(about(`compte déconnecté. Le pilote ne peut plus jouer. Reconnecte-toi sur le PC.`));
           watch.isOnline = false;
         }
       } else {
         this.offlineSince.delete(id);
         watch.isOnline = true;
         const issue = snap.settings.masterEnabled ? snap.pilotIssue : null;
-        if (issue && !watch.isStuck) await this.send(`${name} : ${issue.isDown ? 'pilote bloqué' : 'une tâche échoue à chaque fois'}.\n${issue.message}`);
+        if (issue && !watch.isStuck) await this.send(about(`${issue.isDown ? 'pilote bloqué' : 'une tâche échoue à chaque fois'}.\n${issue.message}`));
         watch.isStuck = Boolean(issue);
       }
       const invested = buildDealsReport([snap], now).rows.filter((r) => r.isInvest && (r.status === 'listed' || r.status === 'waiting'));
       const told = (watch.listedDeals || []).filter((dealId) => invested.some((r) => r.id === dealId));
       for (const row of invested) {
         if (row.status !== 'listed' || told.includes(row.id)) continue;
-        await this.send(`${name} : ${row.name} est en vente à ${chakra(row.price)}.\nAchetée ${chakra(row.paid)}, gain prévu ${row.gain > 0 ? '+' : ''}${chakra(row.gain)} après les frais.`);
+        await this.send(about(`${row.name} est en vente à ${chakra(row.price)}.\nAchetée ${chakra(row.paid)}, gain prévu ${row.gain > 0 ? '+' : ''}${chakra(row.gain)} après les frais.`));
         told.push(row.id);
         watch.listedDeals = told;
         this.save();
@@ -576,7 +579,13 @@ export class TelegramRemote {
         await this.reply(pilotsReply(true));
       }
     } else if (command === '/pilotes') {
-      await this.reply(pilotsReply(this.deps.getAccounts().some((a) => a.account.mode !== 'manual' && a.settings.masterEnabled)));
+      const accounts = this.deps.getAccounts();
+      const reply = pilotsReply(accounts.some((a) => a.account.mode !== 'manual' && a.settings.masterEnabled));
+      // Among several accounts, where each pilot stands.
+      if (accounts.length > 1) {
+        reply.text = accounts.map((a) => `[${a.account.name}] ${a.account.mode === 'manual' ? 'sans pilote' : a.settings.masterEnabled ? 'pilote lancé' : 'pilote en pause'}`).join('\n');
+      }
+      await this.reply(reply);
     } else if (command === '/etat') {
       await this.showState();
     } else if (command === '/demandes') {
@@ -698,7 +707,10 @@ export class TelegramRemote {
         unpriced ? `${plural(unpriced, 'carte')} sans prix connu, laissée${unpriced > 1 ? 's' : ''} de côté.` : '',
         found.length ? 'Touche une carte pour la voir ou la vendre.' : ''
       ].filter(Boolean).join('\n'),
-      buttons: found.slice(0, MAX_FOUND).map((card) => [{ text: `${card.name}, ${RARITY[card.rarity] || card.rarity}, ${priceOf(card)}`, callback_data: `c:${card.id}` }])
+      buttons: found.slice(0, MAX_FOUND).map((card) => [{
+        text: `${card.name}, ${RARITY[card.rarity] || card.rarity}, ${priceOf(card)}${accounts.length > 1 ? ` [${this.ownersOf(Number(card.id))}]` : ''}`,
+        callback_data: `c:${card.id}`
+      }])
     }, messageId);
   }
 
@@ -732,7 +744,7 @@ export class TelegramRemote {
       let reply: Reply;
       try {
         const prices = await this.deps.cardPrices(reader.account.id, cards.map((c) => Number(c.id)));
-        reply = potentialReply(findPotential(cards, prices), Object.keys(prices).length);
+        reply = potentialReply(findPotential(cards, prices), Object.keys(prices).length, accounts.length > 1 ? (card) => this.ownersOf(Number(card.id)) : undefined);
       } catch (err) {
         reply = { text: `Analyse impossible : ${messageOf(err)}` };
       }
@@ -840,7 +852,7 @@ export class TelegramRemote {
       let reply: Reply;
       try {
         this.bargains = { id: randomText(6), accountId, at: Date.now(), ...(await this.deps.findBargains(accountId)) };
-        reply = bargainsReply(this.bargains);
+        reply = bargainsReply(this.bargains, this.nameIfMany(accountId));
       } catch (err) {
         reply = { text: `Recherche impossible : ${messageOf(err)}` };
       }
@@ -855,22 +867,23 @@ export class TelegramRemote {
     const list = this.bargains?.id === listId && Date.now() - this.bargains.at < BARGAINS_MS ? this.bargains : null;
     const snap = this.deps.getAccounts().find((a) => a.account.id === list?.accountId);
     if (!list || !snap) return this.reply({ text: "Cette liste n'est plus à jour. Renvoie /trading pour chercher à nouveau." }, messageId);
-    if (choice === 'h') return this.reply(bargainsReply(list), messageId);
+    if (choice === 'h') return this.reply(bargainsReply(list, this.nameIfMany(list.accountId)), messageId);
     const row = list.rows[index];
     // A second tap on the same button: never two purchases.
     if (!row || row.isTaken) return DONE;
-    if (choice === 'i') return this.reply(confirmBargainReply(list, index, snap), messageId);
+    if (choice === 'i') return this.reply(confirmBargainReply(list, index, snap, this.deps.getAccounts().length > 1), messageId);
 
     row.isTaken = true;
-    await this.reply({ text: `Achat de ${row.name}…` }, messageId).catch(() => {});
+    const who = this.who(list.accountId);
+    await this.reply({ text: `${who}Achat de ${row.name}…` }, messageId).catch(() => {});
     const { listingId, characterId, name, rarity, buyPrice, targetResalePrice } = row;
     const failure = await this.deps
       .sendCommand(list.accountId, { type: 'km:cmd:invest', listingId, characterId, name, rarity, price: buyPrice, target: targetResalePrice! })
       .catch(messageOf);
     await this.reply({
       text: failure
-        ? `Achat de ${name} non confirmé : ${failure} Vérifie avec /trading.`
-        : `${name} achetée à ${chakra(buyPrice)}. Revente visée ${chakra(targetResalePrice!)} : suis-la avec /trading.`,
+        ? `${who}Achat de ${name} non confirmé : ${failure} Vérifie avec /trading.`
+        : `${who}${name} achetée à ${chakra(buyPrice)}. Revente visée ${chakra(targetResalePrice!)} : suis-la avec /trading.`,
       buttons: list.rows.some((r) => !r.isTaken) ? [[{ text: 'Voir les autres offres', callback_data: `h:${listId}` }]] : []
     }, messageId);
   }
@@ -890,21 +903,22 @@ export class TelegramRemote {
     const row = list?.rows[index];
     const snap = this.deps.getAccounts().find((a) => a.account.id === row?.accountId);
     if (!list || !row || !snap) return this.reply({ text: "Cette liste n'est plus à jour. Renvoie /retirer." }, messageId);
-    if (choice === 'w') return this.reply(confirmWithdrawalReply(row, listId, index), messageId);
+    if (choice === 'w') return this.reply(confirmWithdrawalReply(row, listId, index, this.deps.getAccounts().length > 1), messageId);
 
     list.isDone = true;
     if (!listWithdrawals([snap]).some((r) => r.listingId === row.listingId)) {
       return this.reply({ text: `${row.name} n'est plus en vente. Renvoie /retirer pour voir les annonces du moment.` }, messageId);
     }
-    await this.reply({ text: `Retrait de ${row.name}…` }, messageId).catch(() => {});
+    const who = this.who(row.accountId);
+    await this.reply({ text: `${who}Retrait de ${row.name}…` }, messageId).catch(() => {});
     // Protected first: the pilot must not list it again in between.
     const isPinned = snap.pinnedCards.some((id) => Number(id) === row.characterId);
     const failure = (isPinned ? null : await this.deps.sendCommand(row.accountId, { type: 'km:cmd:toggle-pin', characterId: row.characterId }))
       ?? (await this.deps.sendCommand(row.accountId, { type: 'km:cmd:cancel-listing', listingId: row.listingId, name: row.name }));
     await this.reply({
       text: failure
-        ? `Retrait de ${row.name} non confirmé : ${failure} Vérifie avec /ventes.`
-        : `${row.name} n'est plus en vente, et elle est protégée.`,
+        ? `${who}Retrait de ${row.name} non confirmé : ${failure} Vérifie avec /ventes.`
+        : `${who}${row.name} n'est plus en vente, et elle est protégée.`,
       buttons: failure ? [] : [[{ text: 'Voir la carte', callback_data: `c:${row.characterId}` }]]
     }, messageId);
   }
@@ -917,8 +931,7 @@ export class TelegramRemote {
     this.sale = { id, accountId, card, options: { b: { price, hours: 12 } }, at: Date.now() };
     await this.reply({
       text: [
-        `Mettre ${card.name} en vente à ${chakra(price)} ?`,
-        accounts.length > 1 ? `Compte : ${account.name}` : '',
+        `${tag(account.name, accounts.length > 1)}Mettre ${card.name} en vente à ${chakra(price)} ?`,
         `Tu recevras ${chakra(computeNetProceeds(price))} une fois les frais déduits. L'annonce dure 12 heures.`
       ].filter(Boolean).join('\n'),
       buttons: [[{ text: 'Annuler', callback_data: `n:${id}` }, { text: 'Mettre en vente', callback_data: `y:${id}` }]]
@@ -945,14 +958,13 @@ export class TelegramRemote {
       `${label} : ${chakra(price)}, annonce de ${hours} h. Tu recevras ${chakra(computeNetProceeds(price))}.`;
     await this.reply({
       text: [
-        `Vendre ${card.name} ?`,
-        accounts.length > 1 ? `Compte : ${row.accountName}` : '',
+        `${tag(row.accountName, accounts.length > 1)}Vendre ${card.name} ?`,
         row.owned - row.listed.length <= 1 ? "C'est ton dernier exemplaire : une fois vendue, elle quitte ta collection." : '',
         market ? market[0].toUpperCase() + market.slice(1) + '.' : '',
         '',
         line('Meilleur prix', options.b),
         options.q ? line('Vente rapide', options.q) : ''
-      ].filter((l, i) => l || i === 4).join('\n'),
+      ].filter((l, i) => l || i === 3).join('\n'),
       buttons: [
         [{ text: `Meilleur prix, ${chakra(options.b.price)}`, callback_data: `y:${id}:b` }],
         ...(options.q ? [[{ text: `Vente rapide, ${chakra(options.q.price)}`, callback_data: `y:${id}:q` }]] : []),
@@ -972,10 +984,11 @@ export class TelegramRemote {
     const option = sale.options[kind];
     if (!isConfirmed || !option) return this.reply(this.describeCard(sale.card), messageId);
     const { price, hours } = option;
-    await this.reply({ text: `Mise en vente de ${sale.card.name}…` }, messageId).catch(() => {});
+    const who = this.who(sale.accountId);
+    await this.reply({ text: `${who}Mise en vente de ${sale.card.name}…` }, messageId).catch(() => {});
     const failure = await this.deps.sendCommand(sale.accountId, { type: 'km:cmd:single-sell', characterId: Number(sale.card.id), price, durationHours: hours, allowLast: true });
     await this.reply({
-      text: failure ? `${sale.card.name} n'est pas en vente : ${failure}` : `${sale.card.name} est en vente à ${chakra(price)} pendant ${hours} h. Si elle ne part pas, touche Vendre à nouveau sur sa fiche.`,
+      text: failure ? `${who}${sale.card.name} n'est pas en vente : ${failure}` : `${who}${sale.card.name} est en vente à ${chakra(price)} pendant ${hours} h. Si elle ne part pas, touche Vendre à nouveau sur sa fiche.`,
       buttons: [[{ text: 'Voir la carte', callback_data: `c:${sale.card.id}` }]]
     }, messageId);
   }
@@ -1022,11 +1035,26 @@ export class TelegramRemote {
 
   private describe(row: ApprovalRow): string {
     return [
-      requestLabel(row),
+      `${tag(row.accountName, this.deps.getAccounts().length > 1)}${requestLabel(row)}`,
       `${row.name}, ${RARITY[row.rarity] || row.rarity}`,
-      row.target ? `Ton exemplaire est mis en vente à ${chakra(row.target)} ou plus` : '',
-      this.deps.getAccounts().length > 1 ? `Compte : ${row.accountName}` : ''
+      row.target ? `Ton exemplaire est mis en vente à ${chakra(row.target)} ou plus` : ''
     ].filter(Boolean).join('\n');
+  }
+
+  /** `[Second] ` once there are several accounts, else nothing. */
+  private who(accountId: string): string {
+    const name = this.nameIfMany(accountId);
+    return name ? `[${name}] ` : '';
+  }
+
+  private nameIfMany(accountId: string): string | undefined {
+    const accounts = this.deps.getAccounts();
+    return accounts.length > 1 ? accounts.find((a) => a.account.id === accountId)?.account.name : undefined;
+  }
+
+  /** The accounts that own a card, by name. */
+  private ownersOf(characterId: number): string {
+    return this.deps.getAccounts().filter((a) => (a.ownedIds || []).some((id) => Number(id) === characterId)).map((a) => a.account.name).join(', ');
   }
 
   private buttons(id: string, row: ApprovalRow) {

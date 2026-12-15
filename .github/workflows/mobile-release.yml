@@ -15,6 +15,11 @@ on:
     paths:
       - 'mobile/**'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publier une release (sinon seul l APK de test est produit)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -55,10 +60,17 @@ jobs:
         working-directory: mobile
         run: ./gradlew testDebugUnitTest assembleDebug --max-workers=2
 
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: kyarapal-mobile-debug
+          path: mobile/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
   release:
     name: Build & Publish Android APK
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/mobile-v') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/mobile-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

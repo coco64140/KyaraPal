@@ -570,22 +570,16 @@ export class TelegramRemote {
     if (message.chat.id !== this.saved.chatId) return;
     if (command === '/pause') {
       this.deps.pauseAll();
-      await this.reply(pilotsReply(false));
+      await this.reply(this.pilots(() => false));
     } else if (command === '/lancer') {
       if (Date.now() / 1_000 - message.date > STALE_ORDER_SEC) {
         await this.send("Le PC était injoignable quand tu as envoyé /lancer. Rien n'a changé : renvoie-le si tu le veux toujours.");
       } else {
         this.deps.resumeAll();
-        await this.reply(pilotsReply(true));
+        await this.reply(this.pilots(() => true));
       }
     } else if (command === '/pilotes') {
-      const accounts = this.deps.getAccounts();
-      const reply = pilotsReply(accounts.some((a) => a.account.mode !== 'manual' && a.settings.masterEnabled));
-      // Among several accounts, where each pilot stands.
-      if (accounts.length > 1) {
-        reply.text = accounts.map((a) => `[${a.account.name}] ${a.account.mode === 'manual' ? 'sans pilote' : a.settings.masterEnabled ? 'pilote lancé' : 'pilote en pause'}`).join('\n');
-      }
-      await this.reply(reply);
+      await this.reply(this.pilots());
     } else if (command === '/etat') {
       await this.showState();
     } else if (command === '/demandes') {
@@ -815,7 +809,16 @@ export class TelegramRemote {
       const isOn = args[0] === '1';
       if (isOn) this.deps.resumeAll();
       else this.deps.pauseAll();
-      return this.reply(pilotsReply(isOn), messageId);
+      return this.reply(this.pilots(() => isOn), messageId);
+    }
+    if (choice === 'G') {
+      const snap = this.deps.getAccounts().find((a) => a.account.id === args[0]);
+      const isOn = args[1] === '1';
+      if (!snap || snap.account.mode === 'manual') return;
+      if (Boolean(snap.settings.masterEnabled) === isOn) return DONE;
+      this.deps.patchSettings(snap.account.id, { masterEnabled: isOn });
+      // The settings may reach the snapshot a moment later: the wanted state is shown at once.
+      return this.reply(this.pilots((a) => (a.account.id === snap.account.id ? isOn : undefined)), messageId);
     }
     if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
@@ -1039,6 +1042,26 @@ export class TelegramRemote {
       `${row.name}, ${RARITY[row.rarity] || row.rarity}`,
       row.target ? `Ton exemplaire est mis en vente à ${chakra(row.target)} ou plus` : ''
     ].filter(Boolean).join('\n');
+  }
+
+  /**
+   * Where each pilot stands, with a button per account to start or stop it, and two for all of them.
+   * `wanted`: the state just asked for, shown before the snapshot catches up.
+   */
+  private pilots(wanted: (a: AccountSnapshot) => boolean | undefined = () => undefined): Reply {
+    const accounts = this.deps.getAccounts();
+    const isOn = (a: AccountSnapshot) => a.account.mode !== 'manual' && (wanted(a) ?? Boolean(a.settings.masterEnabled));
+    if (accounts.length <= 1) return pilotsReply(accounts.some(isOn));
+    return {
+      text: accounts.map((a) => `[${a.account.name}] ${a.account.mode === 'manual' ? 'sans pilote' : isOn(a) ? 'pilote lancé' : 'pilote en pause'}`).join('\n'),
+      buttons: [
+        ...accounts.filter((a) => a.account.mode !== 'manual').map((a) => [{
+          text: `${isOn(a) ? 'Mettre en pause' : 'Lancer'} ${a.account.name}`,
+          callback_data: `G:${a.account.id}:${isOn(a) ? 0 : 1}`
+        }]),
+        [{ text: 'Tout mettre en pause', callback_data: 'g:0' }, { text: 'Tout lancer', callback_data: 'g:1' }]
+      ]
+    };
   }
 
   /** `[Second] ` once there are several accounts, else nothing. */

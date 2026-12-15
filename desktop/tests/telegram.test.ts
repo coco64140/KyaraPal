@@ -63,7 +63,7 @@ const make = () => new TelegramRemote({
   getPrice: (id) => (id in known ? known[id] : { median: 480, lowest: 520 }),
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
-  patchSettings: (_id, patch) => { patches.push(patch); Object.assign(snap.settings, patch); },
+  patchSettings: (id, patch) => { patches.push(patch); Object.assign([snap, ...others].find((a) => a.account.id === id)!.settings, patch); },
   findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -592,6 +592,14 @@ it('puts the account first in every message once there are several', async () =>
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\]\nAucune carte en vente\.[^]*\n\n\[Second\]\nEn vente \(1\) :\nAlpha : 90\s◆/));
   say('Pilotes');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('[Principal] pilote lancé\n[Second] pilote en pause'));
+  const start = button('Lancer Second');
+  press(start);
+  press(start);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('[Principal] pilote lancé\n[Second] pilote lancé'));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(patches).toEqual([{ masterEnabled: true }]);
+  expect(button('Mettre en pause Principal')).toBe('G:a:0');
+  others[0].settings.masterEnabled = false;
   say('/etat');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
 });

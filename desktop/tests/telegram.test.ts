@@ -241,7 +241,7 @@ it('/trading finds undervalued cards once it is on, and buys the chosen one only
   expect(() => button('Trouver 10 cartes sous-évaluées')).toThrow();
   press(button('Allumer les trades risqués'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés'));
-  expect(lastEdit().reply_markup.inline_keyboard.at(-1)[0].text).toBe('Trouver 10 cartes sous-évaluées');
+  expect(lastEdit().reply_markup.inline_keyboard.at(-2)[0].text).toBe('Trouver 10 cartes sous-évaluées');
 
   const search = button('Trouver 10 cartes sous-évaluées');
   press(search);
@@ -341,7 +341,7 @@ it('finds a card without accents and lists it for sale once, after a confirmatio
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Laquelle ?'));
   press(button('Epsilon, Épique'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Principal : 2\sexemplaires/));
-  press(calls.at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data);
+  press(lastEdit().reply_markup.inline_keyboard[0][0].callback_data);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Mettre Epsilon en vente'));
   expect(sendCommand).not.toHaveBeenCalled();
   const confirm = button('Mettre en vente');
@@ -359,7 +359,7 @@ it('protects a card, and a second tap does not undo it', async () => {
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Laquelle ?'));
   press(button('Epsilon, Épique'));
   await vi.waitFor(() => expect(texts('editMessageText')).toHaveLength(1));
-  const protect = calls.at(-1)!.body.reply_markup.inline_keyboard[0][1].callback_data;
+  const protect = lastEdit().reply_markup.inline_keyboard[0][1].callback_data;
   press(protect);
   press(protect);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('protégée'));
@@ -492,4 +492,30 @@ it('/etat counts the boosters left before a sure mythic, once Kyara gave the cou
   snap.dashboard = { ...snap.dashboard, authenticated: true, me: { chakra: 100, pity: 242 } } as unknown as AccountSnapshot['dashboard'];
   say('/etat');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Mythique garantie dans 8\sboosters au plus/));
+});
+
+it('tells when a tap changed nothing, refreshes in place, and pauses with one tap', async () => {
+  await pair();
+  const notes = () => calls.filter((c) => c.method === 'answerCallbackQuery').map((c) => c.body.text);
+  say('/etat');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+  snap.settings.masterEnabled = false;
+  press(button('Actualiser'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Principal : pilote en pause'));
+  expect(notes().at(-1)).toBe('À jour.');
+
+  say('Pause');
+  await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
+  press(button('Relancer'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Les pilotes sont lancés.'));
+  expect(resumeAll).toHaveBeenCalledTimes(1);
+
+  approvals = [ask()];
+  await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.startsWith('Vendre'))).toBe(true));
+  const accept = button('Accepter');
+  press(accept);
+  press(accept);
+  await vi.waitFor(() => expect(notes().at(-1)).toBe('Demande déjà traitée.'));
+  expect(texts('editMessageText').some((t) => t.endsWith('\n\nAcceptation en cours…'))).toBe(true);
+  expect(sendCommand).toHaveBeenCalledTimes(1);
 });

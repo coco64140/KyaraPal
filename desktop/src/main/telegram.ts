@@ -40,10 +40,17 @@ const HELP = `${COMMANDS.map((c) => `/${c.command} : ${c.description}`).join('\n
 const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
 /** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
 const KEYBOARD = {
-  keyboard: [COMMANDS.slice(0, 4), COMMANDS.slice(4)].map((row) => row.map((c) => ({ text: c.label }))),
+  // Three per row: four labels get cut on a phone.
+  keyboard: [COMMANDS.slice(0, 3), COMMANDS.slice(3, 6), COMMANDS.slice(6)].map((row) => row.map((c) => ({ text: c.label }))),
   resize_keyboard: true,
-  is_persistent: true
+  is_persistent: true,
+  input_field_placeholder: "Nom d'une carte, ou un bouton"
 };
+const DONE = 'Déjà fait.';
+const refresh = (data: string) => [{ text: 'Actualiser', callback_data: data }];
+const pilotsReply = (isOn: boolean): Reply => isOn
+  ? { text: 'Les pilotes sont lancés.', buttons: [[{ text: 'Mettre en pause', callback_data: 'g:0' }]] }
+  : { text: 'Tous les pilotes sont en pause.', buttons: [[{ text: 'Relancer', callback_data: 'g:1' }]] };
 const OUTDATED = "Cette demande n'est plus d'actualité.";
 
 /** The message sent for one request. `text` is what it shows now. */
@@ -541,24 +548,22 @@ export class TelegramRemote {
     if (message.chat.id !== this.saved.chatId) return;
     if (command === '/pause') {
       this.deps.pauseAll();
-      await this.send('Tous les pilotes sont en pause.');
+      await this.reply(pilotsReply(false));
     } else if (command === '/lancer') {
       if (Date.now() / 1_000 - message.date > STALE_ORDER_SEC) {
         await this.send("Le PC était injoignable quand tu as envoyé /lancer. Rien n'a changé : renvoie-le si tu le veux toujours.");
       } else {
         this.deps.resumeAll();
-        await this.send('Les pilotes sont lancés.');
+        await this.reply(pilotsReply(true));
       }
     } else if (command === '/etat') {
-      await this.send(stateReply(this.deps.getAccounts(), this.saved.visit));
-      this.saved.visit = takeVisit(this.deps.getAccounts());
-      this.save();
+      await this.showState();
     } else if (command === '/demandes') {
       await this.resendRequests();
     } else if (command === '/ventes') {
-      await this.send(salesReply(this.deps.getAccounts()));
+      await this.reply(this.sales());
     } else if (command === '/trading') {
-      await this.reply(tradingReply(this.deps.getAccounts()));
+      await this.reply(this.trading());
     } else if (command === '/retirer') {
       await this.offerWithdrawals();
     } else if (command === '/carte' && !arg) {
@@ -589,8 +594,24 @@ export class TelegramRemote {
     const catalog = this.deps.getCatalog();
     const found = findCards(catalog, this.deps.getAccounts(), query);
     if (!catalog.length) await this.send("Le catalogue n'est pas encore chargé. Réessaie dans quelques minutes.");
-    else if (!found.length) await this.send(`Aucune carte ne correspond.\n\n${HELP}`);
+    else if (!found.length) await this.send(`Aucune carte ne correspond à « ${query.slice(0, 40)} ». Essaie une partie du nom, sans te soucier des accents.`);
     else await this.reply(found.length === 1 ? this.describeCard(found[0]) : matchesReply(found));
+  }
+
+  /** Since the last look, then the next look starts from now. */
+  private async showState(messageId?: number): Promise<void> {
+    await this.reply({ text: stateReply(this.deps.getAccounts(), this.saved.visit), buttons: [refresh('e')] }, messageId);
+    this.saved.visit = takeVisit(this.deps.getAccounts());
+    this.save();
+  }
+
+  private sales(): Reply {
+    return { text: salesReply(this.deps.getAccounts()), buttons: [refresh('u')] };
+  }
+
+  private trading(): Reply {
+    const reply = tradingReply(this.deps.getAccounts());
+    return { ...reply, buttons: [...(reply.buttons || []), refresh('z')] };
   }
 
   private describeCard(card: CatalogCard): Reply {
@@ -600,46 +621,79 @@ export class TelegramRemote {
   /** Shows the reply in place of the message pressed, or as a new message. */
   private async reply({ text, buttons = [] }: Reply, messageId?: number): Promise<void> {
     const reply_markup = { inline_keyboard: buttons };
-    if (messageId) await this.call('editMessageText', { chat_id: this.saved.chatId, message_id: messageId, text, reply_markup });
-    else await this.send(text, buttons.length ? { reply_markup } : {});
+    if (messageId) {
+      await this.call('editMessageText', { chat_id: this.saved.chatId, message_id: messageId, text, reply_markup }).catch((err) => {
+        // Refreshed while nothing changed.
+        if (!(err instanceof TelegramError && err.code === 400 && err.message.includes('not modified'))) throw err;
+      });
+    } else await this.send(text, buttons.length ? { reply_markup } : {});
   }
 
+  /** Stops the spinner of the button, with a short note when the tap changed nothing. Failing here changes nothing to the answer itself. */
   private async press(pressId: string, data: string, messageId?: number): Promise<void> {
-    // Stops the spinner of the button. Failing here changes nothing to the answer itself.
-    await this.call('answerCallbackQuery', { callback_query_id: pressId }).catch(() => {});
+    let isAcked = false;
+    const ack = (text?: string) => {
+      if (isAcked) return;
+      isAcked = true;
+      void this.call('answerCallbackQuery', { callback_query_id: pressId, ...(text ? { text } : {}) }).catch(() => {});
+    };
+    // A long answer must not leave the button spinning.
+    const timer = setTimeout(ack, 800);
+    try {
+      ack((await this.onPress(data, messageId)) || undefined);
+    } finally {
+      clearTimeout(timer);
+      ack();
+    }
+  }
+
+  /** Resolves to the note shown on top of the chat, if any. */
+  private async onPress(data: string, messageId?: number): Promise<string | void> {
     const [choice, ...args] = data.split(':');
-    if (choice === 'a' || choice === 'r') await this.answer(choice, args[0], args[1]);
-    else if (choice === 'y' || choice === 'n') await this.settleSale(choice === 'y', args[0], messageId);
-    else if (choice === 'w' || choice === 'k' || choice === 'l') await this.withdraw(choice, args[0], Number(args[1]), messageId);
-    else if (choice === 'x') await this.switchTrading(args[0], args[1], args[2] === '1', messageId);
-    // Takes a while: the other messages must not wait for it.
-    else if (choice === 'b') void this.searchBargains(args[0]).catch((err) => console.warn('[KyaraPal] Recherche Telegram non envoyée :', messageOf(err)));
-    else if (choice === 'i' || choice === 'o' || choice === 'h') await this.invest(choice, args[0], Number(args[1]), messageId);
-    else if (choice === 't') {
+    if (choice === 'a' || choice === 'r') return this.answer(choice, args[0], args[1]);
+    if (choice === 'y' || choice === 'n') return this.settleSale(choice === 'y', args[0], messageId);
+    if (choice === 'w' || choice === 'k' || choice === 'l') return this.withdraw(choice, args[0], Number(args[1]), messageId);
+    if (choice === 'x') return this.switchTrading(args[0], args[1], args[2] === '1', messageId);
+    if (choice === 'b') {
+      if (this.isSearching) return 'Recherche déjà en cours.';
+      // Takes a while: the other messages must not wait for it.
+      void this.searchBargains(args[0]).catch((err) => console.warn('[KyaraPal] Recherche Telegram non envoyée :', messageOf(err)));
+      return 'Recherche lancée.';
+    }
+    if (choice === 'i' || choice === 'o' || choice === 'h') return this.invest(choice, args[0], Number(args[1]), messageId);
+    if (choice === 'e') return this.showState(messageId).then(() => 'À jour.');
+    if (choice === 'u') return this.reply(this.sales(), messageId).then(() => 'À jour.');
+    if (choice === 'z') return this.reply(this.trading(), messageId).then(() => 'À jour.');
+    if (choice === 'g') {
+      const isOn = args[0] === '1';
+      if (isOn) this.deps.resumeAll();
+      else this.deps.pauseAll();
+      return this.reply(pilotsReply(isOn), messageId);
+    }
+    if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
       // A second tap must not skip a step.
-      if (reveal && String(reveal.step) === args[1]) await this.turnCard(reveal, Number(args[2] ?? reveal.step + 1));
+      if (reveal && String(reveal.step) === args[1]) return this.turnCard(reveal, Number(args[2] ?? reveal.step + 1));
+      return;
     }
-    else {
-      const [accountId, cardId, value] = choice === 'c' || choice === 'v' ? ['', args[0], ''] : args;
-      const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
-      if (!card) return;
-      if (choice === 's') await this.askSale(accountId, card, Number(value), messageId);
-      else if (choice === 'p') await this.protect(accountId, card, value === '1', messageId);
-      else if (choice === 'c') await this.reply(this.describeCard(card), messageId);
-      // Under a photo, which cannot become a text.
-      else if (choice === 'v') await this.reply(this.describeCard(card));
-    }
+    const [accountId, cardId, value] = choice === 'c' || choice === 'v' ? ['', args[0], ''] : args;
+    const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
+    if (!card) return 'Carte introuvable.';
+    if (choice === 's') return this.askSale(accountId, card, Number(value), messageId);
+    if (choice === 'p') return this.protect(accountId, card, value === '1', messageId);
+    if (choice === 'c') return this.reply(this.describeCard(card), messageId);
+    // Under a photo, which cannot become a text.
+    if (choice === 'v') return this.reply(this.describeCard(card));
   }
 
   /** The button carries the wanted state: a second tap changes nothing. */
-  private async switchTrading(accountId: string, kind: string, isOn: boolean, messageId?: number): Promise<void> {
+  private async switchTrading(accountId: string, kind: string, isOn: boolean, messageId?: number): Promise<string | void> {
     const snap = this.deps.getAccounts().find((a) => a.account.id === accountId);
     if (!snap) return;
     const key = kind === 'r' ? 'tradingEnabled' : 'autoMarketEnabled';
-    if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return;
+    if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return DONE;
     this.deps.patchSettings(accountId, { [key]: isOn });
-    await this.reply(tradingReply(this.deps.getAccounts()), messageId);
+    await this.reply(this.trading(), messageId);
   }
 
   private async searchBargains(accountId: string): Promise<void> {
@@ -661,14 +715,14 @@ export class TelegramRemote {
   }
 
   /** i: an offer is chosen. h: back to the list. o: it is bought, then resold by the pilot. */
-  private async invest(choice: 'i' | 'o' | 'h', listId: string, index: number, messageId?: number): Promise<void> {
+  private async invest(choice: 'i' | 'o' | 'h', listId: string, index: number, messageId?: number): Promise<string | void> {
     const list = this.bargains?.id === listId && Date.now() - this.bargains.at < BARGAINS_MS ? this.bargains : null;
     const snap = this.deps.getAccounts().find((a) => a.account.id === list?.accountId);
     if (!list || !snap) return this.reply({ text: "Cette liste n'est plus à jour. Renvoie /trading pour chercher à nouveau." }, messageId);
     if (choice === 'h') return this.reply(bargainsReply(list), messageId);
     const row = list.rows[index];
     // A second tap on the same button: never two purchases.
-    if (!row || row.isTaken) return;
+    if (!row || row.isTaken) return DONE;
     if (choice === 'i') return this.reply(confirmBargainReply(list, index, snap), messageId);
 
     row.isTaken = true;
@@ -692,10 +746,10 @@ export class TelegramRemote {
   }
 
   /** w: a listing is chosen. l: it stays. k: it is taken down, and its card protected from the pilot. */
-  private async withdraw(choice: 'w' | 'k' | 'l', listId: string, index: number, messageId?: number): Promise<void> {
+  private async withdraw(choice: 'w' | 'k' | 'l', listId: string, index: number, messageId?: number): Promise<string | void> {
     const list = this.withdrawals?.id === listId ? this.withdrawals : null;
     // A second tap on the same button: the first result must stay on screen.
-    if (list?.isDone) return;
+    if (list?.isDone) return DONE;
     if (choice === 'l') return this.offerWithdrawals(messageId);
     const row = list?.rows[index];
     const snap = this.deps.getAccounts().find((a) => a.account.id === row?.accountId);
@@ -714,7 +768,8 @@ export class TelegramRemote {
     await this.reply({
       text: failure
         ? `Retrait de ${row.name} non confirmé : ${failure} Vérifie avec /ventes.`
-        : `${row.name} n'est plus en vente, et elle est protégée. Pour enlever la protection : /carte ${row.name}`
+        : `${row.name} n'est plus en vente, et elle est protégée.`,
+      buttons: failure ? [] : [[{ text: 'Voir la carte', callback_data: `c:${row.characterId}` }]]
     }, messageId);
   }
 
@@ -734,38 +789,46 @@ export class TelegramRemote {
     }, messageId);
   }
 
-  private async settleSale(isConfirmed: boolean, id: string, messageId?: number): Promise<void> {
+  private async settleSale(isConfirmed: boolean, id: string, messageId?: number): Promise<string | void> {
     const sale = this.sale?.id === id ? this.sale : null;
     if (sale) this.sale = null;
     if (!sale || Date.now() - sale.at > CONFIRM_MS) {
       // A second tap on the same button lands here too: the first result must stay on screen.
-      if (sale) await this.reply({ text: "Trop tard pour confirmer cette vente : rien n'a été mis en vente. Cherche la carte à nouveau." }, messageId);
-      return;
+      if (!sale) return DONE;
+      return this.reply({ text: "Trop tard pour confirmer cette vente : rien n'a été mis en vente.", buttons: [[{ text: 'Voir la carte', callback_data: `c:${sale.card.id}` }]] }, messageId);
     }
     if (!isConfirmed) return this.reply(this.describeCard(sale.card), messageId);
     await this.reply({ text: `Mise en vente de ${sale.card.name}…` }, messageId).catch(() => {});
     const failure = await this.deps.sendCommand(sale.accountId, { type: 'km:cmd:single-sell', characterId: Number(sale.card.id), price: sale.price });
-    await this.reply({ text: failure ? `${sale.card.name} n'est pas en vente : ${failure}` : `${sale.card.name} est en vente à ${chakra(sale.price)}.` }, messageId);
+    await this.reply({
+      text: failure ? `${sale.card.name} n'est pas en vente : ${failure}` : `${sale.card.name} est en vente à ${chakra(sale.price)}.`,
+      buttons: [[{ text: 'Voir la carte', callback_data: `c:${sale.card.id}` }]]
+    }, messageId);
   }
 
-  private async protect(accountId: string, card: CatalogCard, isWanted: boolean, messageId?: number): Promise<void> {
+  private async protect(accountId: string, card: CatalogCard, isWanted: boolean, messageId?: number): Promise<string | void> {
     const snap = this.deps.getAccounts().find((a) => a.account.id === accountId);
     if (!snap) return;
     const characterId = Number(card.id);
     // The command flips the protection: a second tap must not undo the first.
     const isPinned = snap.pinnedCards.some((id) => Number(id) === characterId);
-    const failure = isPinned === isWanted ? null : await this.deps.sendCommand(accountId, { type: 'km:cmd:toggle-pin', characterId });
+    if (isPinned === isWanted) return DONE;
+    const failure = await this.deps.sendCommand(accountId, { type: 'km:cmd:toggle-pin', characterId });
     if (failure) await this.send(`${card.name} : ${failure}`);
-    else if (isPinned !== isWanted) await this.reply(this.describeCard(card), messageId);
+    else await this.reply(this.describeCard(card), messageId);
   }
 
-  private async answer(choice: 'a' | 'r', id: string, amount: string): Promise<void> {
+  private async answer(choice: 'a' | 'r', id: string, amount: string): Promise<string | void> {
     const [slot, entry] = Object.entries(this.saved.sent || {}).find(([, e]) => e.id === id) || [];
-    if (!slot || !entry) return;
+    if (!slot || !entry) return 'Demande déjà traitée.';
     const row = listApprovals(this.deps.getAccounts()).pending.find((r) => slotOf(r) === slot);
     if (!row) return this.close(slot, entry, OUTDATED);
     this.answering.add(slot);
     try {
+      // Without its buttons meanwhile: the player sees the tap was taken, and cannot tap again.
+      const request = this.describe(row);
+      await this.edit(entry, `${request}\n\n${choice === 'a' ? 'Acceptation' : 'Refus'} en cours…`);
+      entry.text = request;
       // The button carries the amount the player saw: another one is never accepted unseen.
       const failure = String(row.amount) === amount
         ? await this.deps.sendCommand(row.accountId, {
@@ -773,7 +836,6 @@ export class TelegramRemote {
           })
         : 'le montant vient de changer, vérifie-le.';
       if (failure) {
-        const request = this.describe(row);
         await this.edit(entry, `${request}\n\nPas fait : ${failure}`, row);
         // The next sync compares the request alone, and so leaves the reason on screen.
         entry.text = request;

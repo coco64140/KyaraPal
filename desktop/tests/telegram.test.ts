@@ -238,12 +238,12 @@ it('/trading finds undervalued cards once it is on, and buys the chosen one only
   await pair();
   say('/trading');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Trades risqués : éteints'));
-  expect(() => button('Trouver 10 cartes sous-évaluées')).toThrow();
+  expect(() => button('Chercher des cartes sous-évaluées')).toThrow();
   press(button('Allumer les trades risqués'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés'));
-  expect(lastEdit().reply_markup.inline_keyboard.at(-2)[0].text).toBe('Trouver 10 cartes sous-évaluées');
+  expect(lastEdit().reply_markup.inline_keyboard.at(-2)[0].text).toBe('Chercher des cartes sous-évaluées');
 
-  const search = button('Trouver 10 cartes sous-évaluées');
+  const search = button('Chercher des cartes sous-évaluées');
   press(search);
   press(search);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Seulement 1\soffre à moitié prix sur 812\sannonces lues[^]*1\. Epsilon, Épique\n40\s◆ au lieu de 100\s◆ \(-60 %\)[^]*2\. Alpha/));
@@ -306,7 +306,7 @@ it('/retirer takes a card off the market once, after a confirmation, and protect
   say('Retirer');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Quelle carte retirer de la vente ?'));
   const labels = calls.at(-1)!.body.reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text.replace(/\s/g, ' '));
-  expect(labels).toEqual(['Alpha, 90 ◆, seul exemplaire', 'Epsilon, 480 ◆']);
+  expect(labels).toEqual(['Alpha, 90 ◆, seul exemplaire', 'Epsilon, 480 ◆', 'Retour aux ventes']);
   press(calls.at(-1)!.body.reply_markup.inline_keyboard[0][0].callback_data);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Retirer Alpha de la vente'));
   expect(sendCommand).not.toHaveBeenCalled();
@@ -396,9 +396,12 @@ it('offers a button for each command, and obeys it like the command', async () =
   const { keyboard } = calls.find((c) => c.method === 'sendMessage')!.body.reply_markup;
   const labels = keyboard.flat().map((b: { text: string }) => b.text);
   const commands = calls.find((c) => c.method === 'setMyCommands')!.body.commands;
-  expect(labels).toHaveLength(commands.length);
+  expect(labels).toEqual(['Résumé', 'À valider', 'Ventes', 'Trading', 'Chercher', 'Pilotes']);
+  expect(commands.map((c: { command: string }) => c.command)).toContain('pause');
   expect(Object.keys(commands[0])).toEqual(['command', 'description']);
-  say(labels.find((l: string) => l === 'Pause'));
+  say('Pilotes');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Les pilotes sont lancés.'));
+  press(button('Mettre en pause'));
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
   say('État');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));

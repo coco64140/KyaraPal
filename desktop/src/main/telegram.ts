@@ -26,22 +26,30 @@ const OFFLINE_MS = 60_000;
 const SECRET_MS = 60 * 60_000;
 /** Without the film of the opening: what the button says under the card face down, blurred, less blurred. The next one shows it. */
 const TURNS = ['Retourner la carte', 'Voir plus net', 'Révéler'];
+/** The first six are the buttons under the chat. `old`: the label an older keyboard may still send. */
 const COMMANDS = [
-  { command: 'etat', label: 'État', description: 'Où en sont les comptes' },
-  { command: 'demandes', label: 'Demandes', description: 'Revoir les demandes en attente' },
-  { command: 'ventes', label: 'Ventes', description: 'Annonces en cours et dernières ventes' },
-  { command: 'trading', label: 'Trading', description: 'Trades en cours, les allumer, trouver des cartes sous-évaluées' },
+  { command: 'etat', label: 'Résumé', old: 'État', description: 'Où en sont tes comptes' },
+  { command: 'demandes', label: 'À valider', old: 'Demandes', description: 'Les demandes du pilote qui attendent ta réponse' },
+  { command: 'ventes', label: 'Ventes', description: 'Tes annonces et tes dernières ventes' },
+  { command: 'trading', label: 'Trading', description: 'Tes trades, et des cartes sous-évaluées à acheter' },
+  { command: 'carte', label: 'Chercher', old: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
+  { command: 'pilotes', label: 'Pilotes', description: 'Lancer ou mettre en pause les pilotes' },
   { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
-  { command: 'carte', label: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
 ];
-const HELP = `${COMMANDS.map((c) => `/${c.command} : ${c.description}`).join('\n')}\n\nTu peux aussi écrire directement le nom d'une carte.`;
+const BUTTONS = COMMANDS.slice(0, 6);
+const HELP = [
+  'Les boutons sous la discussion :',
+  ...BUTTONS.map((c) => `${c.label} : ${c.description}`),
+  '',
+  "Écris le nom d'une carte pour la chercher, même sans les accents."
+].join('\n');
 const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
 /** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
 const KEYBOARD = {
   // Three per row: four labels get cut on a phone.
-  keyboard: [COMMANDS.slice(0, 3), COMMANDS.slice(3, 6), COMMANDS.slice(6)].map((row) => row.map((c) => ({ text: c.label }))),
+  keyboard: [BUTTONS.slice(0, 3), BUTTONS.slice(3)].map((row) => row.map((c) => ({ text: c.label }))),
   resize_keyboard: true,
   is_persistent: true,
   input_field_placeholder: "Nom d'une carte, ou un bouton"
@@ -532,7 +540,7 @@ export class TelegramRemote {
     }
     if (!message?.text || message.chat.type !== 'private') return;
     const text = message.text.trim();
-    const pressed = COMMANDS.find((c) => c.label === text);
+    const pressed = COMMANDS.find((c) => c.label === text || c.old === text);
     const [command, arg = ''] = pressed ? [`/${pressed.command}`] : text.split(/\s+(.*)/s);
     if (!this.saved.chatId) {
       if (command !== '/start' || !this.pairing || arg !== this.pairing.code) return;
@@ -541,7 +549,7 @@ export class TelegramRemote {
       this.pairing = null;
       this.save();
       this.deps.onStatus();
-      await this.send(`KyaraPal est relié. Les demandes du pilote arriveront ici.\n\n${HELP}`);
+      await this.send(`KyaraPal est relié. Les demandes du pilote arriveront ici, avec un bouton pour répondre.\n\n${HELP}`);
       await this.call('setMyCommands', { commands: MENU });
       return;
     }
@@ -556,6 +564,8 @@ export class TelegramRemote {
         this.deps.resumeAll();
         await this.reply(pilotsReply(true));
       }
+    } else if (command === '/pilotes') {
+      await this.reply(pilotsReply(this.deps.getAccounts().some((a) => a.account.mode !== 'manual' && a.settings.masterEnabled)));
     } else if (command === '/etat') {
       await this.showState();
     } else if (command === '/demandes') {
@@ -567,7 +577,7 @@ export class TelegramRemote {
     } else if (command === '/retirer') {
       await this.offerWithdrawals();
     } else if (command === '/carte' && !arg) {
-      await this.send("Écris le nom d'une carte, par exemple : gojo");
+      await this.send("Écris le nom de la carte que tu cherches, ou une partie du nom. Par exemple : gojo");
     } else if (command === '/carte' || !command.startsWith('/')) {
       await this.searchCard(command === '/carte' ? arg : text);
     } else {
@@ -600,13 +610,16 @@ export class TelegramRemote {
 
   /** Since the last look, then the next look starts from now. */
   private async showState(messageId?: number): Promise<void> {
-    await this.reply({ text: stateReply(this.deps.getAccounts(), this.saved.visit), buttons: [refresh('e')] }, messageId);
+    const waiting = listApprovals(this.deps.getAccounts()).pending.length;
+    const buttons = [...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd' }]] : []), refresh('e')];
+    await this.reply({ text: stateReply(this.deps.getAccounts(), this.saved.visit), buttons }, messageId);
     this.saved.visit = takeVisit(this.deps.getAccounts());
     this.save();
   }
 
   private sales(): Reply {
-    return { text: salesReply(this.deps.getAccounts()), buttons: [refresh('u')] };
+    const canWithdraw = listWithdrawals(this.deps.getAccounts()).length > 0;
+    return { text: salesReply(this.deps.getAccounts()), buttons: [...(canWithdraw ? [[{ text: 'Retirer une carte de la vente', callback_data: 'l:' }]] : []), refresh('u')] };
   }
 
   private trading(): Reply {
@@ -661,6 +674,7 @@ export class TelegramRemote {
       return 'Recherche lancée.';
     }
     if (choice === 'i' || choice === 'o' || choice === 'h') return this.invest(choice, args[0], Number(args[1]), messageId);
+    if (choice === 'd') return this.resendRequests();
     if (choice === 'e') return this.showState(messageId).then(() => 'À jour.');
     if (choice === 'u') return this.reply(this.sales(), messageId).then(() => 'À jour.');
     if (choice === 'z') return this.reply(this.trading(), messageId).then(() => 'À jour.');

@@ -136,7 +136,7 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
         { text: `${isOn ? 'Éteindre' : 'Allumer'} ${label}${on(snap.account.name)}`, callback_data: `x:${snap.account.id}:${kind}:${isOn ? 0 : 1}` }
       ]),
       ...((s.autoMarketEnabled || s.tradingEnabled) && !snap.needsLogin
-        ? [[{ text: `Trouver 10 cartes sous-évaluées${on(snap.account.name)}`, callback_data: `b:${snap.account.id}` }]]
+        ? [[{ text: `Chercher des cartes sous-évaluées${on(snap.account.name)}`, callback_data: `b:${snap.account.id}` }]]
         : [])
     ])
   };
@@ -220,7 +220,10 @@ export function withdrawalsReply(rows: Withdrawal[], listId: string, isMulti: bo
   if (!rows.length) return { text: 'Aucune carte en vente.' };
   return {
     text: 'Quelle carte retirer de la vente ?',
-    buttons: rows.map((r, i) => [{ text: `${r.name}, ${chakra(r.price)}${r.isLast ? ', seul exemplaire' : ''}${isMulti ? ` (${r.accountName})` : ''}`, callback_data: `w:${listId}:${i}` }])
+    buttons: [
+      ...rows.map((r, i) => [{ text: `${r.name}, ${chakra(r.price)}${r.isLast ? ', seul exemplaire' : ''}${isMulti ? ` (${r.accountName})` : ''}`, callback_data: `w:${listId}:${i}` }]),
+      [{ text: 'Retour aux ventes', callback_data: 'u' }]
+    ]
   };
 }
 

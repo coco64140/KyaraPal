@@ -23,6 +23,8 @@ let hasPicture: boolean;
 let film: ((folder: string) => Clip[]) | null;
 let patches: object[];
 const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; scanned: number }>>();
+const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | null; lowest: number | null; sales7d: number | null; recycle: number }>> => ({}));
+let known: Record<number, { median: number; lowest: number } | null>;
 const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
@@ -57,11 +59,11 @@ const make = () => new TelegramRemote({
     { id: 6, name: 'Épsilon Zéro', series: 'Saga', rarity: 'M' },
     { id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }
   ],
-  getPrice: () => ({ median: 480, lowest: 520 }),
+  getPrice: (id) => (id in known ? known[id] : { median: 480, lowest: 520 }),
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (_id, patch) => { patches.push(patch); Object.assign(snap.settings, patch); },
-  findBargains, quoteSale, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
+  findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
 const say = (text: string, id = OWNER, ageSec = 0) => push({ message: { date: Date.now() / 1_000 - ageSec, text, chat: { id, type: 'private' } } });
@@ -82,6 +84,7 @@ beforeEach(() => {
   calls = [];
   updates = [];
   patches = [];
+  known = {};
   fail = () => null;
   hasPicture = true;
   film = null;
@@ -543,4 +546,19 @@ it('sells the last copy of a card at the market price, quickly if asked', async 
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Épsilon Zéro, Mythique'));
   press(button('Vendre'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Épsilon Zéro ne peut pas être vendue : Carte protégée : enlève la protection pour la vendre.'));
+});
+
+it('finds the cards of the collection by rarity and price, reading missing prices on the market', async () => {
+  snap.ownedIds = [5, 6, 7];
+  known = { 6: null };
+  cardPrices.mockResolvedValue({ 6: { median: 1500, lowest: 1400, sales7d: 1, recycle: 1 } });
+  await pair();
+  say('mythique au dessus de 1000');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^1\scarte de ta collection \(mythiques, au-dessus de 1\s000\s◆\)\./));
+  expect(cardPrices).toHaveBeenCalledWith('a', [6]);
+  expect(lastEdit().reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text.replace(/\s/g, ' '))).toEqual(['Épsilon Zéro, Mythique, 1 500 ◆']);
+  say('sous 500');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^2\scartes de ta collection \(sous 500\s◆\)/));
+  say('légendaire');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Aucune carte de ta collection ne correspond (légendaires).'));
 });

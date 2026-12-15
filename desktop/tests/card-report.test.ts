@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountSnapshot } from '../src/shared/types';
-import { listCardAccounts, listCardEvents } from '../src/renderer/card-report';
+import { listCardAccounts, listCardEvents, parseCardCriteria } from '../src/renderer/card-report';
 
 const snap = (id: string, over: object = {}) =>
   ({ account: { id, name: id }, settings: {}, dashboard: null, journal: [], bestPulls: [], pinnedCards: [], wishlist: [], needsLogin: false, ...over }) as unknown as AccountSnapshot;
@@ -55,4 +55,13 @@ describe('listCardEvents', () => {
     ]);
     expect(events.map((e) => [e.kind, e.price])).toEqual([['buy', 30], ['sold', 45], ['buy', 20]]);
   });
+});
+
+it('reads rarities and a price range in a search', () => {
+  expect(parseCardCriteria('mythique au dessus de 1000')).toEqual({ rarities: ['M'], min: 1000, max: null, words: [] });
+  expect(parseCardCriteria('Légendaires sous 1 500 ◆')).toEqual({ rarities: ['L'], min: null, max: 1500, words: [] });
+  expect(parseCardCriteria('cartes épiques entre 2k et 500')).toEqual({ rarities: ['E'], min: 500, max: 2000, words: [] });
+  expect(parseCardCriteria('gojo peu commune > 1,5k')).toEqual({ rarities: ['U'], min: 1500, max: null, words: ['gojo'] });
+  expect(parseCardCriteria('plus de 300 et moins de 800')).toEqual({ rarities: [], min: 300, max: 800, words: [] });
+  expect(parseCardCriteria('gojo')).toEqual({ rarities: [], min: null, max: null, words: ['gojo'] });
 });

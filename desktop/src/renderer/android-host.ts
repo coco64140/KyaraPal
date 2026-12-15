@@ -1,7 +1,7 @@
 import type { AccountMode, CatalogPayload, DesktopConfig, DesktopStatePayload, KyaraAccount, StoredData, TelegramStatus } from '../shared/types';
 import { buildAccountSnapshot, SNAPSHOT_KEYS, type ViewMeta } from '../shared/snapshot';
 import { TelegramRemote } from '../main/telegram';
-import type { SaleQuote } from '../../../src/types/messages';
+import type { CardPrices, SaleQuote } from '../../../src/types/messages';
 import cardBackUrl from '../../resources/card-back.jpg';
 
 /** What the Android app exposes to this page (mobile/.../webview/ShellBridge.kt). Every call returns JSON. */
@@ -115,7 +115,7 @@ export function installAndroidHost(host: AndroidHost): void {
       send(reqId);
     });
   const sendCommand = (accountId: string, command: Record<string, unknown>) =>
-    ask<{ ok?: boolean; error?: string; bargains?: never[]; scannedListings?: number; quote?: SaleQuote } | null>((reqId) => host.command(reqId, accountId, JSON.stringify(command)));
+    ask<{ ok?: boolean; error?: string; bargains?: never[]; scannedListings?: number; quote?: SaleQuote; prices?: Record<number, CardPrices> } | null>((reqId) => host.command(reqId, accountId, JSON.stringify(command)));
   const priceHistory = (characterId: number, days = 30) =>
     parse<{ available: boolean; points: Array<{ at: number; median7d: number | null; lowestFixed: number | null; sales7d: number | null }>; alert: null }>(host.priceHistory(characterId, days));
   const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -161,6 +161,10 @@ export function installAndroidHost(host: AndroidHost): void {
     sendCommand: async (accountId, command) => {
       const res = await sendCommand(accountId, command as unknown as Record<string, unknown>).catch((err: Error) => ({ ok: false, error: err.message }));
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
+    },
+    cardPrices: async (accountId, characterIds) => {
+      const res = await sendCommand(accountId, { type: 'km:cmd:card-prices', characterIds }).catch(() => null);
+      return res?.ok ? res.prices || {} : {};
     },
     quoteSale: async (accountId, characterId) => {
       const res = await sendCommand(accountId, { type: 'km:cmd:quote-sale', characterId });

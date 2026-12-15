@@ -1,14 +1,14 @@
 import QRCode from 'qrcode';
 import { computeNetProceeds } from '../../../src/lib/analytics/fees';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
-import type { ExtensionCommand, SaleQuote } from '../../../src/types/messages';
-import { chakra } from '../shared/format';
+import type { CardPrices, ExtensionCommand, SaleQuote } from '../../../src/types/messages';
+import { chakra, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/types';
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
-import { findCards, listCardAccounts } from '../renderer/card-report';
+import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
 const API = 'https://api.telegram.org';
@@ -32,7 +32,7 @@ const COMMANDS = [
   { command: 'demandes', label: 'À valider', old: 'Demandes', description: 'Les demandes du pilote qui attendent ta réponse' },
   { command: 'ventes', label: 'Ventes', description: 'Tes annonces et tes dernières ventes' },
   { command: 'trading', label: 'Trading', description: 'Tes trades, et des cartes sous-évaluées à acheter' },
-  { command: 'carte', label: 'Chercher', old: 'Carte', description: 'Chercher une carte, par exemple /carte gojo' },
+  { command: 'carte', label: 'Chercher', old: 'Carte', description: 'Chercher une carte par nom, rareté ou prix' },
   { command: 'pilotes', label: 'Pilotes', description: 'Lancer ou mettre en pause les pilotes' },
   { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
@@ -43,8 +43,13 @@ const HELP = [
   'Les boutons sous la discussion :',
   ...BUTTONS.map((c) => `${c.label} : ${c.description}`),
   '',
-  "Écris le nom d'une carte pour la chercher, même sans les accents."
+  "Écris le nom d'une carte pour la chercher, même sans les accents.",
+  'Ou des critères, dans ta collection : mythique, au-dessus de 1000, légendaire sous 500…'
 ].join('\n');
+/** Cards listed by a search with criteria, and cards priced live for it. */
+const MAX_FOUND = 15;
+const MAX_PRICED = 60;
+const RARITY_ORDER = 'MLERUC';
 const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
 /** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
 const KEYBOARD = {
@@ -145,6 +150,8 @@ export interface TelegramDeps {
   findBargains: (accountId: string) => Promise<Pick<Bargains, 'rows' | 'scanned'>>;
   /** Prices read from the live market for one copy, the last one included. Rejects with a message for the player. */
   quoteSale: (accountId: string, characterId: number) => Promise<SaleQuote>;
+  /** Live prices of a few cards, read on the market. Cards Kyara knows nothing of are left out. */
+  cardPrices: (accountId: string, characterIds: number[]) => Promise<Record<number, CardPrices>>;
   patchSettings: (accountId: string, patch: Partial<KyaraSettings>) => void;
   pauseAll: () => void;
   resumeAll: () => void;
@@ -579,7 +586,14 @@ export class TelegramRemote {
     } else if (command === '/retirer') {
       await this.offerWithdrawals();
     } else if (command === '/carte' && !arg) {
-      await this.send("Écris le nom de la carte que tu cherches, ou une partie du nom. Par exemple : gojo");
+      await this.send([
+        'Écris ce que tu cherches :',
+        '- un nom, ou une partie du nom : gojo',
+        '- une rareté : mythique',
+        '- un prix : au-dessus de 1000, sous 500, entre 200 et 800',
+        '',
+        'Tu peux combiner : légendaire au-dessus de 800. Les critères cherchent dans ta collection.'
+      ].join('\n'));
     } else if (command === '/carte' || !command.startsWith('/')) {
       await this.searchCard(command === '/carte' ? arg : text);
     } else {
@@ -604,6 +618,8 @@ export class TelegramRemote {
 
   private async searchCard(query: string): Promise<void> {
     const catalog = this.deps.getCatalog();
+    const criteria = parseCardCriteria(query);
+    if (catalog.length && hasCriteria(criteria)) return this.searchByCriteria(criteria);
     const found = findCards(catalog, this.deps.getAccounts(), query);
     if (!catalog.length) await this.send("Le catalogue n'est pas encore chargé. Réessaie dans quelques minutes.");
     else if (!found.length) await this.send(`Aucune carte ne correspond à « ${query.slice(0, 40)} ». Essaie une partie du nom, sans te soucier des accents.`);
@@ -627,6 +643,56 @@ export class TelegramRemote {
   private trading(): Reply {
     const reply = tradingReply(this.deps.getAccounts());
     return { ...reply, buttons: [...(reply.buttons || []), refresh('z')] };
+  }
+
+  /** The player's cards that meet the criteria, dearest first. Missing prices are read on the market. */
+  private async searchByCriteria(c: CardCriteria): Promise<void> {
+    const accounts = this.deps.getAccounts();
+    const owned = new Set(accounts.flatMap((a) => (a.ownedIds || []).map(Number)));
+    const cards = this.deps.getCatalog()
+      .filter((card) => owned.has(Number(card.id)) && (!c.rarities.length || c.rarities.includes(card.rarity)))
+      .filter((card) => { const name = simplify(card.name); return c.words.every((w) => name.includes(w)); })
+      .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+    const label = [
+      c.rarities.map((r) => (RARITY[r] || r).toLowerCase() + 's').join(' ou '),
+      c.min !== null && c.max !== null ? `entre ${chakra(c.min)} et ${chakra(c.max)}`
+        : c.min !== null ? `au-dessus de ${chakra(c.min)}` : c.max !== null ? `sous ${chakra(c.max)}` : ''
+    ].filter(Boolean).join(', ');
+    if (!cards.length) return void (await this.send(`Aucune carte de ta collection ne correspond (${label}).`));
+
+    const { message_id: messageId } = await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text: 'Je regarde les prix…' });
+    const prices = new Map<number, number | null>();
+    for (const card of cards) {
+      const known = this.deps.getPrice(Number(card.id));
+      prices.set(Number(card.id), known?.median ?? known?.lowest ?? null);
+    }
+    // shortcut: the rarest cards are priced first, past MAX_PRICED the others keep their recorded price.
+    const missing = cards.map((card) => Number(card.id)).filter((id) => prices.get(id) === null).slice(0, MAX_PRICED);
+    const reader = accounts.find((a) => !a.needsLogin && (a.ownedIds || []).length);
+    if (missing.length && reader) {
+      const live = await this.deps.cardPrices(reader.account.id, missing).catch(() => ({} as Record<number, CardPrices>));
+      for (const [id, p] of Object.entries(live)) prices.set(Number(id), p.median ?? p.lowest ?? null);
+    }
+    const isPriced = c.min !== null || c.max !== null;
+    const unpriced = isPriced ? cards.filter((card) => prices.get(Number(card.id)) === null).length : 0;
+    const found = cards
+      .filter((card) => {
+        const price = prices.get(Number(card.id));
+        if (!isPriced) return true;
+        return price != null && (c.min === null || price >= c.min) && (c.max === null || price <= c.max);
+      })
+      .sort((a, b) => (prices.get(Number(b.id)) ?? -1) - (prices.get(Number(a.id)) ?? -1));
+    const priceOf = (card: CatalogCard) => { const p = prices.get(Number(card.id)); return p != null ? chakra(p) : 'prix inconnu'; };
+    await this.reply({
+      text: [
+        found.length
+          ? `${plural(found.length, 'carte')} de ta collection (${label}).${found.length > MAX_FOUND ? ` Voici les ${MAX_FOUND} plus chères.` : ''}`
+          : `Aucune carte de ta collection ne correspond (${label}).`,
+        unpriced ? `${plural(unpriced, 'carte')} sans prix connu, laissée${unpriced > 1 ? 's' : ''} de côté.` : '',
+        found.length ? 'Touche une carte pour la voir ou la vendre.' : ''
+      ].filter(Boolean).join('\n'),
+      buttons: found.slice(0, MAX_FOUND).map((card) => [{ text: `${card.name}, ${RARITY[card.rarity] || card.rarity}, ${priceOf(card)}`, callback_data: `c:${card.id}` }])
+    }, messageId);
   }
 
   private describeCard(card: CatalogCard): Reply {

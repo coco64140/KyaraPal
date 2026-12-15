@@ -313,6 +313,10 @@ async function boot(): Promise<void> {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', command)) as CommandResponse | null;
       return res?.ok ? null : res?.error || "l'action n'a pas abouti.";
     },
+    cardPrices: async (accountId, characterIds) => {
+      const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:card-prices', characterIds })) as CommandResponse | null;
+      return res?.ok ? res.prices || {} : {};
+    },
     quoteSale: async (accountId, characterId) => {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:quote-sale', characterId })) as CommandResponse | null;
       if (!res?.ok || !res.quote) throw new Error(res?.error || "Le prix n'a pas pu être calculé.");

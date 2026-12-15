@@ -119,7 +119,7 @@ export function listCardEvents(characterId: number, accounts: AccountSnapshot[])
     .sort((a, b) => b.at - a.at);
 }
 
-const simplify = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const simplify = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Cards whose name holds every word typed, an exact name first, then those the player owns. */
 export function findCards(catalog: CatalogCard[], accounts: AccountSnapshot[], query: string): CatalogCard[] {
@@ -132,3 +132,49 @@ export function findCards(catalog: CatalogCard[], accounts: AccountSnapshot[], q
     .filter((c) => { const name = simplify(c.name); return words.every((w) => name.includes(w)); })
     .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'fr'));
 }
+
+/** What a search asks for besides a name: rarities, and a price range in chakra. */
+export interface CardCriteria {
+  rarities: string[];
+  min: number | null;
+  max: number | null;
+  /** Left over: parts of a name. */
+  words: string[];
+}
+
+const RARITY_WORDS: Array<[RegExp, string]> = [
+  [/\bpeu communes?\b/g, 'U'], [/\bcommunes?\b/g, 'C'], [/\brares?\b/g, 'R'],
+  [/\bepiques?\b/g, 'E'], [/\blegendaires?\b/g, 'L'], [/\bmythiques?\b/g, 'M']
+];
+// 1000, 1 000, 1.000, 1k, 1,5k
+const NUM = String.raw`(\d+(?:[.,]\d+)?\s*k\b|\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d+)`;
+const ABOVE = new RegExp(String.raw`(?:au[- ]?dessus d[e']|plus d[e']|plus cher(?:e?s)? que|superieure?s? a|>=?|min(?:imum)?)\s*` + NUM, 'g');
+const BELOW = new RegExp(String.raw`(?:en[- ]?dessous d[e']|au[- ]?dessous d[e']|sous|moins d[e']|moins cher(?:e?s)? que|inferieure?s? a|<=?|max(?:imum)?)\s*` + NUM, 'g');
+const BETWEEN = new RegExp(String.raw`entre\s*` + NUM + String.raw`\s*(?:et|a|-)\s*` + NUM, 'g');
+const FILLER = new Set(['carte', 'cartes', 'mes', 'les', 'des', 'de', 'du', 'd', 'la', 'le', 'prix', 'a', 'qui', 'valent', 'vaut', 'valant', 'chakra', 'chakras', 'et', 'ou', 'en', 'vente']);
+
+const amount = (text: string): number => {
+  const t = text.replace(/\s/g, '');
+  return t.endsWith('k') ? Math.round(Number(t.slice(0, -1).replace(',', '.')) * 1000) : Number(t.replace(/[.,]/g, ''));
+};
+
+export function parseCardCriteria(query: string): CardCriteria {
+  let q = simplify(query).replace(/◆/g, ' ');
+  const criteria: CardCriteria = { rarities: [], min: null, max: null, words: [] };
+  q = q.replace(BETWEEN, (_m, a: string, b: string) => {
+    [criteria.min, criteria.max] = [amount(a), amount(b)].sort((x, y) => x - y);
+    return ' ';
+  });
+  q = q.replace(ABOVE, (_m, a: string) => { criteria.min = amount(a); return ' '; });
+  q = q.replace(BELOW, (_m, a: string) => { criteria.max = amount(a); return ' '; });
+  for (const [pattern, rarity] of RARITY_WORDS) {
+    q = q.replace(pattern, () => {
+      if (!criteria.rarities.includes(rarity)) criteria.rarities.push(rarity);
+      return ' ';
+    });
+  }
+  criteria.words = q.split(/[\s']+/).filter((w) => w && !FILLER.has(w));
+  return criteria;
+}
+
+export const hasCriteria = (c: CardCriteria): boolean => c.rarities.length > 0 || c.min !== null || c.max !== null;

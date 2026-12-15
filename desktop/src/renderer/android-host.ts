@@ -15,6 +15,8 @@ export interface AndroidHost {
   remove(id: string): void;
   patch(id: string, patchJson: string): void;
   pauseAll(): void;
+  autoTradeEnabled(): boolean;
+  setAutoTrade(enabled: boolean): void;
   resumeAll(): void;
   openSite(id: string, url: string): void;
   reload(id: string): void;
@@ -179,6 +181,8 @@ export function installAndroidHost(host: AndroidHost): void {
     patchSettings: (accountId, patch) => host.patch(accountId, JSON.stringify(patch)),
     pauseAll: () => host.pauseAll(),
     resumeAll: () => host.resumeAll(),
+    isAutoTradeOn: () => host.autoTradeEnabled(),
+    setAutoTrade: (isOn) => host.setAutoTrade(isOn),
     onStatus: changed
   });
   window.__kpAlert = (text) => void telegram?.alert(text);

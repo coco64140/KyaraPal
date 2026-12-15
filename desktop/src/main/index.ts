@@ -20,7 +20,7 @@ import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
 import { buildAccountSnapshot, SNAPSHOT_KEYS } from '../shared/snapshot';
 import type { CommandResponse } from '../../../src/types/messages';
-import type { AccountSnapshot, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
+import type { AccountSnapshot, AutoTradeConfig, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 setupE2eMode();
 
@@ -330,6 +330,11 @@ async function boot(): Promise<void> {
     patchSettings,
     pauseAll,
     resumeAll,
+    isAutoTradeOn: () => Boolean(store.getConfig().autoTrade?.enabled),
+    setAutoTrade: (isOn) => {
+      store.updateConfig({ autoTrade: { ...store.getConfig().autoTrade, enabled: isOn } as AutoTradeConfig });
+      pushStateNow();
+    },
     onStatus: () => schedulePushState()
   });
 

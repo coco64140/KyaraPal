@@ -25,6 +25,7 @@ let patches: object[];
 const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; scanned: number }>>();
 const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | null; lowest: number | null; sales7d: number | null; recycle: number }>> => ({}));
 let others: AccountSnapshot[];
+let isTrading = false;
 let known: Record<number, { median: number; lowest: number } | null>;
 const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
@@ -64,6 +65,7 @@ const make = () => new TelegramRemote({
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (id, patch) => { patches.push(patch); Object.assign([snap, ...others].find((a) => a.account.id === id)!.settings, patch); },
+  isAutoTradeOn: () => isTrading, setAutoTrade: (isOn) => { isTrading = isOn; },
   findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -87,6 +89,7 @@ beforeEach(() => {
   patches = [];
   known = {};
   others = [];
+  isTrading = false;
   fail = () => null;
   hasPicture = true;
   film = null;
@@ -600,6 +603,14 @@ it('puts the account first in every message once there are several', async () =>
   expect(patches).toEqual([{ masterEnabled: true }]);
   expect(button('Mettre en pause Principal')).toBe('G:a:0');
   others[0].settings.masterEnabled = false;
+  say('Trading');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Échanges entre tes comptes : éteints$/));
+  const exchanges = button('Allumer les échanges entre comptes');
+  press(exchanges);
+  press(exchanges);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Échanges entre tes comptes : allumés$/));
+  expect(isTrading).toBe(true);
+  expect(button('Éteindre les échanges entre comptes')).toBe('X:0');
   say('/etat');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
 });

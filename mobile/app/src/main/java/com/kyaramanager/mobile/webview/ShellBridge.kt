@@ -110,6 +110,13 @@ class ShellBridge(
     @JavascriptInterface
     fun remove(id: String) = main.post { runtime.deleteAccount(id) }.let {}
 
+    /** Card exchanges between the player's own accounts. */
+    @JavascriptInterface
+    fun autoTradeEnabled(): Boolean = runtime.autoTradeStore.getConfig().enabled
+
+    @JavascriptInterface
+    fun setAutoTrade(enabled: Boolean) = main.post { runtime.updateAutoTradeConfig { it.copy(enabled = enabled) } }.let {}
+
     @JavascriptInterface
     fun patch(id: String, patchJson: String) {
         val patch = runCatching { JSONObject(patchJson) }.getOrNull() ?: return

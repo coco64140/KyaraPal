@@ -155,6 +155,9 @@ export interface TelegramDeps {
   cardPrices: (accountId: string, characterIds: number[]) => Promise<Record<number, CardPrices>>;
   patchSettings: (accountId: string, patch: Partial<KyaraSettings>) => void;
   pauseAll: () => void;
+  /** Card exchanges between the player's own accounts. */
+  isAutoTradeOn: () => boolean;
+  setAutoTrade: (isOn: boolean) => void;
   resumeAll: () => void;
   onStatus: () => void;
   /** Between two messages: Telegram allows about one per second in a chat. */
@@ -647,9 +650,22 @@ export class TelegramRemote {
     return { text: salesReply(this.deps.getAccounts()), buttons: [...(canWithdraw ? [[{ text: 'Retirer une carte de la vente', callback_data: 'l:' }]] : []), refresh('u')] };
   }
 
-  private trading(): Reply {
-    const reply = tradingReply(this.deps.getAccounts());
-    return { ...reply, buttons: [...(reply.buttons || []), [{ text: 'Analyser ma collection', callback_data: 'P' }], refresh('z')] };
+  /** `wantsExchanges`: the state just asked for, shown before the config is read back. */
+  private trading(wantsExchanges?: boolean): Reply {
+    const accounts = this.deps.getAccounts();
+    const reply = tradingReply(accounts);
+    // Exchanges need two accounts at least.
+    const isOn = wantsExchanges ?? this.deps.isAutoTradeOn();
+    const exchanges = accounts.length > 1;
+    return {
+      text: exchanges ? `${reply.text}\n\nÉchanges entre tes comptes : ${isOn ? 'allumés' : 'éteints'}` : reply.text,
+      buttons: [
+        ...(reply.buttons || []),
+        ...(exchanges ? [[{ text: `${isOn ? 'Éteindre' : 'Allumer'} les échanges entre comptes`, callback_data: `X:${isOn ? 0 : 1}` }]] : []),
+        [{ text: 'Analyser ma collection', callback_data: 'P' }],
+        refresh('z')
+      ]
+    };
   }
 
   /** The player's cards that meet the criteria, dearest first. Missing prices are read on the market. */
@@ -810,6 +826,13 @@ export class TelegramRemote {
       if (isOn) this.deps.resumeAll();
       else this.deps.pauseAll();
       return this.reply(this.pilots(() => isOn), messageId);
+    }
+    if (choice === 'X') {
+      const isOn = args[0] === '1';
+      if (this.deps.isAutoTradeOn() === isOn) return DONE;
+      this.deps.setAutoTrade(isOn);
+      await this.reply(this.trading(isOn), messageId);
+      return isOn ? 'Échanges allumés.' : 'Échanges éteints.';
     }
     if (choice === 'G') {
       const snap = this.deps.getAccounts().find((a) => a.account.id === args[0]);

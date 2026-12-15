@@ -7,6 +7,7 @@ import type { MarketDeal } from '../../src/types/kyara';
 import type { AccountSnapshot } from '../src/shared/types';
 import type { Clip } from '../src/main/opening-film';
 import { TelegramRemote } from '../src/main/telegram';
+import { atomicWriteJson, safeReadJson } from '../src/main/accounts';
 
 const TOKEN = '123456:unit-fake-token-not-a-real-one';
 const OWNER = 42;
@@ -28,7 +29,11 @@ const resumeAll = vi.fn();
 const ask = (patch: Partial<Approval> = {}): Approval =>
   ({ kind: 'sell', characterId: 5, name: 'Epsilon', rarity: 'E', qty: 1, amount: 480, at: Date.now(), status: 'pending', ...patch });
 const make = () => new TelegramRemote({
-  file: path.join(dir, 'telegram.json'),
+  readSaved: () => safeReadJson(path.join(dir, 'telegram.json'), {}),
+  writeSaved: (data) => atomicWriteJson(path.join(dir, 'telegram.json'), data),
+  removeSaved: () => fs.rmSync(path.join(dir, 'telegram.json'), { force: true }),
+  readClip: async (file) => new Uint8Array(await fs.promises.readFile(file)),
+  dropClipFolder: (file) => fs.rmSync(path.dirname(file), { recursive: true, force: true }),
   encrypt: (t) => Buffer.from(t).toString('base64'),
   decrypt: (t) => Buffer.from(t, 'base64').toString(),
   fetchImpl: async (url, init) => {

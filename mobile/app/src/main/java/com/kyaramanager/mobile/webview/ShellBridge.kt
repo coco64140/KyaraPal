@@ -16,6 +16,13 @@ import android.webkit.WebViewClient
 import com.kyaramanager.mobile.BuildConfig
 import com.kyaramanager.mobile.KyaraRuntime
 import com.kyaramanager.mobile.core.AccountMode
+import com.kyaramanager.mobile.core.CardPicture
+import com.kyaramanager.mobile.core.SecretBox
+import android.util.Base64
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -32,6 +39,9 @@ class ShellBridge(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val store get() = runtime.store
+    private val pictures = Executors.newSingleThreadExecutor()
+    /** A long poll and the messages sent meanwhile. */
+    private val telegram = Executors.newFixedThreadPool(3)
 
     @JavascriptInterface
     fun state(keysJson: String): String {
@@ -131,6 +141,88 @@ class ShellBridge(
     @JavascriptInterface
     fun setTheme(theme: String) = main.post { runtime.updatePrefs { it.copy(lightTheme = theme == "light") } }.let {}
 
+    /** Files the shell may keep: only the Telegram link, in the app's private storage. */
+    private fun savedFile(name: String): File? = if (name == "telegram.json") File(store.rootDir, name) else null
+
+    @JavascriptInterface
+    fun loadText(name: String): String = savedFile(name)?.takeIf { it.exists() }?.readText() ?: ""
+
+    /** Empty text removes the file. */
+    @JavascriptInterface
+    fun saveText(name: String, text: String) {
+        val file = savedFile(name) ?: return
+        if (text.isEmpty()) file.delete() else File(file.path + ".tmp").apply { writeText(text) }.renameTo(file)
+    }
+
+    /** Empty when the phone cannot encrypt. */
+    @JavascriptInterface
+    fun encrypt(text: String): String = runCatching { SecretBox.encrypt(text) }.getOrDefault("")
+
+    /** Empty when the key is unreadable on this phone. */
+    @JavascriptInterface
+    fun decrypt(data: String): String = runCatching { SecretBox.decrypt(data) }.getOrDefault("")
+
+    @JavascriptInterface
+    fun priceHistory(characterId: Int, days: Int): String {
+        val history = runtime.priceHistory
+        val since = System.currentTimeMillis() - days.coerceIn(1, 180) * 86_400_000L
+        val alerts = history?.alerts() ?: JSONArray()
+        val alert = (0 until alerts.length()).mapNotNull { alerts.optJSONObject(it) }.firstOrNull { it.optInt("characterId") == characterId }
+        return JSONObject()
+            .put("available", history != null)
+            .put("points", history?.series(characterId, since) ?: JSONArray())
+            .put("alert", alert ?: JSONObject.NULL)
+            .toString()
+    }
+
+    /** Same checks as km:desktop:set-price-alert. Returns the alert kept, or "null". */
+    @JavascriptInterface
+    fun setPriceAlert(alertJson: String): String {
+        val p = runCatching { JSONObject(alertJson) }.getOrNull() ?: return "null"
+        val id = p.optInt("characterId").takeIf { it > 0 } ?: return "null"
+        fun threshold(key: String): Double? = p.optDouble(key).takeIf { it.isFinite() && it > 0 && it <= 10_000_000 }
+        val kept = runtime.priceHistory?.setAlert(id, p.optString("name"), threshold("below"), threshold("above"))
+        return kept?.toString() ?: "null"
+    }
+
+    /** The card for a Telegram reveal as base64 JPEG, empty when there is no picture. */
+    @JavascriptInterface
+    fun drawCard(reqId: String, characterId: Int, step: Int) {
+        pictures.execute {
+            val bytes = runCatching { CardPicture.draw(characterId, step) { runtime.discordNotifier.resolveImageUrl(characterId, null) } }.getOrNull()
+            reply(reqId, JSONObject.quote(bytes?.let { Base64.encodeToString(it, Base64.NO_WRAP) } ?: ""), null)
+        }
+    }
+
+    /**
+     * Telegram's API, which the shell's CSP and CORS keep out of reach of fetch. Only api.telegram.org.
+     * Replies { status, body } with the body as text.
+     */
+    @JavascriptInterface
+    fun telegramPost(reqId: String, url: String, contentType: String, bodyBase64: String) {
+        if (!url.startsWith("https://api.telegram.org/")) return reply(reqId, null, "Adresse refusée.")
+        telegram.execute {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15_000
+                // getUpdates waits up to its own timeout before answering.
+                readTimeout = 75_000
+                setRequestProperty("Content-Type", contentType)
+            }
+            try {
+                conn.outputStream.use { it.write(Base64.decode(bodyBase64, Base64.NO_WRAP)) }
+                val status = conn.responseCode
+                val text = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                reply(reqId, JSONObject().put("status", status).put("body", text).toString(), null)
+            } catch (e: Exception) {
+                reply(reqId, null, e.message ?: "réseau")
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
     private fun accountJson(id: String): JSONObject {
         val acc = store.getAccount(id) ?: return JSONObject()
         return JSONObject().put("id", acc.id).put("name", acc.name).put("mode", acc.mode.wire).put("createdAt", acc.createdAt)
@@ -144,10 +236,10 @@ class ShellBridge(
     companion object {
         private const val BASE_URL = "${ChromeShimScript.ASSET_ORIGIN}/assets/shell/"
 
-        /** Built once per activity and kept across tabs, so coming back to it is instant. */
+        /** Built once by the runtime and kept while the app lives: the Telegram bot runs in it, screen on or off. */
         @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-        fun createWebView(context: Context, makeBridge: (WebView) -> ShellBridge): WebView {
-            val wv = WebView(context)
+        fun createWebView(context: Context, makeBridge: (WebView) -> ShellBridge): BackgroundSafeWebView {
+            val wv = BackgroundSafeWebView(context)
             wv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             CockpitWebViewHelper.configureCommonSettings(wv)
             wv.settings.setSupportMultipleWindows(false)
@@ -175,6 +267,7 @@ class ShellBridge(
                     !request.url.toString().startsWith(BASE_URL)
             }
             wv.loadUrl("${BASE_URL}index.html")
+            wv.setBackgroundKeepAlive(true)
             return wv
         }
     }

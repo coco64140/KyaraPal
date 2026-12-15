@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron';
 import { pathToFileURL } from 'node:url';
-import { AccountStore } from './accounts';
+import { AccountStore, atomicWriteJson, safeReadJson } from './accounts';
 import { AccountViewsManager } from './account-views';
 import { ChromeBridge } from './chrome-bridge';
 import { PowerAndTrayManager } from './power-and-tray';
@@ -284,8 +284,13 @@ async function boot(): Promise<void> {
   };
 
   const cardImageUrls = new Map<number, string>();
+  const telegramFile = path.join(app.getPath('userData'), 'telegram.json');
   const telegram = new TelegramRemote({
-    file: path.join(app.getPath('userData'), 'telegram.json'),
+    readSaved: () => safeReadJson(telegramFile, {}),
+    writeSaved: (data) => atomicWriteJson(telegramFile, data),
+    removeSaved: () => fs.rmSync(telegramFile, { force: true }),
+    readClip: async (file) => new Uint8Array(await fs.promises.readFile(file)),
+    dropClipFolder: (file) => fs.rmSync(path.dirname(file), { recursive: true, force: true }),
     encrypt: (text) => {
       if (!safeStorage.isEncryptionAvailable()) throw new Error('Ce PC ne peut pas chiffrer la clé du bot.');
       return safeStorage.encryptString(text).toString('base64');

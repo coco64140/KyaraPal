@@ -52,7 +52,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.kyaramanager.mobile.webview.ShellBridge
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -215,31 +214,13 @@ private fun KyaraMobileRoot(
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     // The desktop screens, kept alive across tabs. Opening the site or a phone setting leaves them as they were.
-    val shellView = remember {
-        ShellBridge.createWebView(context) { wv ->
-            ShellBridge(
-                runtime = runtime,
-                onOpenSite = { id, url ->
-                    runtime.selectAccount(id)
-                    if (url.isNotBlank()) runtime.webViewPool.loadUrl(id, url)
-                    runtime.setActiveTab(MobileTab.KYARA_LIVE)
-                },
-                onOpenNative = { screen ->
-                    when (screen) {
-                        "trades" -> runtime.setActiveTab(MobileTab.ACTIVITY, activitySection = 1)
-                        "cockpit" -> runtime.setActiveTab(MobileTab.COCKPIT)
-                        else -> runtime.setActiveTab(MobileTab.SETTINGS)
-                    }
-                },
-                onOpenExternal = onOpenExternalUrl,
-                evaluate = { js -> wv.evaluateJavascript(js, null) }
-            )
-        }
-    }
+    val shellView = remember { runtime.shellView() }
+    // The shell outlives the activity (the Telegram bot runs in it): only lend it this context while shown.
     DisposableEffect(shellView) {
+        runtime.attachShellTo(context)
         onDispose {
             (shellView.parent as? ViewGroup)?.removeView(shellView)
-            shellView.destroy()
+            runtime.attachShellTo(null)
         }
     }
     LaunchedEffect(state) { shellView.evaluateJavascript("window.__kpPush&&window.__kpPush()", null) }

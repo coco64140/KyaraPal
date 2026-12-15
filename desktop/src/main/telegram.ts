@@ -1,6 +1,3 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import QRCode from 'qrcode';
 import { computeNetProceeds } from '../../../src/lib/analytics/fees';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
@@ -10,7 +7,6 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { atomicWriteJson, safeReadJson } from './accounts';
 import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards } from '../renderer/card-report';
 import type { Clip } from './opening-film';
@@ -110,7 +106,13 @@ interface ApiReply<T> {
 }
 
 export interface TelegramDeps {
-  file: string;
+  /** Where the link is kept: a JSON file on PC, the app's own storage on Android. */
+  readSaved: () => unknown;
+  writeSaved: (data: unknown) => void;
+  removeSaved: () => void;
+  /** The bytes of a clip filmed by filmOpening, and the folder of a reveal's clips thrown away. */
+  readClip?: (file: string) => Promise<Uint8Array<ArrayBuffer> | null>;
+  dropClipFolder?: (file: string) => void;
   /** The token gives full control of the bot: it is never stored in clear nor sent to the window. */
   encrypt: (text: string) => string;
   decrypt: (text: string) => string;
@@ -168,9 +170,11 @@ function mediaForm(params: Record<string, unknown>, { type, bytes }: Media): For
   return form;
 }
 
-/** The clips of one reveal have a folder of their own. */
-function dropClips(reveal: Reveal): void {
-  if (reveal.clips?.length) fs.rmSync(path.dirname(reveal.clips[0].file), { recursive: true, force: true });
+/** Random bytes as hex, or as base64url when a link carries them. Works in Node and in a browser. */
+function randomText(bytes: number, form: 'hex' | 'base64url' = 'hex'): string {
+  const data = globalThis.crypto.getRandomValues(new Uint8Array(bytes));
+  if (form === 'hex') return [...data].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return btoa(String.fromCharCode(...data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -198,7 +202,8 @@ export class TelegramRemote {
   private readonly answering = new Set<string>();
 
   constructor(private readonly deps: TelegramDeps) {
-    this.saved = safeReadJson<Saved>(deps.file, {});
+    const saved = deps.readSaved();
+    this.saved = saved && typeof saved === 'object' ? (saved as Saved) : {};
   }
 
   async start(): Promise<void> {
@@ -206,7 +211,7 @@ export class TelegramRemote {
     try {
       this.token = this.deps.decrypt(this.saved.token);
     } catch {
-      this.setErrors({ poll: 'Clé du bot illisible sur ce PC. Relie Telegram à nouveau.' });
+      this.setErrors({ poll: 'Clé du bot illisible sur cet appareil. Relie Telegram à nouveau.' });
       return;
     }
     if (!this.saved.chatId) await this.openPairing();
@@ -251,13 +256,13 @@ export class TelegramRemote {
 
   disconnect(): void {
     this.dispose();
-    for (const reveal of this.saved.reveals || []) dropClips(reveal);
+    for (const reveal of this.saved.reveals || []) this.dropClips(reveal);
     this.saved = {};
     this.token = '';
     this.pairing = null;
     this.pollError = null;
     this.sendError = null;
-    fs.rmSync(this.deps.file, { force: true });
+    this.deps.removeSaved();
     this.deps.onStatus();
   }
 
@@ -294,7 +299,7 @@ export class TelegramRemote {
           await this.edit(entry, text, row);
         } else {
           if (!isFirst) await sleep(this.deps.sendGapMs ?? 1_100, signal);
-          const id = crypto.randomBytes(6).toString('hex');
+          const id = randomText(6);
           // One sound for a whole batch.
           const message = await this.send(text, { reply_markup: this.buttons(id, row), disable_notification: !isFirst });
           isFirst = false;
@@ -367,7 +372,7 @@ export class TelegramRemote {
         const cardName = card?.name || pull.name || '';
         if (cardName && !cardName.startsWith('Carte #')) {
           (this.saved.reveals ??= []).push({
-            id: crypto.randomBytes(6).toString('hex'),
+            id: randomText(6),
             accountId: id,
             characterId,
             at: now,
@@ -420,7 +425,7 @@ export class TelegramRemote {
       this.isFilming = false;
     }
     // Unlinked meanwhile.
-    if (!this.saved.reveals?.includes(reveal)) return dropClips(reveal);
+    if (!this.saved.reveals?.includes(reveal)) return this.dropClips(reveal);
     reveal.isReady = true;
     this.save();
     void this.sync();
@@ -432,8 +437,8 @@ export class TelegramRemote {
       const photo = await this.deps.drawCard(reveal.characterId, step);
       return photo && { type: 'photo', bytes: photo, about: {} };
     }
-    const bytes = await fs.promises.readFile(clip.file).catch(() => null);
-    return bytes && { type: 'video', bytes: new Uint8Array(bytes), about: { width: clip.width, height: clip.height, duration: clip.seconds, supports_streaming: true } };
+    const bytes = (await this.deps.readClip?.(clip.file).catch(() => null)) ?? null;
+    return bytes && { type: 'video', bytes, about: { width: clip.width, height: clip.height, duration: clip.seconds, supports_streaming: true } };
   }
 
   private turnButtons({ id, step, clips }: Reveal) {
@@ -461,13 +466,13 @@ export class TelegramRemote {
     reveal.step = step;
     if (isShown) {
       this.saved.reveals = this.saved.reveals?.filter((r) => r !== reveal);
-      dropClips(reveal);
+      this.dropClips(reveal);
     }
     this.save();
   }
 
   private async openPairing(): Promise<void> {
-    const code = crypto.randomBytes(24).toString('base64url');
+    const code = randomText(24, 'base64url');
     const link = `https://t.me/${this.saved.botName}?start=${code}`;
     const qrSvg = await QRCode.toString(link, { type: 'svg', margin: 2, width: 280, color: { dark: '#0B0A0F', light: '#FFFFFF' } });
     this.pairing = { code, link, qrSvg };
@@ -644,7 +649,7 @@ export class TelegramRemote {
       const { message_id: messageId } = await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text: 'Je cherche des cartes sous-évaluées sur le marché…' });
       let reply: Reply;
       try {
-        this.bargains = { id: crypto.randomBytes(6).toString('hex'), accountId, at: Date.now(), ...(await this.deps.findBargains(accountId)) };
+        this.bargains = { id: randomText(6), accountId, at: Date.now(), ...(await this.deps.findBargains(accountId)) };
         reply = bargainsReply(this.bargains);
       } catch (err) {
         reply = { text: `Recherche impossible : ${messageOf(err)}` };
@@ -682,7 +687,7 @@ export class TelegramRemote {
 
   private async offerWithdrawals(messageId?: number): Promise<void> {
     const accounts = this.deps.getAccounts();
-    this.withdrawals = { id: crypto.randomBytes(6).toString('hex'), rows: listWithdrawals(accounts) };
+    this.withdrawals = { id: randomText(6), rows: listWithdrawals(accounts) };
     await this.reply(withdrawalsReply(this.withdrawals.rows, this.withdrawals.id, accounts.length > 1), messageId);
   }
 
@@ -717,7 +722,7 @@ export class TelegramRemote {
     const accounts = this.deps.getAccounts();
     const account = accounts.find((a) => a.account.id === accountId)?.account;
     if (!account || !Number.isInteger(price) || price <= 0) return;
-    const id = crypto.randomBytes(6).toString('hex');
+    const id = randomText(6);
     this.sale = { id, accountId, card, price, at: Date.now() };
     await this.reply({
       text: [
@@ -831,7 +836,12 @@ export class TelegramRemote {
   }
 
   private save(): void {
-    if (this.saved.token) atomicWriteJson(this.deps.file, this.saved);
+    if (this.saved.token) this.deps.writeSaved(this.saved);
+  }
+
+  /** The clips of one reveal have a folder of their own. */
+  private dropClips(reveal: Reveal): void {
+    if (reveal.clips?.length) this.deps.dropClipFolder?.(reveal.clips[0].file);
   }
 
   private async call<T>(

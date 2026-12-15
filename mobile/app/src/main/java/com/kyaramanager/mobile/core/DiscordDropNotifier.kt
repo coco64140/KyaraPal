@@ -219,7 +219,7 @@ class DiscordDropNotifier(
         }
     }
 
-    private fun resolveImageUrl(characterId: Int, candidate: String?): String? {
+    internal fun resolveImageUrl(characterId: Int, candidate: String?): String? {
         if (isUsableCardImageUrl(candidate)) {
             if (characterId > 0) synchronized(lock) { imageCache[characterId] = candidate!! }
             return candidate

@@ -18,6 +18,7 @@ import com.kyaramanager.mobile.core.MobilePrefs
 import com.kyaramanager.mobile.core.MobileTransferCodec
 import com.kyaramanager.mobile.core.MobileTransferImportResult
 import com.kyaramanager.mobile.core.MobileUpdateCoordinator
+import com.kyaramanager.mobile.core.PriceHistoryStore
 import com.kyaramanager.mobile.service.KyaraForegroundService
 import com.kyaramanager.mobile.service.KyaraKeepAliveScheduler
 import com.kyaramanager.mobile.service.KyaraNotificationHelper
@@ -28,6 +29,9 @@ import com.kyaramanager.mobile.webview.AccountWebViewPool
 import com.kyaramanager.mobile.webview.BridgeWebViewHooks
 import com.kyaramanager.mobile.webview.ChromeBridge
 import com.kyaramanager.mobile.webview.CockpitWebViewHelper
+import com.kyaramanager.mobile.webview.ShellBridge
+import android.content.MutableContextWrapper
+import android.webkit.WebView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,9 +80,54 @@ class KyaraRuntime(private val appContext: Context) {
     private val _uiState = MutableStateFlow(MobileUiState())
     val uiState: StateFlow<MobileUiState> = _uiState.asStateFlow()
     private val updater = MobileUpdateCoordinator(appContext, store, scope, mainHandler, _uiState)
+    val priceHistory: PriceHistoryStore? = runCatching { PriceHistoryStore(store.rootDir) }.getOrNull()
+
+    /** The desktop screens (assets/shell). Its context follows the activity so popups work, and falls back to the app. */
+    private val shellContext = MutableContextWrapper(appContext)
+    private var shell: WebView? = null
+
+    /** Main thread only. */
+    fun shellView(): WebView = shell ?: ShellBridge.createWebView(shellContext) { wv ->
+        ShellBridge(
+            runtime = this,
+            onOpenSite = { id, url ->
+                selectAccount(id)
+                if (url.isNotBlank()) webViewPool.loadUrl(id, url)
+                setActiveTab(MobileTab.KYARA_LIVE)
+            },
+            onOpenNative = { screen ->
+                when (screen) {
+                    "trades" -> setActiveTab(MobileTab.ACTIVITY, 1)
+                    "cockpit" -> setActiveTab(MobileTab.COCKPIT)
+                    else -> setActiveTab(MobileTab.SETTINGS)
+                }
+            },
+            onOpenExternal = { url -> runCatching { appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            evaluate = { js -> wv.evaluateJavascript(js, null) }
+        )
+    }.also { shell = it }
+
+    fun attachShellTo(context: Context?) {
+        shellContext.baseContext = context ?: appContext
+    }
+
+    private fun evalShell(js: String) = mainHandler.post { shell?.evaluateJavascript(js, null) }
 
     init {
+        // The Telegram bot lives in the shell: it must run even when no screen was opened.
+        mainHandler.post { shellView() }
         store.addStorageListener { accountId, area, changes ->
+            val prices = if (area == "local") (changes["kmPriceCache"]?.second as? JSONObject)?.optJSONObject("entries") else null
+            if (prices != null && priceHistory != null) scope.launch {
+                runCatching {
+                    priceHistory.record(prices)
+                    for ((title, detail) in priceHistory.checkAlerts(prices)) {
+                        KyaraNotificationHelper.notifyGeneric(appContext, title, detail)
+                        evalShell("window.__kpAlert&&window.__kpAlert(${JSONObject.quote("$title\n$detail")})")
+                    }
+                }
+            }
+            evalShell("window.__kpPush&&window.__kpPush()")
             if (area == "local" && changes.containsKey("kmBestPulls")) {
                 val arr = changes["kmBestPulls"]?.second as? JSONArray
                 scope.launch { discordNotifier.handleBestPullsChange(accountId, arr) }

@@ -53,7 +53,7 @@ export const TelegramModal: React.FC<{
               </label>
             </form>
             {failure && <p role="alert" className="err">{failure}</p>}
-            <p className="sub">La clé reste chiffrée sur ce PC. Ne la donne à personne : elle permet de contrôler le bot.</p>
+            <p className="sub">La clé reste chiffrée sur cet appareil. Ne la donne à personne : elle permet de contrôler le bot.</p>
           </>
         )}
         {status.state === 'pairing' && (
@@ -89,7 +89,7 @@ export const TelegramModal: React.FC<{
             <p>Chaque commande a aussi son bouton sous la discussion.</p>
             <p>Quand un booster contient une Mythique, le bot t'envoie ce booster encore fermé : tu l'ouvres toi-même, carte après carte, avec les animations et les sons de Kyara.</p>
             <p>Il t'écrit aussi quand une carte que tu as choisie dans /trading est mise en vente, pour un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
-            <p className="sub">Le PC doit être allumé et KyaraPal lancé pour que tes réponses soient prises en compte.</p>
+            <p className="sub">KyaraPal doit tourner sur cet appareil pour que tes réponses soient prises en compte : PC allumé, ou pilote actif sur le téléphone.</p>
           </>
         )}
       </div>

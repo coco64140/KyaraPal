@@ -245,7 +245,7 @@ it('/trading finds undervalued cards once it is on, and buys the chosen one only
   expect(() => button('Chercher des cartes sous-évaluées')).toThrow();
   press(button('Allumer les trades risqués'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés'));
-  expect(lastEdit().reply_markup.inline_keyboard.at(-2)[0].text).toBe('Chercher des cartes sous-évaluées');
+  expect(lastEdit().reply_markup.inline_keyboard.at(-3)[0].text).toBe('Chercher des cartes sous-évaluées');
 
   const search = button('Chercher des cartes sous-évaluées');
   press(search);
@@ -561,4 +561,18 @@ it('finds the cards of the collection by rarity and price, reading missing price
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^2\scartes de ta collection \(sous 500\s◆\)/));
   say('légendaire');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Aucune carte de ta collection ne correspond (légendaires).'));
+});
+
+it('points out the legendaries and mythics on sale well above their usual price', async () => {
+  snap.ownedIds = [5, 6, 7];
+  cardPrices.mockResolvedValue({ 6: { median: 280, lowest: 500, sales7d: 3, recycle: 1 } });
+  await pair();
+  say('Trading');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Trades risqués'));
+  press(button('Analyser ma collection'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^1 carte se vend bien au-dessus de son prix habituel \(1\scarte analysée\)[^]*1\. Épsilon Zéro, Mythique\nEn vente dès 500\s◆, prix habituel 280\s◆ \(\+79 %\), 3\sventes en 7 jours\nÀ vendre vers 499\s◆/));
+  expect(cardPrices).toHaveBeenCalledWith('a', [6]);
+  cardPrices.mockResolvedValue({ 6: { median: 480, lowest: 500, sales7d: 3, recycle: 1 } });
+  say('/analyse');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Aucune de tes légendaires ou mythiques/));
 });

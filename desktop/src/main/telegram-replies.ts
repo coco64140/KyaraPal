@@ -1,5 +1,6 @@
 import { normalizeSettings } from '../../../src/types/settings';
-import { computeListingFee } from '../../../src/lib/analytics/fees';
+import { computeListingFee, computeNetProceeds } from '../../../src/lib/analytics/fees';
+import type { CardPrices } from '../../../src/types/messages';
 import { chakra, num, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
 import type { MarketDeal } from '../../../src/types/kyara';
@@ -270,5 +271,46 @@ export function cardReply(card: CatalogCard, accounts: AccountSnapshot[], price:
       ...rows.map((row) => `${row.accountName} : ${cardStateLabel(row)}`)
     ].join('\n'),
     buttons
+  };
+}
+
+/** A card whose cheapest offer stands well above what it usually sells for. */
+export interface Potential {
+  card: CatalogCard;
+  median: number;
+  lowest: number;
+  sales7d: number | null;
+  /** Just below the cheapest offer. */
+  price: number;
+}
+
+/** Cards whose cheapest offer is at least `minRatio` times their usual price, the biggest gain first. */
+export function findPotential(cards: CatalogCard[], prices: Record<number, CardPrices>, minRatio = 1.3): Potential[] {
+  return cards
+    .flatMap((card) => {
+      const p = prices[Number(card.id)];
+      if (!p?.median || !p.lowest || p.lowest < p.median * minRatio) return [];
+      return [{ card, median: p.median, lowest: p.lowest, sales7d: p.sales7d, price: p.lowest - 1 }];
+    })
+    .sort((a, b) => b.price - b.median - (a.price - a.median));
+}
+
+export function potentialReply(found: Potential[], checked: number): Reply {
+  const analysed = plural(checked, 'carte analysée', 'cartes analysées');
+  if (!found.length) {
+    return { text: `Aucune de tes légendaires ou mythiques ne se vend nettement au-dessus de son prix habituel en ce moment (${analysed}).` };
+  }
+  const shown = found.slice(0, MAX_MATCHES);
+  return {
+    text: [
+      `${found.length > 1 ? `${num(found.length)} cartes se vendent` : '1 carte se vend'} bien au-dessus de ${found.length > 1 ? 'leur' : 'son'} prix habituel (${analysed}) :`,
+      ...shown.map(({ card, median, lowest, sales7d, price }, i) => [
+        `${i + 1}. ${card.name}, ${RARITY[card.rarity] || card.rarity}`,
+        `En vente dès ${chakra(lowest)}, prix habituel ${chakra(median)} (+${Math.round((lowest / median - 1) * 100)} %)${sales7d != null ? `, ${plural(sales7d, 'vente')} en 7 jours` : ''}`,
+        `À vendre vers ${chakra(price)} : tu recevrais ${chakra(computeNetProceeds(price))}.`
+      ].join('\n')),
+      "Le prix habituel vient des ventes de la semaine, l'autre des annonces en cours : une annonce chère ne part pas toujours. Touche une carte pour la vendre."
+    ].join('\n\n'),
+    buttons: shown.map(({ card, price }, i) => [{ text: `${i + 1}. ${card.name}, ${chakra(price)}`, callback_data: `c:${card.id}` }])
   };
 }

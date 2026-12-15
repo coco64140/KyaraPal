@@ -7,7 +7,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, findPotential, potentialReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -35,6 +35,7 @@ const COMMANDS = [
   { command: 'carte', label: 'Chercher', old: 'Carte', description: 'Chercher une carte par nom, rareté ou prix' },
   { command: 'pilotes', label: 'Pilotes', description: 'Lancer ou mettre en pause les pilotes' },
   { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
+  { command: 'analyse', label: 'Analyse', description: 'Tes légendaires et mythiques qui se vendent bien au-dessus de leur prix habituel' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
 ];
@@ -221,6 +222,7 @@ export class TelegramRemote {
   private withdrawals: { id: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
   private bargains: Bargains | null = null;
   private isSearching = false;
+  private isAnalysing = false;
   private readonly offlineSince = new Map<string, number>();
   /** Requests being answered: their message must not change meanwhile. */
   private readonly answering = new Set<string>();
@@ -583,6 +585,8 @@ export class TelegramRemote {
       await this.reply(this.sales());
     } else if (command === '/trading') {
       await this.reply(this.trading());
+    } else if (command === '/analyse') {
+      void this.analyseCollection().catch((err) => console.warn('[KyaraPal] Analyse Telegram non envoyée :', messageOf(err)));
     } else if (command === '/retirer') {
       await this.offerWithdrawals();
     } else if (command === '/carte' && !arg) {
@@ -642,7 +646,7 @@ export class TelegramRemote {
 
   private trading(): Reply {
     const reply = tradingReply(this.deps.getAccounts());
-    return { ...reply, buttons: [...(reply.buttons || []), refresh('z')] };
+    return { ...reply, buttons: [...(reply.buttons || []), [{ text: 'Analyser ma collection', callback_data: 'P' }], refresh('z')] };
   }
 
   /** The player's cards that meet the criteria, dearest first. Missing prices are read on the market. */
@@ -698,6 +702,46 @@ export class TelegramRemote {
     }, messageId);
   }
 
+  /** The player's legendaries and mythics, priced live, the rarest first. */
+  private async analyseCollection(): Promise<void> {
+    if (this.isAnalysing) return;
+    const accounts = this.deps.getAccounts();
+    const reader = accounts.find((a) => !a.needsLogin && (a.ownedIds || []).length);
+    if (!reader) {
+      await this.send("Aucun compte connecté : reconnecte-toi sur KyaraPal pour lancer l'analyse.");
+      return;
+    }
+    const pinnedEverywhere = (id: number) => accounts
+      .filter((a) => (a.ownedIds || []).some((o) => Number(o) === id))
+      .every((a) => a.pinnedCards.some((p) => Number(p) === id));
+    const owned = new Set(accounts.flatMap((a) => (a.ownedIds || []).map(Number)));
+    // shortcut: past MAX_PRICED cards the commonest legendaries are not analysed, raise it if collections grow.
+    const cards = this.deps.getCatalog()
+      .filter((c) => (c.rarity === 'M' || c.rarity === 'L') && owned.has(Number(c.id)) && !pinnedEverywhere(Number(c.id)))
+      .sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))
+      .slice(0, MAX_PRICED);
+    if (!cards.length) {
+      await this.send("Tu n'as aucune légendaire ou mythique à vendre (les cartes protégées sont laissées de côté).");
+      return;
+    }
+    this.isAnalysing = true;
+    try {
+      const { message_id: messageId } = await this.call<{ message_id: number }>('sendMessage', {
+        chat_id: this.saved.chatId, text: `J'analyse ${plural(cards.length, 'carte')} sur le marché, ça prend un moment…`
+      });
+      let reply: Reply;
+      try {
+        const prices = await this.deps.cardPrices(reader.account.id, cards.map((c) => Number(c.id)));
+        reply = potentialReply(findPotential(cards, prices), Object.keys(prices).length);
+      } catch (err) {
+        reply = { text: `Analyse impossible : ${messageOf(err)}` };
+      }
+      await this.reply(reply, messageId);
+    } finally {
+      this.isAnalysing = false;
+    }
+  }
+
   private describeCard(card: CatalogCard): Reply {
     return cardReply(card, this.deps.getAccounts(), this.deps.getPrice(Number(card.id)));
   }
@@ -746,6 +790,12 @@ export class TelegramRemote {
     }
     if (choice === 'i' || choice === 'o' || choice === 'h') return this.invest(choice, args[0], Number(args[1]), messageId);
     if (choice === 'd') return this.resendRequests();
+    if (choice === 'P') {
+      if (this.isAnalysing) return 'Analyse déjà en cours.';
+      // Takes a while: the other messages must not wait for it.
+      void this.analyseCollection().catch((err) => console.warn('[KyaraPal] Analyse Telegram non envoyée :', messageOf(err)));
+      return 'Analyse lancée.';
+    }
     if (choice === 'e') return this.showState(messageId).then(() => 'À jour.');
     if (choice === 'u') return this.reply(this.sales(), messageId).then(() => 'À jour.');
     if (choice === 'z') return this.reply(this.trading(), messageId).then(() => 'À jour.');

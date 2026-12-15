@@ -658,7 +658,10 @@ export class TelegramRemote {
       c.min !== null && c.max !== null ? `entre ${chakra(c.min)} et ${chakra(c.max)}`
         : c.min !== null ? `au-dessus de ${chakra(c.min)}` : c.max !== null ? `sous ${chakra(c.max)}` : ''
     ].filter(Boolean).join(', ');
-    if (!cards.length) return void (await this.send(`Aucune carte de ta collection ne correspond (${label}).`));
+    if (!cards.length) {
+      await this.send(`Aucune carte de ta collection ne correspond (${label}).`);
+      return;
+    }
 
     const { message_id: messageId } = await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text: 'Je regarde les prix…' });
     const prices = new Map<number, number | null>();

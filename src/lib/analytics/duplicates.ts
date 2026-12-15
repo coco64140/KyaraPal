@@ -399,3 +399,13 @@ export function evaluateDuplicate(
     pedagogy
   };
 }
+
+/**
+ * Quick: what the pilot would ask to sell first. Best: the usual price, but never more than 5 % above
+ * the cheapest offer, so that the listing still has a chance within 48 hours.
+ */
+export function salePrices(ev: Pick<DuplicateCard, 'lowestFixed' | 'prices'>): { quick: number; best: number } {
+  const { recommended = 0, undercut = 0, median = 0, quick = undercut, balanced = median } = ev.prices ?? {};
+  const patient = ev.lowestFixed != null ? Math.min(balanced, Math.ceil(ev.lowestFixed * 1.05)) : balanced;
+  return { quick, best: Math.max(quick, recommended, patient) };
+}

@@ -250,10 +250,10 @@ export function cardReply(card: CatalogCard, accounts: AccountSnapshot[], price:
   const rows = listCardAccounts(characterId, accounts);
   const buttons = rows.filter((row) => !row.needsLogin).map((row) => {
     const on = rows.length > 1 ? ` (${row.accountName})` : '';
-    const asked = Math.round(row.suggestedPrice ?? price?.median ?? 0);
     const line: Button[] = [];
-    if (row.spare > 0 && !row.isPinned && !row.isSimulating && asked > 0) {
-      line.push({ text: `Vendre ${chakra(asked)}${on}`, callback_data: `s:${row.accountId}:${characterId}:${asked}` });
+    // The last copy too: the price is asked to the market once tapped.
+    if (row.owned > row.listed.length && !row.isPinned && !row.isSimulating) {
+      line.push({ text: `Vendre${on}`, callback_data: `q:${row.accountId}:${characterId}` });
     }
     if (row.owned > 0 || row.isPinned) {
       line.push({ text: `${row.isPinned ? 'Ne plus protéger' : 'Protéger'}${on}`, callback_data: `p:${row.accountId}:${characterId}:${row.isPinned ? 0 : 1}` });

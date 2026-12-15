@@ -23,6 +23,7 @@ let hasPicture: boolean;
 let film: ((folder: string) => Clip[]) | null;
 let patches: object[];
 const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; scanned: number }>>();
+const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
 const resumeAll = vi.fn();
 
@@ -60,7 +61,7 @@ const make = () => new TelegramRemote({
   drawCard: async (_id, step) => (step === 0 || hasPicture ? new Uint8Array([step]) : null),
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (_id, patch) => { patches.push(patch); Object.assign(snap.settings, patch); },
-  findBargains, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
+  findBargains, quoteSale, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
 const say = (text: string, id = OWNER, ageSec = 0) => push({ message: { date: Date.now() / 1_000 - ageSec, text, chat: { id, type: 'private' } } });
@@ -341,15 +342,16 @@ it('finds a card without accents and lists it for sale once, after a confirmatio
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Laquelle ?'));
   press(button('Epsilon, Épique'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Principal : 2\sexemplaires/));
-  press(lastEdit().reply_markup.inline_keyboard[0][0].callback_data);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Mettre Epsilon en vente'));
+  press(button('Vendre'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Vendre Epsilon \?\nPrix habituel 480\s◆, la moins chère en vente 470\s◆\.\n\nMeilleur prix : 500\s◆, annonce de 48 h/));
+  expect(texts('editMessageText').at(-1)).not.toContain('dernier exemplaire');
   expect(sendCommand).not.toHaveBeenCalled();
-  const confirm = button('Mettre en vente');
+  const confirm = button('Meilleur prix, 500 ◆'.replace(/ ◆/, '\u00a0◆'));
   press(confirm);
   press(confirm);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('est en vente à'));
   await new Promise((r) => setTimeout(r, 30));
-  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:single-sell', characterId: 5, price: 480 });
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:single-sell', characterId: 5, price: 500, durationHours: 48, allowLast: true });
 });
 
 it('protects a card, and a second tap does not undo it', async () => {
@@ -521,4 +523,24 @@ it('tells when a tap changed nothing, refreshes in place, and pauses with one ta
   await vi.waitFor(() => expect(notes().at(-1)).toBe('Demande déjà traitée.'));
   expect(texts('editMessageText').some((t) => t.endsWith('\n\nAcceptation en cours…'))).toBe(true);
   expect(sendCommand).toHaveBeenCalledTimes(1);
+});
+
+it('sells the last copy of a card at the market price, quickly if asked', async () => {
+  snap.ownedIds = [6];
+  snap.ownedCounts = { 6: 1 };
+  await pair();
+  say('zéro');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Épsilon Zéro, Mythique'));
+  press(button('Vendre'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("C'est ton dernier exemplaire"));
+  expect(quoteSale).toHaveBeenCalledWith('a', 6);
+  press(lastEdit().reply_markup.inline_keyboard[1][0].callback_data);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/pendant 12 h/));
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:single-sell', characterId: 6, price: 450, durationHours: 12, allowLast: true });
+
+  quoteSale.mockRejectedValueOnce(new Error('Carte protégée : enlève la protection pour la vendre.'));
+  say('zéro');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Épsilon Zéro, Mythique'));
+  press(button('Vendre'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Épsilon Zéro ne peut pas être vendue : Carte protégée : enlève la protection pour la vendre.'));
 });

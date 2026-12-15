@@ -1,14 +1,14 @@
 import QRCode from 'qrcode';
 import { computeNetProceeds } from '../../../src/lib/analytics/fees';
 import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
-import type { ExtensionCommand } from '../../../src/types/messages';
+import type { ExtensionCommand, SaleQuote } from '../../../src/types/messages';
 import { chakra } from '../shared/format';
 import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/types';
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
 import { bargainsReply, cardReply, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
-import { findCards } from '../renderer/card-report';
+import { findCards, listCardAccounts } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
 const API = 'https://api.telegram.org';
@@ -143,6 +143,8 @@ export interface TelegramDeps {
   sendCommand: (accountId: string, command: ExtensionCommand) => Promise<string | null>;
   /** Undervalued offers, and how many listings were read. Rejects with a message for the player. */
   findBargains: (accountId: string) => Promise<Pick<Bargains, 'rows' | 'scanned'>>;
+  /** Prices read from the live market for one copy, the last one included. Rejects with a message for the player. */
+  quoteSale: (accountId: string, characterId: number) => Promise<SaleQuote>;
   patchSettings: (accountId: string, patch: Partial<KyaraSettings>) => void;
   pauseAll: () => void;
   resumeAll: () => void;
@@ -207,7 +209,7 @@ export class TelegramRemote {
   private needsSync = false;
   private isFilming = false;
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
-  private sale: { id: string; accountId: string; card: CatalogCard; price: number; at: number } | null = null;
+  private sale: { id: string; accountId: string; card: CatalogCard; options: Record<string, { price: number; hours: number }>; at: number } | null = null;
   /** The last list of listings shown to be taken back. */
   private withdrawals: { id: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
   private bargains: Bargains | null = null;
@@ -664,7 +666,7 @@ export class TelegramRemote {
   private async onPress(data: string, messageId?: number): Promise<string | void> {
     const [choice, ...args] = data.split(':');
     if (choice === 'a' || choice === 'r') return this.answer(choice, args[0], args[1]);
-    if (choice === 'y' || choice === 'n') return this.settleSale(choice === 'y', args[0], messageId);
+    if (choice === 'y' || choice === 'n') return this.settleSale(choice === 'y', args[0], args[1] || 'b', messageId);
     if (choice === 'w' || choice === 'k' || choice === 'l') return this.withdraw(choice, args[0], Number(args[1]), messageId);
     if (choice === 'x') return this.switchTrading(args[0], args[1], args[2] === '1', messageId);
     if (choice === 'b') {
@@ -693,6 +695,7 @@ export class TelegramRemote {
     const [accountId, cardId, value] = choice === 'c' || choice === 'v' ? ['', args[0], ''] : args;
     const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
     if (!card) return 'Carte introuvable.';
+    if (choice === 'q') return this.quoteSale(accountId, card, messageId);
     if (choice === 's') return this.askSale(accountId, card, Number(value), messageId);
     if (choice === 'p') return this.protect(accountId, card, value === '1', messageId);
     if (choice === 'c') return this.reply(this.describeCard(card), messageId);
@@ -792,7 +795,7 @@ export class TelegramRemote {
     const account = accounts.find((a) => a.account.id === accountId)?.account;
     if (!account || !Number.isInteger(price) || price <= 0) return;
     const id = randomText(6);
-    this.sale = { id, accountId, card, price, at: Date.now() };
+    this.sale = { id, accountId, card, options: { b: { price, hours: 12 } }, at: Date.now() };
     await this.reply({
       text: [
         `Mettre ${card.name} en vente à ${chakra(price)} ?`,
@@ -803,7 +806,43 @@ export class TelegramRemote {
     }, messageId);
   }
 
-  private async settleSale(isConfirmed: boolean, id: string, messageId?: number): Promise<string | void> {
+  /** The market's prices for a copy, then a choice between selling at the best price or quickly. */
+  private async quoteSale(accountId: string, card: CatalogCard, messageId?: number): Promise<string | void> {
+    const accounts = this.deps.getAccounts();
+    const row = listCardAccounts(Number(card.id), accounts).find((r) => r.accountId === accountId);
+    if (!row) return;
+    await this.reply({ text: `Je regarde le marché pour ${card.name}…` }, messageId).catch(() => {});
+    let quote: SaleQuote;
+    try {
+      quote = await this.deps.quoteSale(accountId, Number(card.id));
+    } catch (err) {
+      return this.reply({ text: `${card.name} ne peut pas être vendue : ${messageOf(err)}`, buttons: [[{ text: 'Voir la carte', callback_data: `c:${card.id}` }]] }, messageId);
+    }
+    const id = randomText(6);
+    const options = { b: { price: quote.best, hours: 48 }, ...(quote.quick < quote.best ? { q: { price: quote.quick, hours: 12 } } : {}) };
+    this.sale = { id, accountId, card, options, at: Date.now() };
+    const market = [quote.median && `prix habituel ${chakra(quote.median)}`, quote.lowest && `la moins chère en vente ${chakra(quote.lowest)}`].filter(Boolean).join(', ');
+    const line = (label: string, { price, hours }: { price: number; hours: number }) =>
+      `${label} : ${chakra(price)}, annonce de ${hours} h. Tu recevras ${chakra(computeNetProceeds(price))}.`;
+    await this.reply({
+      text: [
+        `Vendre ${card.name} ?`,
+        accounts.length > 1 ? `Compte : ${row.accountName}` : '',
+        row.owned - row.listed.length <= 1 ? "C'est ton dernier exemplaire : une fois vendue, elle quitte ta collection." : '',
+        market ? market[0].toUpperCase() + market.slice(1) + '.' : '',
+        '',
+        line('Meilleur prix', options.b),
+        options.q ? line('Vente rapide', options.q) : ''
+      ].filter((l, i) => l || i === 4).join('\n'),
+      buttons: [
+        [{ text: `Meilleur prix, ${chakra(options.b.price)}`, callback_data: `y:${id}:b` }],
+        ...(options.q ? [[{ text: `Vente rapide, ${chakra(options.q.price)}`, callback_data: `y:${id}:q` }]] : []),
+        [{ text: 'Annuler', callback_data: `n:${id}` }]
+      ]
+    }, messageId);
+  }
+
+  private async settleSale(isConfirmed: boolean, id: string, kind: string, messageId?: number): Promise<string | void> {
     const sale = this.sale?.id === id ? this.sale : null;
     if (sale) this.sale = null;
     if (!sale || Date.now() - sale.at > CONFIRM_MS) {
@@ -811,11 +850,13 @@ export class TelegramRemote {
       if (!sale) return DONE;
       return this.reply({ text: "Trop tard pour confirmer cette vente : rien n'a été mis en vente.", buttons: [[{ text: 'Voir la carte', callback_data: `c:${sale.card.id}` }]] }, messageId);
     }
-    if (!isConfirmed) return this.reply(this.describeCard(sale.card), messageId);
+    const option = sale.options[kind];
+    if (!isConfirmed || !option) return this.reply(this.describeCard(sale.card), messageId);
+    const { price, hours } = option;
     await this.reply({ text: `Mise en vente de ${sale.card.name}…` }, messageId).catch(() => {});
-    const failure = await this.deps.sendCommand(sale.accountId, { type: 'km:cmd:single-sell', characterId: Number(sale.card.id), price: sale.price });
+    const failure = await this.deps.sendCommand(sale.accountId, { type: 'km:cmd:single-sell', characterId: Number(sale.card.id), price, durationHours: hours, allowLast: true });
     await this.reply({
-      text: failure ? `${sale.card.name} n'est pas en vente : ${failure}` : `${sale.card.name} est en vente à ${chakra(sale.price)}.`,
+      text: failure ? `${sale.card.name} n'est pas en vente : ${failure}` : `${sale.card.name} est en vente à ${chakra(price)} pendant ${hours} h. Si elle ne part pas, touche Vendre à nouveau sur sa fiche.`,
       buttons: [[{ text: 'Voir la carte', callback_data: `c:${sale.card.id}` }]]
     }, messageId);
   }

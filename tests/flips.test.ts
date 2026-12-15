@@ -279,3 +279,11 @@ describe('resale after a purchase', () => {
     expect(mocks.api.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
   });
 });
+
+it('prices a sale at the usual price, but never far above the cheapest offer', async () => {
+  const { salePrices } = await import('../src/lib/analytics/duplicates');
+  const prices = { recommended: 400, undercut: 450, median: 500, minSafe: 10, quick: 450, balanced: 500 };
+  expect(salePrices({ lowestFixed: 460, prices })).toEqual({ quick: 450, best: 483 });
+  expect(salePrices({ lowestFixed: 900, prices })).toEqual({ quick: 450, best: 500 });
+  expect(salePrices({ lowestFixed: null, prices: { ...prices, recommended: 520 } })).toEqual({ quick: 450, best: 520 });
+});

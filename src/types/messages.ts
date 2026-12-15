@@ -18,7 +18,8 @@ export type ExtensionCommand =
   | { type: 'km:cmd:close-games-tab' }
   | { type: 'km:cmd:focus-games-tab' }
   | { type: 'km:cmd:solve-current-game' }
-  | { type: 'km:cmd:single-sell'; characterId: number; price: number; durationHours?: number }
+  | { type: 'km:cmd:single-sell'; characterId: number; price: number; durationHours?: number; allowLast?: boolean }
+  | { type: 'km:cmd:quote-sale'; characterId: number }
   | { type: 'km:cmd:single-recycle'; characterId: number; qty?: number; name?: string }
   | { type: 'km:cmd:cancel-listing'; listingId: string; name?: string }
   | { type: 'km:cmd:buy-listing'; listingId: string; price: number; name?: string }
@@ -73,6 +74,16 @@ export interface BatchOutcome {
   interrupted?: boolean;
 }
 
+/** Two prices to sell one card at, from the live market. */
+export interface SaleQuote {
+  /** Below the cheapest offer: sells first. */
+  quick: number;
+  /** As close to the usual price as the market allows. */
+  best: number;
+  median: number | null;
+  lowest: number | null;
+}
+
 export interface CommandResponse extends BatchOutcome {
   ok?: boolean;
   error?: string;
@@ -103,5 +114,6 @@ export interface CommandResponse extends BatchOutcome {
   opportunities?: BuyOrderOpportunity[];
   bargains?: MarketDeal[];
   scannedListings?: number;
+  quote?: SaleQuote;
   result?: BatchOutcome;
 }

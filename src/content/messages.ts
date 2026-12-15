@@ -24,6 +24,8 @@ import { placeBatchBuyOrders, placeBuyOrder, scanBuyOrderOpportunities } from '.
 import { executeAutoGames } from './automation/games';
 import { isMiniGameRoute, runDomainTask, runSpaPilotTask, type TaskDomain } from './operations';
 import { getCardAvailability, isInterrupted, loadCardLedger, positiveInteger } from './safety';
+import { computeSpareCopies } from '../lib/analytics/fees';
+import { evaluateDuplicate, salePrices } from '../lib/analytics/duplicates';
 import { fulfilled, mapLimit } from '../lib/concurrency';
 import { mergeSettings, pilotSettings, type KyaraSettings } from '../types/settings';
 import { handleTradeCommand } from './trade-commands';
@@ -290,13 +292,30 @@ export function setupMessageListener(): () => void {
           return;
         }
 
+        if (message.type === 'km:cmd:quote-sale') {
+          const characterId = positiveInteger(message.characterId, 'Carte');
+          const { entry, listed, pinned } = await getCardAvailability(characterId);
+          if (pinned.has(characterId)) throw new Error('Carte protégée : enlève la protection pour la vendre.');
+          if (computeSpareCopies(entry, listed, 1, true) < 1) {
+            throw new Error(Number(entry?.qty) > 0 ? "Kyara n'autorise pas encore sa revente, ou elle est déjà en vente." : "Tu n'as pas cette carte.");
+          }
+          const live = await fetchLiveStats({ characterId });
+          if (live.median7d === null && live.median30d === null && live.lowestFixed === null) throw new Error('Kyara ne donne aucun prix pour cette carte. Réessaie plus tard.');
+          const card = runtimeCache.catalogById?.get(characterId) || { id: characterId, name: `Carte #${characterId}`, rarity: entry?.rarity || 'C', series: '' };
+          const ev = evaluateDuplicate(card, entry, live, runtimeCache.recycleMap || DEFAULT_RECYCLE_VALUES, state.currentSettings, listed);
+          sendResponse({ ok: true, quote: { ...salePrices(ev), median: live.median7d ?? live.median30d, lowest: live.lowestFixed } });
+          return;
+        }
+
         if (message.type === 'km:cmd:single-sell') {
-          const { characterId, price, durationHours = 12 } = message;
+          const { characterId, price, durationHours = 12, allowLast = false } = message;
           positiveInteger(characterId, 'Carte');
           positiveInteger(price, 'Prix');
           if (![12, 24, 48].includes(Number(durationHours))) throw new Error('Durée invalide');
           const available = await getCardAvailability(Number(characterId));
-          if (available.spare < 1) throw new Error('Aucun exemplaire disponible ou carte protégée.');
+          const sellable = !allowLast ? available.spare
+            : available.pinned.has(Number(characterId)) ? 0 : computeSpareCopies(available.entry, available.listed, 1, true);
+          if (sellable < 1) throw new Error('Aucun exemplaire disponible ou carte protégée.');
           await kyaraApi('/market/listings', {
             method: 'POST', withPass: true,
             body: { characterId: Number(characterId), type: 'fixed', price: Number(price), buyoutPrice: null, durationHours: Number(durationHours) }
@@ -569,7 +588,7 @@ export function setupMessageListener(): () => void {
     };
     const readOnly = [
       'km:cmd:refresh', 'km:cmd:scan-deals', 'km:cmd:preview-batch-buy',
-      'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:cmd:find-bargains', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
+      'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:cmd:find-bargains', 'km:cmd:quote-sale', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
       'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove'
     ].includes(message?.type);
     const resolveDomain = (type?: string): TaskDomain => {

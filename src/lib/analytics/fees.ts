@@ -71,7 +71,8 @@ export function computeRecyclableCopies(entry: CollectionEntry | null | undefine
  * just bought and locked, the older copy can be sold.
  * Copies the player bought only to resell them (`investQty`) are not kept, even the last one.
  */
-export function computeSpareCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1): number {
+/** `keepNone`: the player chose to part with the last copy too. */
+export function computeSpareCopies(entry: CollectionEntry | null | undefined, activeListedQty = 0, keepCopies = 1, keepNone = false): number {
   if (!entry || entry.pinned) return 0;
   const qty = count(entry.qty);
   const listed = count(activeListedQty);
@@ -79,7 +80,7 @@ export function computeSpareCopies(entry: CollectionEntry | null | undefined, ac
   const locked = count(entry.locked ?? entry.lockedQty);
   // `locked` may hold copies engaged elsewhere: only our own resale purchases are known to stay.
   const lockedElsewhere = Math.max(0, locked - flipQty);
-  const kept = Math.min(Math.max(1, count(keepCopies)), Math.max(0, qty - count(entry.flip?.investQty)));
+  const kept = keepNone ? 0 : Math.min(Math.max(1, count(keepCopies)), Math.max(0, qty - count(entry.flip?.investQty)));
   const beyondKept = qty - lockedElsewhere - listed - kept;
 
   const serverListable = entry.listable !== undefined && entry.listable !== null ? count(entry.listable) : null;

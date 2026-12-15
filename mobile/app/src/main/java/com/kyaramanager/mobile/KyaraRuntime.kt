@@ -163,7 +163,8 @@ class KyaraRuntime(private val appContext: Context) {
         // Never block Application.onCreate or start a ForegroundService outside a visible Activity under Battery Saver.
         scope.launch {
             runCatching { discordNotifier.seedFromStore() }
-            runCatching { store.updatePrefs { it.copy(multiProfileSupported = webViewPool.isMultiProfileSupported) } }
+            // Read outside the store lock: the WebView check waits for the main thread, which may be waiting for that lock.
+            runCatching { webViewPool.isMultiProfileSupported }.onSuccess { supported -> store.updatePrefs { it.copy(multiProfileSupported = supported) } }
             refreshStateImmediate()
             if (store.getPrefs().autoCheckUpdates) {
                 checkForUpdates(silent = true)

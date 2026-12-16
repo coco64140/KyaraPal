@@ -142,7 +142,7 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
 }
 
 /** The trading switches of every account, with a button to flip each. `exchanges`: whether exchanges between accounts are on, given once there are several. */
-export function tradingSettingsReply(accounts: AccountSnapshot[], exchanges?: boolean): Reply {
+export function tradingSettingsReply(accounts: AccountSnapshot[], exchanges?: boolean, back = 'z'): Reply {
   const isMulti = accounts.length > 1;
   const on = (name: string) => (isMulti ? ` (${name})` : '');
   const rows = accounts.map((snap) => ({ snap, s: normalizeSettings(snap.settings) }));
@@ -162,8 +162,8 @@ export function tradingSettingsReply(accounts: AccountSnapshot[], exchanges?: bo
       ...rows.flatMap(({ snap, s }) => ([['m', 'les rachats auto', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
         { text: `${isOn ? 'Éteindre' : 'Allumer'} ${label}${on(snap.account.name)}`, callback_data: `x:${snap.account.id}:${kind}:${isOn ? 0 : 1}` }
       ])),
-      ...(exchanges === undefined ? [] : [[{ text: `${exchanges ? 'Éteindre' : 'Allumer'} les échanges entre comptes`, callback_data: `X:${exchanges ? 0 : 1}` }]]),
-      [{ text: 'Retour au trading', callback_data: 'z' }]
+      ...(exchanges === undefined ? [] : [[{ text: `${exchanges ? 'Éteindre' : 'Allumer'} les échanges entre comptes`, callback_data: `X:${isMulti ? '' : `${accounts[0].account.id}:`}${exchanges ? 0 : 1}` }]]),
+      [{ text: 'Retour au trading', callback_data: back }]
     ]
   };
 }
@@ -244,13 +244,13 @@ export const listWithdrawals = (accounts: AccountSnapshot[]): Withdrawal[] =>
     .slice(0, MAX_LISTINGS);
 
 /** `listId` ties the buttons to the rows the player saw. */
-export function withdrawalsReply(rows: Withdrawal[], listId: string, isMulti: boolean): Reply {
+export function withdrawalsReply(rows: Withdrawal[], listId: string, isMulti: boolean, back = 'u'): Reply {
   if (!rows.length) return { text: 'Aucune carte en vente.' };
   return {
     text: 'Quelle carte retirer de la vente ?',
     buttons: [
       ...rows.map((r, i) => [{ text: `${r.name}, ${chakra(r.price)}${r.isLast ? ', seul exemplaire' : ''}${isMulti ? ` (${r.accountName})` : ''}`, callback_data: `w:${listId}:${i}` }]),
-      [{ text: 'Retour aux ventes', callback_data: 'u' }]
+      [{ text: 'Retour aux ventes', callback_data: back }]
     ]
   };
 }
@@ -323,7 +323,8 @@ export function findPotential(cards: CatalogCard[], prices: Record<number, CardP
 }
 
 /** `owners`: on which accounts each card is, once there are several. */
-export function potentialReply(found: Potential[], checked: number, owners?: (card: CatalogCard) => string): Reply {
+/** `accountId`: whose collection, so that a tap opens the card for that account. */
+export function potentialReply(found: Potential[], checked: number, accountId?: string): Reply {
   const analysed = plural(checked, 'carte analysée', 'cartes analysées');
   if (!found.length) {
     return { text: `Aucune de tes légendaires ou mythiques ne se vend nettement au-dessus de son prix habituel en ce moment (${analysed}).` };
@@ -333,12 +334,12 @@ export function potentialReply(found: Potential[], checked: number, owners?: (ca
     text: [
       `${found.length > 1 ? `${num(found.length)} cartes se vendent` : '1 carte se vend'} bien au-dessus de ${found.length > 1 ? 'leur' : 'son'} prix habituel (${analysed}) :`,
       ...shown.map(({ card, median, lowest, sales7d, price }, i) => [
-        `${i + 1}. ${card.name}, ${RARITY[card.rarity] || card.rarity}${owners ? ` [${owners(card)}]` : ''}`,
+        `${i + 1}. ${card.name}, ${RARITY[card.rarity] || card.rarity}`,
         `En vente dès ${chakra(lowest)}, prix habituel ${chakra(median)} (+${Math.round((lowest / median - 1) * 100)} %)${sales7d != null ? `, ${plural(sales7d, 'vente')} en 7 jours` : ''}`,
         `À vendre vers ${chakra(price)} : tu recevrais ${chakra(computeNetProceeds(price))}.`
       ].join('\n')),
       "Le prix habituel vient des ventes de la semaine, l'autre des annonces en cours : une annonce chère ne part pas toujours. Touche une carte pour la vendre."
     ].join('\n\n'),
-    buttons: shown.map(({ card, price }, i) => [{ text: `${i + 1}. ${card.name}, ${chakra(price)}`, callback_data: `c:${card.id}` }])
+    buttons: shown.map(({ card, price }, i) => [{ text: `${i + 1}. ${card.name}, ${chakra(price)}`, callback_data: accountId ? `C:${accountId}:${card.id}` : `c:${card.id}` }])
   };
 }

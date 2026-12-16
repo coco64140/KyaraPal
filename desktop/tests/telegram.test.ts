@@ -420,10 +420,10 @@ it('offers a button for each command, and obeys it like the command', async () =
   say('Accueil');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
   press(button('Mettre le pilote en pause'));
-  await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(patches).toEqual([{ masterEnabled: false }]));
   expect(texts('editMessageText').at(-1)).toContain('Principal : pilote en pause');
   say('État');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote en pause'));
 });
 
 it('sends a mythic face down, and the player turns it over step by step', async () => {
@@ -530,7 +530,7 @@ it('tells when a tap changed nothing, refreshes in place, and pauses with one ta
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
   press(button('Lancer le pilote'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Principal : pilote lancé'));
-  expect(resumeAll).toHaveBeenCalledTimes(1);
+  expect(patches.at(-1)).toEqual({ masterEnabled: true });
 
   approvals = [ask()];
   await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.startsWith('Vendre'))).toBe(true));
@@ -600,28 +600,52 @@ it('puts the account first in every message once there are several', async () =>
   await pair();
   await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.startsWith('[Second] Vendre'))).toBe(true));
   expect(texts('sendMessage').join('\n')).not.toContain('Compte :');
+  const picker = () => calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.reply_markup.inline_keyboard;
   say('/ventes');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\]\nAucune carte en vente\.[^]*\n\n\[Second\]\nEn vente \(1\) :\nAlpha : 90\s◆/));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Ventes : quel compte ?'));
+  expect(picker()).toEqual([[{ text: 'Principal', callback_data: 'u:a' }, { text: 'Second', callback_data: 'u:b' }]]);
+  press('u:b');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Second\]\nEn vente \(1\) :\nAlpha : 90\s◆/));
+  press(button('Voir Principal'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Principal\]\nAucune carte en vente\./));
+
   say('Pilotes');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
-  const start = button('Lancer Second');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Accueil : quel compte ?'));
+  press('e:b');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Second : pilote en pause/));
+  const start = button('Lancer le pilote');
   press(start);
   press(start);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote lancé/));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Second : pilote lancé/));
   await new Promise((r) => setTimeout(r, 30));
   expect(patches).toEqual([{ masterEnabled: true }]);
-  expect(button('Mettre en pause Principal')).toBe('G:a:0');
+  expect(button('Mettre le pilote en pause')).toBe('G:b:0');
   others[0].settings.masterEnabled = false;
+
   say('Trading');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Rachats auto'));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Trading : quel compte ?'));
+  press('z:b');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Second\]\nRachats auto/));
   press(button('Réglages'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Échanges entre tes comptes : éteints'));
+  expect(texts('editMessageText').at(-1)).not.toContain('[Principal]');
   const exchanges = button('Allumer les échanges entre comptes');
   press(exchanges);
   press(exchanges);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Échanges entre tes comptes : allumés'));
   expect(isTrading).toBe(true);
-  expect(button('Éteindre les échanges entre comptes')).toBe('X:0');
-  say('/etat');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
+  expect(button('Éteindre les échanges entre comptes')).toBe('X:b:0');
+
+  // Each account's collection is analysed alone.
+  snap.ownedIds = [6];
+  others[0] = { ...others[0], ownedIds: [] } as unknown as AccountSnapshot;
+  cardPrices.mockResolvedValue({ 6: { median: 280, lowest: 500, sales7d: 3, recycle: 1 } });
+  say('/analyse');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Analyser la collection de quel compte ?'));
+  press('P:b');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Second\]\nTu n'as aucune légendaire/));
+  press('P:a');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Principal\]\n1 carte se vend/));
+  expect(cardPrices).toHaveBeenLastCalledWith('a', [6]);
+  expect(button('1. Épsilon Zéro, 499\u00a0◆')).toBe('C:a:6');
 });

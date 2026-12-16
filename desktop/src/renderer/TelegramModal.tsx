@@ -76,17 +76,13 @@ export const TelegramModal: React.FC<{
         {status.state === 'linked' && (
           <>
             <p>Relié à <b>@{status.botName}</b>. Seul ton compte Telegram peut lui donner des ordres.</p>
+            <p>Quatre boutons sous la discussion :</p>
             <dl className="orders">
-              <dt>/etat</dt><dd>où en sont les comptes et ce qui s'est passé</dd>
-              <dt>/demandes</dt><dd>renvoie les demandes en attente</dd>
-              <dt>/ventes</dt><dd>annonces en cours et dernières ventes</dd>
-              <dt>/trading</dt><dd>trades en cours, à allumer ou éteindre, et cartes sous-évaluées à acheter</dd>
-              <dt>/retirer</dt><dd>retire une carte de la vente et la protège</dd>
-              <dt>/carte</dt><dd>cherche une carte, pour la vendre ou la protéger</dd>
-              <dt>/pause</dt><dd>met tous les pilotes en pause</dd>
-              <dt>/lancer</dt><dd>lance tous les pilotes</dd>
+              <dt>Accueil</dt><dd>où en sont tes comptes, lancer ou mettre en pause chaque pilote, les demandes en attente</dd>
+              <dt>Ventes</dt><dd>annonces en cours et dernières ventes, retirer une carte de la vente</dd>
+              <dt>Trading</dt><dd>trades en cours, bonnes affaires à acheter, analyse de ta collection, et les réglages</dd>
+              <dt>Chercher</dt><dd>ou écris directement un nom, une rareté ou un prix, pour vendre ou protéger une carte</dd>
             </dl>
-            <p>Chaque commande a aussi son bouton sous la discussion.</p>
             <p>Quand un booster contient une Mythique, le bot t'envoie ce booster encore fermé : tu l'ouvres toi-même, carte après carte, avec les animations et les sons de Kyara.</p>
             <p>Il t'écrit aussi quand une carte que tu as choisie dans /trading est mise en vente, pour un pilote bloqué, un compte déconnecté ou une alerte de prix.</p>
             <p className="sub">KyaraPal doit tourner sur cet appareil pour que tes réponses soient prises en compte : PC allumé, ou pilote actif sur le téléphone.</p>

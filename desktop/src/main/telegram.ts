@@ -7,7 +7,7 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, tradingSettingsReply, withdrawalsReply, type Bargains, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
 import type { Clip } from './opening-film';
 
@@ -26,45 +26,38 @@ const OFFLINE_MS = 60_000;
 const SECRET_MS = 60 * 60_000;
 /** Without the film of the opening: what the button says under the card face down, blurred, less blurred. The next one shows it. */
 const TURNS = ['Retourner la carte', 'Voir plus net', 'Révéler'];
-/** The first six are the buttons under the chat. `old`: the label an older keyboard may still send. */
+/** The first four are the buttons under the chat. `old`: labels an older keyboard may still send. */
 const COMMANDS = [
-  { command: 'etat', label: 'Résumé', old: 'État', description: 'Où en sont tes comptes' },
-  { command: 'demandes', label: 'À valider', old: 'Demandes', description: 'Les demandes du pilote qui attendent ta réponse' },
+  { command: 'accueil', label: 'Accueil', old: ['Résumé', 'État', 'Pilotes'], description: 'Tes comptes, tes pilotes et les demandes en attente' },
   { command: 'ventes', label: 'Ventes', description: 'Tes annonces et tes dernières ventes' },
-  { command: 'trading', label: 'Trading', description: 'Tes trades, et des cartes sous-évaluées à acheter' },
-  { command: 'carte', label: 'Chercher', old: 'Carte', description: 'Chercher une carte par nom, rareté ou prix' },
-  { command: 'pilotes', label: 'Pilotes', description: 'Lancer ou mettre en pause les pilotes' },
+  { command: 'trading', label: 'Trading', description: 'Tes trades, les bonnes affaires et les réglages' },
+  { command: 'carte', label: 'Chercher', old: ['Carte'], description: 'Chercher une carte par nom, rareté ou prix' },
+  { command: 'demandes', label: 'À valider', old: ['Demandes'], description: 'Renvoyer les demandes qui attendent ta réponse' },
   { command: 'retirer', label: 'Retirer', description: 'Retirer une carte de la vente' },
-  { command: 'analyse', label: 'Analyse', description: 'Tes légendaires et mythiques qui se vendent bien au-dessus de leur prix habituel' },
+  { command: 'analyse', label: 'Analyse', description: 'Tes cartes qui se vendent bien au-dessus de leur prix habituel' },
   { command: 'pause', label: 'Pause', description: 'Mettre tous les pilotes en pause' },
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
 ];
-const BUTTONS = COMMANDS.slice(0, 6);
+const BUTTONS = COMMANDS.slice(0, 4);
 const HELP = [
-  'Les boutons sous la discussion :',
   ...BUTTONS.map((c) => `${c.label} : ${c.description}`),
   '',
-  "Écris le nom d'une carte pour la chercher, même sans les accents.",
-  'Ou des critères, dans ta collection : mythique, au-dessus de 1000, légendaire sous 500…'
+  "Pour chercher, écris simplement le nom d'une carte (gojo), une rareté (mythique) ou un prix (au-dessus de 1000)."
 ].join('\n');
 /** Cards listed by a search with criteria, and cards priced live for it. */
 const MAX_FOUND = 15;
 const MAX_PRICED = 60;
 const RARITY_ORDER = 'MLERUC';
-const MENU = COMMANDS.map(({ command, description }) => ({ command, description }));
+const MENU = [{ command: 'accueil', description: COMMANDS[0].description }, ...COMMANDS.slice(1).map(({ command, description }) => ({ command, description }))];
 /** Fixed buttons under the chat. Telegram sends their label as an ordinary message. */
 const KEYBOARD = {
-  // Three per row: four labels get cut on a phone.
-  keyboard: [BUTTONS.slice(0, 3), BUTTONS.slice(3)].map((row) => row.map((c) => ({ text: c.label }))),
+  keyboard: [BUTTONS.slice(0, 2), BUTTONS.slice(2)].map((row) => row.map((c) => ({ text: c.label }))),
   resize_keyboard: true,
   is_persistent: true,
   input_field_placeholder: "Nom d'une carte, ou un bouton"
 };
 const DONE = 'Déjà fait.';
 const refresh = (data: string) => [{ text: 'Actualiser', callback_data: data }];
-const pilotsReply = (isOn: boolean): Reply => isOn
-  ? { text: 'Les pilotes sont lancés.', buttons: [[{ text: 'Mettre en pause', callback_data: 'g:0' }]] }
-  : { text: 'Tous les pilotes sont en pause.', buttons: [[{ text: 'Relancer', callback_data: 'g:1' }]] };
 const OUTDATED = "Cette demande n'est plus d'actualité.";
 
 /** The message sent for one request. `text` is what it shows now. */
@@ -226,6 +219,8 @@ export class TelegramRemote {
   private bargains: Bargains | null = null;
   private isSearching = false;
   private isAnalysing = false;
+  /** The look the home last reported from, so that a tap on it keeps the same report. */
+  private shownVisit?: Visit;
   private readonly offlineSince = new Map<string, number>();
   /** Requests being answered: their message must not change meanwhile. */
   private readonly answering = new Set<string>();
@@ -557,7 +552,7 @@ export class TelegramRemote {
     }
     if (!message?.text || message.chat.type !== 'private') return;
     const text = message.text.trim();
-    const pressed = COMMANDS.find((c) => c.label === text || c.old === text);
+    const pressed = COMMANDS.find((c) => c.label === text || c.old?.includes(text));
     const [command, arg = ''] = pressed ? [`/${pressed.command}`] : text.split(/\s+(.*)/s);
     if (!this.saved.chatId) {
       if (command !== '/start' || !this.pairing || arg !== this.pairing.code) return;
@@ -573,17 +568,15 @@ export class TelegramRemote {
     if (message.chat.id !== this.saved.chatId) return;
     if (command === '/pause') {
       this.deps.pauseAll();
-      await this.reply(this.pilots(() => false));
+      await this.reply(this.home(() => false));
     } else if (command === '/lancer') {
       if (Date.now() / 1_000 - message.date > STALE_ORDER_SEC) {
         await this.send("Le PC était injoignable quand tu as envoyé /lancer. Rien n'a changé : renvoie-le si tu le veux toujours.");
       } else {
         this.deps.resumeAll();
-        await this.reply(this.pilots(() => true));
+        await this.reply(this.home(() => true));
       }
-    } else if (command === '/pilotes') {
-      await this.reply(this.pilots());
-    } else if (command === '/etat') {
+    } else if (command === '/accueil' || command === '/etat' || command === '/pilotes') {
       await this.showState();
     } else if (command === '/demandes') {
       await this.resendRequests();
@@ -638,11 +631,36 @@ export class TelegramRemote {
 
   /** Since the last look, then the next look starts from now. */
   private async showState(messageId?: number): Promise<void> {
-    const waiting = listApprovals(this.deps.getAccounts()).pending.length;
-    const buttons = [...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd' }]] : []), refresh('e')];
-    await this.reply({ text: stateReply(this.deps.getAccounts(), this.saved.visit), buttons }, messageId);
+    this.shownVisit = this.saved.visit;
+    await this.reply(this.home(), messageId);
     this.saved.visit = takeVisit(this.deps.getAccounts());
     this.save();
+  }
+
+  /**
+   * The home: where each account stands, a button per pilot to start or pause it, and the requests waiting.
+   * `wanted`: the pilot state just asked for, shown before the snapshot catches up.
+   */
+  private home(wanted: (a: AccountSnapshot) => boolean | undefined = () => undefined): Reply {
+    const accounts = this.deps.getAccounts();
+    const isOn = (a: AccountSnapshot) => wanted(a) ?? Boolean(a.settings.masterEnabled);
+    const shown = accounts.map((a) => (wanted(a) === undefined ? a : { ...a, settings: { ...a.settings, masterEnabled: isOn(a) } }));
+    const piloted = accounts.filter((a) => a.account.mode !== 'manual');
+    const waiting = listApprovals(accounts).pending.length;
+    const pilots = piloted.length > 1
+      ? [
+          ...piloted.map((a) => [{ text: `${isOn(a) ? 'Mettre en pause' : 'Lancer'} ${a.account.name}`, callback_data: `G:${a.account.id}:${isOn(a) ? 0 : 1}` }]),
+          [{ text: 'Tout mettre en pause', callback_data: 'g:0' }, { text: 'Tout lancer', callback_data: 'g:1' }]
+        ]
+      : piloted.map((a) => [{ text: isOn(a) ? 'Mettre le pilote en pause' : 'Lancer le pilote', callback_data: `g:${isOn(a) ? 0 : 1}` }]);
+    return {
+      text: stateReply(shown, this.shownVisit),
+      buttons: [
+        ...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd' }]] : []),
+        ...pilots,
+        refresh('e')
+      ]
+    };
   }
 
   private sales(): Reply {
@@ -650,22 +668,16 @@ export class TelegramRemote {
     return { text: salesReply(this.deps.getAccounts()), buttons: [...(canWithdraw ? [[{ text: 'Retirer une carte de la vente', callback_data: 'l:' }]] : []), refresh('u')] };
   }
 
+  private trading(): Reply {
+    const reply = tradingReply(this.deps.getAccounts());
+    return { text: reply.text, buttons: [...(reply.buttons || []), [{ text: 'Analyser ma collection', callback_data: 'P' }], [{ text: 'Réglages', callback_data: 'R' }, ...refresh('z')]] };
+  }
+
   /** `wantsExchanges`: the state just asked for, shown before the config is read back. */
-  private trading(wantsExchanges?: boolean): Reply {
+  private tradingSettings(wantsExchanges?: boolean): Reply {
     const accounts = this.deps.getAccounts();
-    const reply = tradingReply(accounts);
     // Exchanges need two accounts at least.
-    const isOn = wantsExchanges ?? this.deps.isAutoTradeOn();
-    const exchanges = accounts.length > 1;
-    return {
-      text: exchanges ? `${reply.text}\n\nÉchanges entre tes comptes : ${isOn ? 'allumés' : 'éteints'}` : reply.text,
-      buttons: [
-        ...(reply.buttons || []),
-        ...(exchanges ? [[{ text: `${isOn ? 'Éteindre' : 'Allumer'} les échanges entre comptes`, callback_data: `X:${isOn ? 0 : 1}` }]] : []),
-        [{ text: 'Analyser ma collection', callback_data: 'P' }],
-        refresh('z')
-      ]
-    };
+    return tradingSettingsReply(accounts, accounts.length > 1 ? wantsExchanges ?? this.deps.isAutoTradeOn() : undefined);
   }
 
   /** The player's cards that meet the criteria, dearest first. Missing prices are read on the market. */
@@ -820,18 +832,20 @@ export class TelegramRemote {
     }
     if (choice === 'e') return this.showState(messageId).then(() => 'À jour.');
     if (choice === 'u') return this.reply(this.sales(), messageId).then(() => 'À jour.');
-    if (choice === 'z') return this.reply(this.trading(), messageId).then(() => 'À jour.');
+    if (choice === 'z') return this.reply(this.trading(), messageId);
+    if (choice === 'R') return this.reply(this.tradingSettings(), messageId);
     if (choice === 'g') {
       const isOn = args[0] === '1';
       if (isOn) this.deps.resumeAll();
       else this.deps.pauseAll();
-      return this.reply(this.pilots(() => isOn), messageId);
+      await this.reply(this.home((a) => (a.account.mode === 'manual' ? undefined : isOn)), messageId);
+      return isOn ? 'Pilotes lancés.' : 'Pilotes en pause.';
     }
     if (choice === 'X') {
       const isOn = args[0] === '1';
       if (this.deps.isAutoTradeOn() === isOn) return DONE;
       this.deps.setAutoTrade(isOn);
-      await this.reply(this.trading(isOn), messageId);
+      await this.reply(this.tradingSettings(isOn), messageId);
       return isOn ? 'Échanges allumés.' : 'Échanges éteints.';
     }
     if (choice === 'G') {
@@ -841,7 +855,8 @@ export class TelegramRemote {
       if (Boolean(snap.settings.masterEnabled) === isOn) return DONE;
       this.deps.patchSettings(snap.account.id, { masterEnabled: isOn });
       // The settings may reach the snapshot a moment later: the wanted state is shown at once.
-      return this.reply(this.pilots((a) => (a.account.id === snap.account.id ? isOn : undefined)), messageId);
+      await this.reply(this.home((a) => (a.account.id === snap.account.id ? isOn : undefined)), messageId);
+      return `${snap.account.name} : pilote ${isOn ? 'lancé' : 'en pause'}.`;
     }
     if (choice === 't') {
       const reveal = this.saved.reveals?.find((r) => r.id === args[0]);
@@ -867,7 +882,7 @@ export class TelegramRemote {
     const key = kind === 'r' ? 'tradingEnabled' : 'autoMarketEnabled';
     if (Boolean(normalizeSettings(snap.settings)[key]) === isOn) return DONE;
     this.deps.patchSettings(accountId, { [key]: isOn });
-    await this.reply(this.trading(), messageId);
+    await this.reply(this.tradingSettings(), messageId);
   }
 
   private async searchBargains(accountId: string): Promise<void> {
@@ -1065,26 +1080,6 @@ export class TelegramRemote {
       `${row.name}, ${RARITY[row.rarity] || row.rarity}`,
       row.target ? `Ton exemplaire est mis en vente à ${chakra(row.target)} ou plus` : ''
     ].filter(Boolean).join('\n');
-  }
-
-  /**
-   * Where each pilot stands, with a button per account to start or stop it, and two for all of them.
-   * `wanted`: the state just asked for, shown before the snapshot catches up.
-   */
-  private pilots(wanted: (a: AccountSnapshot) => boolean | undefined = () => undefined): Reply {
-    const accounts = this.deps.getAccounts();
-    const isOn = (a: AccountSnapshot) => a.account.mode !== 'manual' && (wanted(a) ?? Boolean(a.settings.masterEnabled));
-    if (accounts.length <= 1) return pilotsReply(accounts.some(isOn));
-    return {
-      text: accounts.map((a) => `[${a.account.name}] ${a.account.mode === 'manual' ? 'sans pilote' : isOn(a) ? 'pilote lancé' : 'pilote en pause'}`).join('\n'),
-      buttons: [
-        ...accounts.filter((a) => a.account.mode !== 'manual').map((a) => [{
-          text: `${isOn(a) ? 'Mettre en pause' : 'Lancer'} ${a.account.name}`,
-          callback_data: `G:${a.account.id}:${isOn(a) ? 0 : 1}`
-        }]),
-        [{ text: 'Tout mettre en pause', callback_data: 'g:0' }, { text: 'Tout lancer', callback_data: 'g:1' }]
-      ]
-    };
   }
 
   /** `[Second] ` once there are several accounts, else nothing. */

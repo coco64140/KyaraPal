@@ -97,58 +97,74 @@ export function salesReply(accounts: AccountSnapshot[], now = Date.now()): strin
 
 const signed = (n: number): string => `${n > 0 ? '+' : ''}${chakra(n)}`;
 
-/** The trading switches of every account, with buttons to flip them and to look for offers once one is on, then the gains and the trades in progress. */
+const isOnLabel = (isOn: boolean | undefined, plural = 's') => (isOn ? `allumé${plural}` : `éteint${plural}`);
+
+/** Each account's trades: the gains, what is in progress, and a button to look for offers once trading is on. The switches are in tradingSettingsReply. */
 export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Reply {
   const isMulti = accounts.length > 1;
   const on = (name: string) => (isMulti ? ` (${name})` : '');
   const rows = accounts.map((snap) => ({ snap, s: normalizeSettings(snap.settings) }));
   return {
-    text: [
-      // One section per account: its switches, its gains, its trades.
-      ...rows.map(({ snap, s }) => {
-        const report = buildDealsReport([snap], now);
-        const open = report.rows.filter((r) => r.status === 'listed' || r.status === 'waiting');
-        const hidden = open.length - MAX_LISTINGS;
-        const isAny = s.autoMarketEnabled || s.tradingEnabled;
-        const today = tradingDay(snap, now);
-        const blocked = !s.masterEnabled ? 'Pilote en pause : aucun trade pour le moment.'
-          : s.goal && s.goal.kind !== 'chakra' ? 'En attente de la fin de ton objectif.'
-          : s.dryRun ? 'Simulation active : aucun vrai trade.' : '';
-        const switches = [
+    text: rows.map(({ snap, s }) => {
+      const report = buildDealsReport([snap], now);
+      const open = report.rows.filter((r) => r.status === 'listed' || r.status === 'waiting');
+      const hidden = open.length - MAX_LISTINGS;
+      const isAny = s.autoMarketEnabled || s.tradingEnabled;
+      const today = tradingDay(snap, now);
+      const blocked = !s.masterEnabled ? 'Pilote en pause : aucun trade pour le moment.'
+        : s.goal && s.goal.kind !== 'chakra' ? 'En attente de la fin de ton objectif.'
+        : s.dryRun ? 'Simulation active : aucun vrai trade.' : '';
+      return [
+        [
           isMulti ? `[${snap.account.name}]` : '',
-          `Vendre puis racheter moins cher : ${s.autoMarketEnabled ? 'allumé' : 'éteint'}`,
-          `Trades risqués : ${s.tradingEnabled ? `allumés, ${chakra(s.tradingMaxStake!)} au plus par carte, ${s.tradingMinRate} % de bénéfice minimum` : 'éteints'}`,
+          `Rachats auto : ${isOnLabel(s.autoMarketEnabled)}. Trades risqués : ${isOnLabel(s.tradingEnabled)}.`,
           isAny ? `Gain prévu aujourd'hui : ${signed(today.gain)} (${today.status})` : '',
           s.tradingEnabled ? today.warning ?? '' : '',
           isAny ? blocked : ''
-        ].filter(Boolean).join('\n');
-        return [
-          switches,
-          report.sold > 0 ? `Gain réel : ${signed(report.gain)} sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}` : 'Aucune carte revendue pour le moment.',
-          open.length
-            ? [
-                `En cours (${num(open.length)}) :`,
-                ...open.slice(0, MAX_LISTINGS).map((r) => {
-                  const sale = `${r.status === 'listed' ? 'en vente' : 'à vendre'} à ${chakra(r.price)}`;
-                  return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `${r.isInvest ? 'achetée' : 'rachetée'} ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}`;
-                }),
-                hidden > 0 ? `et ${plural(hidden, 'autre')}` : ''
-              ].filter(Boolean).join('\n')
-            : 'Aucun trade en cours.'
-        ].join('\n\n');
-      }),
+        ].filter(Boolean).join('\n'),
+        report.sold > 0 ? `Gain réel : ${signed(report.gain)} sur ${plural(report.sold, 'carte revendue', 'cartes revendues')}` : 'Aucune carte revendue pour le moment.',
+        open.length
+          ? [
+              `En cours (${num(open.length)}) :`,
+              ...open.slice(0, MAX_LISTINGS).map((r) => {
+                const sale = `${r.status === 'listed' ? 'en vente' : 'à vendre'} à ${chakra(r.price)}`;
+                return `${r.name} : ${r.isLone ? `${sale}, pas rachetée` : `${r.isInvest ? 'achetée' : 'rachetée'} ${chakra(r.paid)}, ${sale}, gain prévu ${signed(r.gain)}`}`;
+              }),
+              hidden > 0 ? `et ${plural(hidden, 'autre')}` : ''
+            ].filter(Boolean).join('\n')
+          : 'Aucun trade en cours.'
+      ].join('\n\n');
+    }).join('\n\n'),
+    buttons: rows
+      .filter(({ snap, s }) => (s.autoMarketEnabled || s.tradingEnabled) && !snap.needsLogin)
+      .map(({ snap }) => [{ text: `Chercher des bonnes affaires${on(snap.account.name)}`, callback_data: `b:${snap.account.id}` }])
+  };
+}
+
+/** The trading switches of every account, with a button to flip each. `exchanges`: whether exchanges between accounts are on, given once there are several. */
+export function tradingSettingsReply(accounts: AccountSnapshot[], exchanges?: boolean): Reply {
+  const isMulti = accounts.length > 1;
+  const on = (name: string) => (isMulti ? ` (${name})` : '');
+  const rows = accounts.map((snap) => ({ snap, s: normalizeSettings(snap.settings) }));
+  return {
+    text: [
+      ...rows.map(({ snap, s }) => [
+        isMulti ? `[${snap.account.name}]` : '',
+        `Rachats auto (vendre puis racheter moins cher) : ${isOnLabel(s.autoMarketEnabled)}`,
+        `Trades risqués : ${s.tradingEnabled ? `allumés, ${chakra(s.tradingMaxStake!)} au plus par carte, ${s.tradingMinRate} % de bénéfice minimum` : 'éteints'}`
+      ].filter(Boolean).join('\n')),
+      exchanges === undefined ? '' : `Échanges entre tes comptes : ${isOnLabel(exchanges)}`,
       rows.some(({ s }) => !s.autoMarketEnabled || !s.tradingEnabled)
         ? "Avant d'allumer : si l'exemplaire à racheter est déjà parti, ta carte reste en vente, même si c'est la seule. Protège celles que tu veux garder."
         : ''
     ].filter(Boolean).join('\n\n'),
-    buttons: rows.flatMap(({ snap, s }) => [
-      ...([['m', 'les rachats', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
+    buttons: [
+      ...rows.flatMap(({ snap, s }) => ([['m', 'les rachats auto', s.autoMarketEnabled], ['r', 'les trades risqués', s.tradingEnabled]] as const).map(([kind, label, isOn]) => [
         { text: `${isOn ? 'Éteindre' : 'Allumer'} ${label}${on(snap.account.name)}`, callback_data: `x:${snap.account.id}:${kind}:${isOn ? 0 : 1}` }
-      ]),
-      ...((s.autoMarketEnabled || s.tradingEnabled) && !snap.needsLogin
-        ? [[{ text: `Chercher des cartes sous-évaluées${on(snap.account.name)}`, callback_data: `b:${snap.account.id}` }]]
-        : [])
-    ])
+      ])),
+      ...(exchanges === undefined ? [] : [[{ text: `${exchanges ? 'Éteindre' : 'Allumer'} les échanges entre comptes`, callback_data: `X:${exchanges ? 0 : 1}` }]]),
+      [{ text: 'Retour au trading', callback_data: 'z' }]
+    ]
   };
 }
 

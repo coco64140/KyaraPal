@@ -228,16 +228,20 @@ it('/trading shows the trades and flips a switch once, even after two taps', asy
   ];
   await pair();
   say('Trading');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Trades risqués : éteints[^]*Epsilon : rachetée 100\s◆, à vendre à 300\s◆, gain prévu \+179\s◆/));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Trades risqués : éteints\.[^]*Epsilon : rachetée 100\s◆, à vendre à 300\s◆, gain prévu \+179\s◆/));
   expect(texts('sendMessage').at(-1)).toMatch(/Alpha : à vendre à 90\s◆, pas rachetée/);
+  press(button('Réglages'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("Avant d'allumer"));
   const turnOn = button('Allumer les trades risqués');
   press(turnOn, 666);
   press(turnOn);
   press(turnOn);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Trades risqués : allumés, 300\s◆ au plus par carte, 25 % de bénéfice minimum\nGain prévu aujourd'hui : \+179\s◆ \(minimum de 50\s◆ atteint, objectif 500\s◆\)/));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Trades risqués : allumés, 300\s◆ au plus par carte, 25 % de bénéfice minimum/));
   await new Promise((r) => setTimeout(r, 30));
   expect(patches).toEqual([{ tradingEnabled: true }]);
   expect(button('Éteindre les trades risqués')).toBe('x:a:r:0');
+  press(button('Retour au trading'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Gain prévu aujourd'hui : \+179\s◆ \(minimum de 50\s◆ atteint, objectif 500\s◆\)/));
 });
 
 it('/trading finds undervalued cards once it is on, and buys the chosen one only once', async () => {
@@ -247,12 +251,16 @@ it('/trading finds undervalued cards once it is on, and buys the chosen one only
   await pair();
   say('/trading');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Trades risqués : éteints'));
-  expect(() => button('Chercher des cartes sous-évaluées')).toThrow();
+  expect(() => button('Chercher des bonnes affaires')).toThrow();
+  press(button('Réglages'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("Avant d'allumer"));
   press(button('Allumer les trades risqués'));
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés'));
-  expect(lastEdit().reply_markup.inline_keyboard.at(-3)[0].text).toBe('Chercher des cartes sous-évaluées');
+  press(button('Retour au trading'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Trades risqués : allumés.'));
+  expect(lastEdit().reply_markup.inline_keyboard[0][0].text).toBe('Chercher des bonnes affaires');
 
-  const search = button('Chercher des cartes sous-évaluées');
+  const search = button('Chercher des bonnes affaires');
   press(search);
   press(search);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Seulement 1\soffre à moitié prix sur 812\sannonces lues[^]*1\. Epsilon, Épique\n40\s◆ au lieu de 100\s◆ \(-60 %\)[^]*2\. Alpha/));
@@ -406,13 +414,14 @@ it('offers a button for each command, and obeys it like the command', async () =
   const { keyboard } = calls.find((c) => c.method === 'sendMessage')!.body.reply_markup;
   const labels = keyboard.flat().map((b: { text: string }) => b.text);
   const commands = calls.find((c) => c.method === 'setMyCommands')!.body.commands;
-  expect(labels).toEqual(['Résumé', 'À valider', 'Ventes', 'Trading', 'Chercher', 'Pilotes']);
+  expect(labels).toEqual(['Accueil', 'Ventes', 'Trading', 'Chercher']);
   expect(commands.map((c: { command: string }) => c.command)).toContain('pause');
   expect(Object.keys(commands[0])).toEqual(['command', 'description']);
-  say('Pilotes');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('Les pilotes sont lancés.'));
-  press(button('Mettre en pause'));
+  say('Accueil');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
+  press(button('Mettre le pilote en pause'));
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
+  expect(texts('editMessageText').at(-1)).toContain('Principal : pilote en pause');
   say('État');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Principal : pilote lancé'));
 });
@@ -519,8 +528,8 @@ it('tells when a tap changed nothing, refreshes in place, and pauses with one ta
 
   say('Pause');
   await vi.waitFor(() => expect(pauseAll).toHaveBeenCalledTimes(1));
-  press(button('Relancer'));
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('Les pilotes sont lancés.'));
+  press(button('Lancer le pilote'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Principal : pilote lancé'));
   expect(resumeAll).toHaveBeenCalledTimes(1);
 
   approvals = [ask()];
@@ -594,21 +603,23 @@ it('puts the account first in every message once there are several', async () =>
   say('/ventes');
   await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\]\nAucune carte en vente\.[^]*\n\n\[Second\]\nEn vente \(1\) :\nAlpha : 90\s◆/));
   say('Pilotes');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toBe('[Principal] pilote lancé\n[Second] pilote en pause'));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote en pause/));
   const start = button('Lancer Second');
   press(start);
   press(start);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toBe('[Principal] pilote lancé\n[Second] pilote lancé'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Principal\] pilote lancé\n\[Second\] pilote lancé/));
   await new Promise((r) => setTimeout(r, 30));
   expect(patches).toEqual([{ masterEnabled: true }]);
   expect(button('Mettre en pause Principal')).toBe('G:a:0');
   others[0].settings.masterEnabled = false;
   say('Trading');
-  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/Échanges entre tes comptes : éteints$/));
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Rachats auto'));
+  press(button('Réglages'));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Échanges entre tes comptes : éteints'));
   const exchanges = button('Allumer les échanges entre comptes');
   press(exchanges);
   press(exchanges);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/Échanges entre tes comptes : allumés$/));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Échanges entre tes comptes : allumés'));
   expect(isTrading).toBe(true);
   expect(button('Éteindre les échanges entre comptes')).toBe('X:0');
   say('/etat');

@@ -26,6 +26,7 @@ const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; 
 const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | null; lowest: number | null; sales7d: number | null; recycle: number }>> => ({}));
 let others: AccountSnapshot[];
 let isTrading = false;
+const transferChakra = vi.fn(async () => ({ ok: true, cardName: 'Alpha' }));
 let known: Record<number, { median: number; lowest: number } | null>;
 const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
@@ -66,6 +67,7 @@ const make = () => new TelegramRemote({
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (id, patch) => { patches.push(patch); Object.assign([snap, ...others].find((a) => a.account.id === id)!.settings, patch); },
   isAutoTradeOn: () => isTrading, setAutoTrade: (isOn) => { isTrading = isOn; },
+  chakraTransfer: { quotaLeft: () => 2800, cardFor: () => ({ id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }), send: transferChakra },
   findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -90,6 +92,7 @@ beforeEach(() => {
   known = {};
   others = [];
   isTrading = false;
+  transferChakra.mockClear();
   fail = () => null;
   hasPicture = true;
   film = null;
@@ -648,4 +651,20 @@ it('puts the account first in every message once there are several', async () =>
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^\[Principal\]\n1 carte se vend/));
   expect(cardPrices).toHaveBeenLastCalledWith('a', [6]);
   expect(button('1. Épsilon Zéro, 499\u00a0◆')).toBe('C:a:6');
+
+  // Chakra from one account to the other, confirmed once.
+  snap.dashboard = { ...snap.dashboard, me: { chakra: 1500 } } as unknown as AccountSnapshot['dashboard'];
+  say('Accueil');
+  press('e:a');
+  await vi.waitFor(() => expect(button('Envoyer du chakra à un autre compte')).toBe('K:a'));
+  press('K:a');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Principal vers Second\nPrincipal a 1\s500\s◆[^]*encore 2\s800\s◆/));
+  expect(lastEdit().reply_markup.inline_keyboard[0].map((b: { callback_data: string }) => b.callback_data)).toEqual(['K:a:b:500', 'K:a:b:1000', 'K:a:b:1500']);
+  press('K:a:b:1000');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyer 1\s000\s◆ de Principal à Second \?\n[^]*Alpha \(Commune\)/));
+  const send = button('Envoyer');
+  press(send);
+  press(send);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyé : 1\s000\s◆ de Principal à Second, contre Alpha\./));
+  expect(transferChakra).toHaveBeenCalledExactlyOnceWith('a', 'b', 1000);
 });

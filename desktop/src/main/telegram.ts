@@ -153,6 +153,13 @@ export interface TelegramDeps {
   /** Card exchanges between the player's own accounts. */
   isAutoTradeOn: () => boolean;
   setAutoTrade: (isOn: boolean) => void;
+  /** Chakra sent between the player's accounts. Missing where it cannot be (Android). */
+  chakraTransfer?: {
+    quotaLeft: () => number;
+    /** What the receiver hands over in return. */
+    cardFor: (toAccountId: string) => CatalogCard | null;
+    send: (fromAccountId: string, toAccountId: string, amount: number) => Promise<{ ok: boolean; error?: string; cardName?: string }>;
+  };
   resumeAll: () => void;
   onStatus: () => void;
   /** Between two messages: Telegram allows about one per second in a chat. */
@@ -215,6 +222,8 @@ export class TelegramRemote {
   private needsSync = false;
   private isFilming = false;
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
+  /** A chakra transfer waiting for its confirmation. */
+  private transfer: { id: string; from: string; to: string; amount: number; at: number } | null = null;
   private sale: { id: string; accountId: string; card: CatalogCard; options: Record<string, { price: number; hours: number }>; at: number } | null = null;
   /** The last list of listings shown to be taken back. */
   private withdrawals: { id: string; accountId: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
@@ -695,6 +704,7 @@ export class TelegramRemote {
       buttons: [
         ...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd' }]] : []),
         ...(snap.account.mode === 'manual' ? [] : [[{ text: isOn ? 'Mettre le pilote en pause' : 'Lancer le pilote', callback_data: `G:${id}:${isOn ? 0 : 1}` }]]),
+        ...(this.deps.chakraTransfer && this.deps.getAccounts().length > 1 ? [[{ text: 'Envoyer du chakra à un autre compte', callback_data: `K:${id}` }]] : []),
         ...this.switchRow('e', id),
         refresh(`e:${id}`)
       ]
@@ -706,6 +716,72 @@ export class TelegramRemote {
     const accounts = this.deps.getAccounts();
     if (accounts.length === 1) return this.home(accounts[0].account.id, accounts[0].account.mode === 'manual' ? undefined : isOn);
     return this.choose(isOn ? 'Tous les pilotes sont lancés.' : 'Tous les pilotes sont en pause.', 'e');
+  }
+
+  /**
+   * Sending chakra, one screen per step: the receiver, then the amount, then the confirmation.
+   * `to` and `amount` are missing until chosen.
+   */
+  private chakraStep(fromId: string, toId?: string, amount = 0): Reply {
+    const transfer = this.deps.chakraTransfer;
+    const accounts = this.deps.getAccounts();
+    const from = this.snap(fromId);
+    if (!transfer || !from) return { text: 'Compte introuvable.' };
+    const back = [{ text: 'Retour', callback_data: `e:${from.account.id}` }];
+    const others = accounts.filter((a) => a.account.id !== from.account.id);
+    const to = toId ? others.find((a) => a.account.id === toId) : others.length === 1 ? others[0] : undefined;
+    if (!to) {
+      return { text: `Envoyer du chakra de ${from.account.name} à quel compte ?`, buttons: [...others.map((a) => [{ text: a.account.name, callback_data: `K:${from.account.id}:${a.account.id}` }]), back] };
+    }
+    const held = Number(from.dashboard?.me?.chakra ?? 0);
+    const quota = transfer.quotaLeft();
+    const max = Math.floor(Math.min(held, quota));
+    const card = transfer.cardFor(to.account.id);
+    const route = `${from.account.name} vers ${to.account.name}`;
+    if (!card) return { text: `${to.account.name} n'a aucun doublon libre à donner en échange : Kyara n'a pas de don de chakra seul, il faut une carte en retour.`, buttons: [back] };
+    if (max < 1) {
+      return { text: `${route} : rien à envoyer. ${from.account.name} a ${chakra(held)}, et il reste ${chakra(quota)} sur le plafond Kyara de 48 h.`, buttons: [back] };
+    }
+    if (!amount) {
+      const amounts = [...new Set([500, 1000, 2000].filter((n) => n < max).concat(max))];
+      return {
+        text: [
+          `${route}`,
+          `${from.account.name} a ${chakra(held)}. Plafond Kyara des dons : encore ${chakra(quota)} sur 48 h.`,
+          'Combien envoyer ?'
+        ].join('\n'),
+        buttons: [
+          amounts.map((n) => ({ text: n === max && max !== 500 && max !== 1000 && max !== 2000 ? `Max, ${chakra(n)}` : chakra(n), callback_data: `K:${from.account.id}:${to.account.id}:${n}` })),
+          back
+        ]
+      };
+    }
+    if (amount > max) return { text: `Plus possible : ${chakra(max)} au plus pour le moment.`, buttons: [[{ text: 'Choisir un autre montant', callback_data: `K:${from.account.id}:${to.account.id}` }], back] };
+    this.transfer = { id: randomText(6), from: from.account.id, to: to.account.id, amount, at: Date.now() };
+    return {
+      text: [
+        `Envoyer ${chakra(amount)} de ${from.account.name} à ${to.account.name} ?`,
+        `Kyara n'a pas de don de chakra seul : ${to.account.name} cède en échange un doublon, ${card.name} (${RARITY[card.rarity] || card.rarity}).`,
+        `Compté dans le plafond Kyara des dons, il restera ${chakra(quota - amount)} sur 48 h.`
+      ].join('\n'),
+      buttons: [[{ text: 'Annuler', callback_data: `e:${from.account.id}` }, { text: 'Envoyer', callback_data: `J:${this.transfer.id}` }]]
+    };
+  }
+
+  private async sendChakra(id: string, messageId?: number): Promise<string | void> {
+    const transfer = this.transfer?.id === id ? this.transfer : null;
+    // A second tap must not send twice.
+    if (!transfer || !this.deps.chakraTransfer) return DONE;
+    this.transfer = null;
+    const name = (accountId: string) => this.snap(accountId)?.account.name ?? 'Compte';
+    const route = `${chakra(transfer.amount)} de ${name(transfer.from)} à ${name(transfer.to)}`;
+    if (Date.now() - transfer.at > CONFIRM_MS) return this.reply({ text: `Trop tard pour confirmer : ${route} n'a pas été envoyé.` }, messageId);
+    await this.reply({ text: `Envoi de ${route}…` }, messageId).catch(() => {});
+    const result = await this.deps.chakraTransfer.send(transfer.from, transfer.to, transfer.amount);
+    await this.reply({
+      text: result.ok ? `Envoyé : ${route}, contre ${result.cardName}.` : `Rien n'a été envoyé : ${result.error}`,
+      buttons: [[transfer.from, transfer.to].map((a) => ({ text: `Voir ${name(a)}`, callback_data: `e:${a}` }))]
+    }, messageId);
   }
 
   private sales(accountId?: string): Reply {
@@ -912,6 +988,8 @@ export class TelegramRemote {
       return;
     }
     if (choice === 'W') return this.offerWithdrawals(args[0], messageId);
+    if (choice === 'K') return this.reply(this.chakraStep(args[0], args[1], Number(args[2]) || 0), messageId);
+    if (choice === 'J') return this.sendChakra(args[0], messageId);
     if (choice === 'e') {
       const id = this.snap(args[0])?.account.id;
       return id ? this.showState(id, messageId).then(() => 'À jour.') : undefined;

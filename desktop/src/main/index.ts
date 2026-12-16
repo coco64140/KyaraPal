@@ -330,6 +330,11 @@ async function boot(): Promise<void> {
     patchSettings,
     pauseAll,
     resumeAll,
+    chakraTransfer: {
+      quotaLeft: () => autoTrader.chakraQuotaLeft(),
+      cardFor: (toAccountId) => autoTrader.transferCard(toAccountId),
+      send: (from, to, amount) => autoTrader.transferChakra(from, to, amount)
+    },
     isAutoTradeOn: () => Boolean(store.getConfig().autoTrade?.enabled),
     setAutoTrade: (isOn) => {
       store.updateConfig({ autoTrade: { ...store.getConfig().autoTrade, enabled: isOn } as AutoTradeConfig });

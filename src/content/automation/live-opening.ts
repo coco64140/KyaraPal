@@ -73,7 +73,13 @@ function isFreeOpenButton(btn: HTMLButtonElement): boolean {
   return isFree && !hasChakra;
 }
 
-export async function fallbackApiOpenBooster(packId: string, packName: string, countToOpen = 1): Promise<{ openedCount: number; newCardsCount: number }> {
+/** `maxChakra` is what the openings may cost: 0 for free packs only. */
+export async function fallbackApiOpenBooster(
+  packId: string,
+  packName: string,
+  countToOpen = 1,
+  maxChakra = 0
+): Promise<{ openedCount: number; newCardsCount: number; pulledIds?: number[] }> {
   if (state.currentSettings.dryRun) {
     await appendJournal('open', `[SIMULATION] Ouvrirait ${countToOpen}× « ${packName} »`);
     return { openedCount: 0, newCardsCount: 0 };
@@ -85,12 +91,12 @@ export async function fallbackApiOpenBooster(packId: string, packName: string, c
   try {
     if (countToOpen <= 1) {
       const single = await kyaraApi<PackOpenResult | null>(`/packs/${encodeURIComponent(packId)}/open`, {
-        method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { maxChakra: 0 }
+        method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { maxChakra }
       });
       if (single) results = [single];
     } else {
       const many = await kyaraApi<{ results?: PackOpenResult[] } | null>(`/packs/${encodeURIComponent(packId)}/open-many`, {
-        method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { count: Math.min(10, countToOpen), maxChakra: 0 }
+        method: 'POST', withPass: true, priority: 'high', extraHeaders: { 'x-request-id': reqId }, body: { count: Math.min(10, countToOpen), maxChakra }
       });
       results = Array.isArray(many?.results) ? many.results : [];
     }
@@ -101,7 +107,7 @@ export async function fallbackApiOpenBooster(packId: string, packName: string, c
   await recordMythicOpenings(packId, results);
   const pulledCards = results.flatMap((r) => r.cards || []);
   const newCardsCount = results.length > 0 ? await recordOpenedPulls(pulledCards, results.length, packName, false, reqId) : 0;
-  return { openedCount: results.length, newCardsCount };
+  return { openedCount: results.length, newCardsCount, pulledIds: pulledCards.map((c) => Number(c.characterId ?? c.id)) };
 }
 
 export async function pilotLiveBoosterOpening(

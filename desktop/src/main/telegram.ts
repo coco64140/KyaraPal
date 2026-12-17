@@ -7,9 +7,10 @@ import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/typ
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, matchesReply, RARITY, salesReply, stateReply, tradingReply, tradingSettingsReply, withdrawalsReply, type Bargains, type Button, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, goalChoices, goalReply, matchesReply, RARITY, salesReply, stateReply, tradingReply, tradingSettingsReply, withdrawalsReply, type Bargains, type Button, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
 import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
 import type { Clip } from './opening-film';
+import type { CardGoal, CardGoalResult } from '../../../src/lib/analytics/card-goal';
 
 const API = 'https://api.telegram.org';
 /** Telegram holds an empty request open this long, so an answer arrives at once. */
@@ -153,6 +154,11 @@ export interface TelegramDeps {
   /** Card exchanges between the player's own accounts. */
   isAutoTradeOn: () => boolean;
   setAutoTrade: (isOn: boolean) => void;
+  /** One card got for the least chakra: on the market or by boosters. Missing where it cannot be (Android). */
+  cardGoal?: {
+    read: (accountId: string, characterId: number, budget: number) => Promise<CardGoal>;
+    run: (accountId: string, characterId: number, budget: number, route: 'market' | 'packs', packId?: string) => Promise<CardGoalResult>;
+  };
   /** Chakra sent between the player's accounts. Missing where it cannot be (Android). */
   chakraTransfer?: {
     quotaLeft: () => number;
@@ -224,6 +230,8 @@ export class TelegramRemote {
   /** The only sale waiting for "Confirmer": used once, so a double tap never lists two copies. */
   /** A chakra transfer waiting for its confirmation. */
   private transfer: { id: string; from: string; to: string; amount: number; at: number } | null = null;
+  /** The ways offered by the last goal shown, until one is taken. */
+  private goalRun: { id: string; accountId: string; card: CatalogCard; at: number; market: number | null; packBudget: number; paid?: string; free?: string } | null = null;
   private sale: { id: string; accountId: string; card: CatalogCard; options: Record<string, { price: number; hours: number }>; at: number } | null = null;
   /** The last list of listings shown to be taken back. */
   private withdrawals: { id: string; accountId: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
@@ -784,6 +792,56 @@ export class TelegramRemote {
     }, messageId);
   }
 
+  /** Market against boosters for one card, with a button for each way that fits the chakra held. */
+  private async planGoal(accountId: string, card: CatalogCard, messageId?: number): Promise<string | void> {
+    const snap = this.snap(accountId);
+    if (!snap || !this.deps.cardGoal) return;
+    const id = snap.account.id;
+    const back = [{ text: 'Voir la carte', callback_data: `C:${id}:${card.id}` }];
+    await this.reply({ text: `${card.name} : je compare le marché et les boosters…` }, messageId).catch(() => {});
+    let goal: CardGoal;
+    try {
+      goal = await this.deps.cardGoal.read(id, Number(card.id), Math.max(1, Number(snap.dashboard?.me?.chakra) || 1));
+      // Boosters never cost more than buying it.
+      if (goal.listing && goal.listing.price < goal.chakra) goal = await this.deps.cardGoal.read(id, Number(card.id), goal.listing.price);
+    } catch (err) {
+      return this.reply({ text: `Calcul impossible : ${messageOf(err)}`, buttons: [back] }, messageId);
+    }
+    const packBudget = goal.listing ? Math.min(goal.chakra, goal.listing.price) : goal.chakra;
+    const { market, paid, free } = goal.isOwned ? { market: null, paid: null, free: null } : goalChoices(goal);
+    const runId = randomText(6);
+    this.goalRun = { id: runId, accountId: id, card, at: Date.now(), market, packBudget, paid: paid?.packId, free: free?.packId };
+    const buttons: Button[][] = [];
+    if (market !== null) buttons.push([{ text: `Acheter à ${chakra(market)}`, callback_data: `B:${runId}:m` }]);
+    if (paid) buttons.push([{ text: `Ouvrir ${paid.name} (jusqu'à ${chakra(paid.packsInBudget * paid.price)})`, callback_data: `B:${runId}:p` }]);
+    if (free) buttons.push([{ text: `Ouvrir ${free.name} avec mes packs gratuits`, callback_data: `B:${runId}:f` }]);
+    // The cheapest way first.
+    if (goal.plan.best === 'packs' && market !== null) buttons.push(buttons.shift()!);
+    await this.reply({ text: this.header(snap, goalReply(goal, card.rarity, packBudget)), buttons: [...buttons, back] }, messageId);
+  }
+
+  /** Takes the way pressed, once. Opening boosters may take minutes: nothing waits for it. */
+  private async runGoal(runId: string, way: string, messageId?: number): Promise<string | void> {
+    const run = this.goalRun?.id === runId ? this.goalRun : null;
+    if (!run || !this.deps.cardGoal) return DONE;
+    this.goalRun = null;
+    const { accountId, card } = run;
+    const back = [[{ text: 'Voir la carte', callback_data: `C:${accountId}:${card.id}` }]];
+    if (Date.now() - run.at > CONFIRM_MS) return this.reply({ text: `Trop tard : rien n'a été fait pour ${card.name}. Relance le calcul, les prix ont pu changer.`, buttons: back }, messageId);
+    const packId = way === 'p' ? run.paid : way === 'f' ? run.free : undefined;
+    const isMarket = way === 'm' && run.market !== null;
+    if (!isMarket && !packId) return DONE;
+    const budget = isMarket ? run.market! : run.packBudget;
+    await this.reply({ text: isMarket ? `Achat de ${card.name}…` : `Ouverture de boosters pour ${card.name}…` }, messageId).catch(() => {});
+    void this.deps.cardGoal.run(accountId, Number(card.id), budget, isMarket ? 'market' : 'packs', packId)
+      .then((r) => r.isFound
+        ? `Objectif atteint : ${card.name} est à toi pour ${chakra(r.spent)}${r.opened ? ` (${plural(r.opened, 'booster ouvert', 'boosters ouverts')})` : ''}.`
+        : `Pas encore de ${card.name} : ${plural(r.opened, 'booster ouvert', 'boosters ouverts')}, ${chakra(r.spent)} dépensés. ${r.stop ?? ''}`.trim())
+      .catch((err) => `Rien n'a été fait : ${messageOf(err)}`)
+      .then((text) => this.reply({ text, buttons: back }, messageId))
+      .catch((err) => console.warn('[KyaraPal] Objectif Telegram non envoyé :', messageOf(err)));
+  }
+
   private sales(accountId?: string): Reply {
     const snap = this.snap(accountId);
     if (!snap) return { text: 'Compte introuvable.' };
@@ -930,7 +988,8 @@ export class TelegramRemote {
     const snap = this.snap(accountId);
     if (!snap) return { text: 'Compte introuvable.' };
     const reply = cardReply(card, [snap], this.deps.getPrice(Number(card.id)));
-    return { text: reply.text, buttons: [...(reply.buttons || []), ...this.switchRow('C', snap.account.id, `:${card.id}`)] };
+    const goal = this.deps.cardGoal && !snap.needsLogin ? [[{ text: 'Obtenir cette carte au moins cher', callback_data: `O:${snap.account.id}:${card.id}` }]] : [];
+    return { text: reply.text, buttons: [...(reply.buttons || []), ...goal, ...this.switchRow('C', snap.account.id, `:${card.id}`)] };
   }
 
   /** Shows the reply in place of the message pressed, or as a new message. */
@@ -990,6 +1049,7 @@ export class TelegramRemote {
     if (choice === 'W') return this.offerWithdrawals(args[0], messageId);
     if (choice === 'K') return this.reply(this.chakraStep(args[0], args[1], Number(args[2]) || 0), messageId);
     if (choice === 'J') return this.sendChakra(args[0], messageId);
+    if (choice === 'B') return this.runGoal(args[0], args[1], messageId);
     if (choice === 'e') {
       const id = this.snap(args[0])?.account.id;
       return id ? this.showState(id, messageId).then(() => 'À jour.') : undefined;
@@ -1033,6 +1093,7 @@ export class TelegramRemote {
     const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
     if (!card) return 'Carte introuvable.';
     if (choice === 'q') return this.quoteSale(accountId, card, messageId);
+    if (choice === 'O') return this.planGoal(accountId, card, messageId);
     if (choice === 's') return this.askSale(accountId, card, Number(value), messageId);
     if (choice === 'p') return this.protect(accountId, card, value === '1', messageId);
     if (choice === 'c') return this.reply(this.describeCard(card), messageId);

@@ -89,24 +89,33 @@ export async function filmOpening(partition: string, { packId, result }: StoredO
     await camera.loadFile(blank);
     await film(cameraScript(page.getMediaSourceId(camera.webContents)));
 
+    const turn = async (i: number) => {
+      await click('.reveal .deck');
+      // Before a rare card Kyara gives its clues, one after the other.
+      await until(`document.querySelector('.deck')?.dataset.step === '${i}:1'`, `la carte ${i + 1}`);
+      await wait(SHOW_MS[cards[i].rarity ?? 'C'] ?? 1_600);
+    };
+    const next = async (i: number) => {
+      await click('.reveal .deck');
+      await until(`document.querySelector('.deck')?.dataset.step === '${i + 1}:0'`, 'la suite');
+      await wait(1_200);
+    };
+    // Sorted by rarity: the mythics come last, and only they wait for the player.
+    const firstMythic = Math.max(0, cards.findIndex((c) => c.rarity === 'M'));
     await shoot('', () => wait(3_000));
     await shoot('Déchirer le booster', async () => {
       await click('button.btn-open');
       await until("document.querySelector('.reveal .deck')", 'les cartes');
       await wait(1_800);
+      for (let i = 0; i < firstMythic; i++) {
+        await turn(i);
+        await next(i);
+      }
     });
-    for (const [i, card] of cards.entries()) {
-      const isLast = i === cards.length - 1;
-      await shoot('Retourner la carte', async () => {
-        await click('.reveal .deck');
-        // Before a rare card Kyara gives its clues, one after the other.
-        await until(`document.querySelector('.deck')?.dataset.step === '${i}:1'`, `la carte ${i + 1}`);
-        await wait(SHOW_MS[card.rarity ?? 'C'] ?? 1_600);
-      });
-      await shoot(isLast ? 'Voir le bilan' : 'Carte suivante', async () => {
-        await click('.reveal .deck');
-        await until(isLast ? "document.querySelector('.summary')" : `document.querySelector('.deck')?.dataset.step === '${i + 1}:0'`, 'la suite');
-        await wait(isLast ? 4_000 : 1_200);
+    for (let i = firstMythic; i < cards.length; i++) {
+      await shoot('Retourner la Mythique', async () => {
+        if (i > firstMythic) await next(i - 1);
+        await turn(i);
       });
     }
     return clips;

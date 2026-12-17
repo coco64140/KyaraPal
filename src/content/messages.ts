@@ -17,6 +17,7 @@ import { recordFlip, recordUnsoldListing } from './automation/flips';
 import { findBargains, readSpendable } from './automation/bargains';
 import { sellThenBuy } from './automation/trade';
 import { fetchLiveStats } from './automation/sell-live';
+import { openForCard, readCardGoal } from './automation/card-goal';
 import { runtimeCache } from './cache';
 import { DEFAULT_RECYCLE_VALUES } from '../lib/analytics/constants';
 import type { CardPrices } from '../types/messages';
@@ -354,6 +355,34 @@ export function setupMessageListener(): () => void {
           return;
         }
 
+        if (message.type === 'km:cmd:card-goal' || message.type === 'km:cmd:card-goal-run') {
+          const characterId = positiveInteger(message.characterId, 'Carte');
+          const budget = positiveInteger(message.budget, 'Budget');
+          const goal = await readCardGoal(characterId, budget);
+          if (message.type === 'km:cmd:card-goal') {
+            sendResponse({ ok: true, goal });
+            return;
+          }
+          if (goal.isOwned) throw new Error(`${goal.name} est déjà dans ta collection.`);
+          if (message.route === 'market') {
+            if (!goal.listing || goal.listing.price > budget) throw new Error('Aucune annonce dans ton budget.');
+            await checkSpendable(goal.listing.price);
+            const paid = await buyListing(goal.listing.id, goal.listing.price);
+            await addSpentToday(paid);
+            await appendJournal('buy', `Objectif atteint : ${goal.name} achetée ${paid} ◆`, { characterId, name: goal.name, price: paid });
+            await refreshAfterAction({ forcePrices: false });
+            sendResponse({ ok: true, result: { isFound: true, spent: paid, opened: 0 } });
+            return;
+          }
+          const route = goal.plan.packs.find((r) => r.packId === message.packId);
+          if (!route) throw new Error('Ce booster ne donne pas cette carte.');
+          if (route.price > 0) await checkSpendable(Math.min(budget, route.price));
+          const result = await openForCard(characterId, goal.name, route, route.price > 0 ? Math.min(budget, await readSpendable()) : 0);
+          await refreshAfterAction({ forcePrices: false });
+          sendResponse({ ok: true, result });
+          return;
+        }
+
         if (message.type === 'km:cmd:find-bargains') {
           sendResponse({ ok: true, ...(await findBargains()) });
           return;
@@ -589,12 +618,13 @@ export function setupMessageListener(): () => void {
     const readOnly = [
       'km:cmd:refresh', 'km:cmd:scan-deals', 'km:cmd:preview-batch-buy',
       'km:cmd:scan-buy-orders', 'km:cmd:card-prices', 'km:cmd:find-bargains', 'km:cmd:quote-sale', 'km:alarm-tick', 'km:cmd:run-cycle', 'km:cmd:run-market-watch', 'km:save-settings',
-      'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove'
+      'km:cmd:reset-roi', 'km:cmd:toggle-pin', 'km:cmd:wishlist-add', 'km:cmd:wishlist-remove', 'km:cmd:card-goal'
     ].includes(message?.type);
     const resolveDomain = (type?: string): TaskDomain => {
       if (type === 'km:cmd:buy-listing' || type === 'km:cmd:invest' || type === 'km:cmd:decide-approval' || type === 'km:cmd:execute-batch-buy' || type === 'km:cmd:place-buy-order' || type === 'km:cmd:place-batch-buy-orders') {
         return 'market-buy';
       }
+      if (type === 'km:cmd:card-goal-run') return message.route === 'market' ? 'market-buy' : 'boosters';
       if (type === 'km:cmd:open-pack' || type === 'km:cmd:open-recommended') {
         return 'boosters';
       }

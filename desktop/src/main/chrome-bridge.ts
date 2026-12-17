@@ -246,7 +246,8 @@ export class ChromeBridge {
     if (message.type === 'km:update-check' || message.type === 'km:update-dismiss' || message.type === 'km:update-open-store') {
       return { ok: true };
     }
-    const reply = await this.sendToAccountRole(accountId, 'kyara', message);
+    // Boosters opened until a card comes: ten at a time, for minutes.
+    const reply = await this.sendToAccountRole(accountId, 'kyara', message, message.type === 'km:cmd:card-goal-run' ? 30 * 60_000 : undefined);
     // "Réessayer" on the alert: a cycle that works again clears it at once.
     if (message.type === 'km:cmd:run-cycle' && reply?.ok && !reply.problem) this.recordCycle(accountId, reply);
     return reply;

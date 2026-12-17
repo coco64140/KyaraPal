@@ -29,6 +29,8 @@ export type ExtensionCommand =
   | { type: 'km:cmd:toggle-pin'; characterId: number }
   | { type: 'km:cmd:wishlist-add'; characterId: number; name: string; series?: string; rarity?: string; budgetChakra?: number; autoBuy?: boolean }
   | { type: 'km:cmd:wishlist-remove'; characterId: number }
+  | { type: 'km:cmd:card-goal'; characterId: number; budget: number }
+  | { type: 'km:cmd:card-goal-run'; characterId: number; budget: number; route: 'market' | 'packs'; packId?: string }
   | { type: 'km:save-settings'; settings: Partial<KyaraSettings> }
   | { type: 'km:open-kyara-tab' }
   | { type: 'km:open-extensions-page' }

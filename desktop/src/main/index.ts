@@ -20,6 +20,7 @@ import { importLegacyUserData, LEGACY_DIR_NAME } from './legacy-import';
 import { e2eDir, setupE2eMode } from './e2e-mode';
 import { buildAccountSnapshot, SNAPSHOT_KEYS } from '../shared/snapshot';
 import type { CommandResponse } from '../../../src/types/messages';
+import type { CardGoal, CardGoalResult } from '../../../src/lib/analytics/card-goal';
 import type { AccountSnapshot, AutoTradeConfig, CatalogCard, CatalogPayload, CockpitDrawerBounds, DesktopStatePayload, ViewportBounds } from '../shared/types';
 
 setupE2eMode();
@@ -321,6 +322,18 @@ async function boot(): Promise<void> {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:quote-sale', characterId })) as CommandResponse | null;
       if (!res?.ok || !res.quote) throw new Error(res?.error || "Le prix n'a pas pu être calculé.");
       return res.quote;
+    },
+    cardGoal: {
+      read: async (accountId, characterId, budget) => {
+        const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:card-goal', characterId, budget })) as (CommandResponse & { goal?: CardGoal }) | null;
+        if (!res?.ok || !res.goal) throw new Error(res?.error || "Kyara n'a pas répondu.");
+        return res.goal;
+      },
+      run: async (accountId, characterId, budget, route, packId) => {
+        const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:card-goal-run', characterId, budget, route, packId })) as (Omit<CommandResponse, 'result'> & { result?: CardGoalResult }) | null;
+        if (!res?.ok || !res.result) throw new Error(res?.error || "l'action n'a pas abouti.");
+        return res.result;
+      }
     },
     findBargains: async (accountId) => {
       const res = (await bridge.handleRuntimeMessage(accountId, 'shell', { type: 'km:cmd:find-bargains' })) as CommandResponse | null;

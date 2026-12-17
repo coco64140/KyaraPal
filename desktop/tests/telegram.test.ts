@@ -27,6 +27,14 @@ const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | nul
 let others: AccountSnapshot[];
 let isTrading = false;
 const transferChakra = vi.fn(async () => ({ ok: true, cardName: 'Alpha' }));
+const goal = {
+  name: 'Épsilon Zéro', chakra: 5000, listing: { id: 'L1', price: 3000 }, isOwned: false,
+  plan: { characterId: 6, rarity: 'M' as const, marketPrice: 3000, best: 'market' as const, packs: [
+    { packId: 'std', name: 'Standard', price: 100, usesFreePacks: false, perPack: 0.002, expectedPacks: 450, expectedCost: 45_000, chanceInBudget: 0.06, packsInBudget: 30 }
+  ] }
+};
+const readGoal = vi.fn(async () => goal);
+const runGoal = vi.fn(async () => ({ isFound: true, spent: 3000, opened: 0 }));
 let known: Record<number, { median: number; lowest: number } | null>;
 const quoteSale = vi.fn(async () => ({ quick: 450, best: 500, median: 480, lowest: 470 }));
 const pauseAll = vi.fn();
@@ -67,6 +75,7 @@ const make = () => new TelegramRemote({
   filmOpening: async (_account, _card, id) => film?.(path.join(dir, id)) ?? null,
   patchSettings: (id, patch) => { patches.push(patch); Object.assign([snap, ...others].find((a) => a.account.id === id)!.settings, patch); },
   isAutoTradeOn: () => isTrading, setAutoTrade: (isOn) => { isTrading = isOn; },
+  cardGoal: { read: readGoal, run: runGoal },
   chakraTransfer: { quotaLeft: () => 2800, cardFor: () => ({ id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }), send: transferChakra },
   findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
@@ -667,4 +676,25 @@ it('puts the account first in every message once there are several', async () =>
   press(send);
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyé : 1\s000\s◆ de Principal à Second, contre Alpha\./));
   expect(transferChakra).toHaveBeenCalledExactlyOnceWith('a', 'b', 1000);
+});
+
+it('weighs the market against boosters for a card, and buys it once', async () => {
+  snap.dashboard = { ...snap.dashboard, me: { chakra: 5000 } } as unknown as AccountSnapshot['dashboard'];
+  await pair();
+  press('C:a:6');
+  await vi.waitFor(() => expect(button('Obtenir cette carte au moins cher')).toBe('O:a:6'));
+  press('O:a:6');
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("Le moins cher : l'acheter"));
+  // A second pass with the market price as the boosters' budget.
+  expect(readGoal.mock.calls).toEqual([['a', 6, 5000], ['a', 6, 3000]]);
+  const text = texts('editMessageText').at(-1);
+  expect(text).toContain('Standard : 0,2 % par booster, 450 boosters en moyenne');
+  expect(text).toContain('La pitié Mythique est comptée.');
+  const buy = lastEdit().reply_markup.inline_keyboard.flat().find((b: { callback_data: string }) => b.callback_data.endsWith(':m')).callback_data;
+  expect(lastEdit().reply_markup.inline_keyboard[0][0].callback_data).toBe(buy);
+  press(buy);
+  press(buy);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Objectif atteint : Épsilon Zéro est à toi'));
+  expect(runGoal).toHaveBeenCalledTimes(1);
+  expect(runGoal).toHaveBeenCalledWith('a', 6, 3000, 'market', undefined);
 });

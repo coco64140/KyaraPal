@@ -4,6 +4,7 @@ import type { CardPrices } from '../../../src/types/messages';
 import { chakra, num, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
 import type { MarketDeal } from '../../../src/types/kyara';
+import type { CardGoal, PackRoute } from '../../../src/lib/analytics/card-goal';
 import { isHalfPrice } from '../../../src/lib/analytics/trading';
 import { listApprovals } from '../renderer/approvals-report';
 import { attentionItems } from '../renderer/attention';
@@ -342,4 +343,47 @@ export function potentialReply(found: Potential[], checked: number, accountId?: 
     ].join('\n\n'),
     buttons: shown.map(({ card, price }, i) => [{ text: `${i + 1}. ${card.name}, ${chakra(price)}`, callback_data: accountId ? `C:${accountId}:${card.id}` : `c:${card.id}` }])
   };
+}
+
+/** A chance as a percentage, precise enough for small ones. */
+export function percent(x: number): string {
+  const p = x * 100;
+  if (p > 0 && p < 0.01) return 'moins de 0,01 %';
+  return `${p.toLocaleString('fr-FR', { maximumFractionDigits: p >= 10 ? 0 : p >= 1 ? 1 : 2 })} %`;
+}
+
+/** The ways to get the card that the buttons offer: the market within the chakra held, the cheapest paid pack, the free packs held. */
+export function goalChoices(goal: CardGoal): { market: number | null; paid: PackRoute | null; free: PackRoute | null } {
+  const paid = goal.plan.packs.find((r) => !r.usesFreePacks && r.packsInBudget > 0) ?? null;
+  const free = goal.plan.packs.find((r) => r.usesFreePacks && r.packsInBudget > 0) ?? null;
+  const market = goal.listing && goal.listing.price <= goal.chakra ? goal.listing.price : null;
+  return { market, paid, free };
+}
+
+/** Market against boosters for one card. `packBudget`: the most the boosters may cost. */
+export function goalReply(goal: CardGoal, rarity: string, packBudget: number): string {
+  const { plan, listing } = goal;
+  const lines = [`Objectif : ${goal.name}, ${RARITY[rarity] || rarity}`, `Ton chakra : ${chakra(goal.chakra)}`, ''];
+  if (goal.isOwned) return [...lines, 'Tu as déjà cette carte.'].join('\n');
+  lines.push(listing ? `Marché : la moins chère à ${chakra(listing.price)}.` : 'Marché : aucune en vente.');
+  if (!plan.packs.length) lines.push('Boosters : aucun booster ouvrable ne la donne.');
+  for (const r of plan.packs.slice(0, 3)) {
+    const odds = `${percent(r.perPack)} par booster, ${num(Math.ceil(r.expectedPacks))} boosters en moyenne`;
+    if (r.usesFreePacks) {
+      lines.push(`${r.name} (packs gratuits) : ${odds}.${r.packsInBudget ? ` Avec tes ${r.packsInBudget} packs gratuits : ${percent(r.chanceInBudget)} de chance.` : ''}`);
+    } else {
+      lines.push(`${r.name} : ${odds}, soit ${chakra(r.expectedCost)} en moyenne. Avec ${chakra(packBudget)} : ${percent(r.chanceInBudget)} de chance.`);
+    }
+  }
+  if (rarity === 'M' && plan.packs.length) lines.push('La pitié Mythique est comptée.');
+  const paid = plan.packs.find((r) => !r.usesFreePacks);
+  lines.push('');
+  if (plan.best === 'market' && listing) {
+    lines.push(paid ? `Le moins cher : l'acheter, contre ${chakra(paid.expectedCost)} en moyenne par les boosters.` : "Le moins cher : l'acheter.");
+  } else if (plan.best === 'packs' && paid) {
+    lines.push(`Le moins cher : les boosters. L'achat ne vaut le coup que sous ${chakra(paid.expectedCost)}.`);
+  } else if (plan.best === 'packs') {
+    lines.push('Seuls les packs gratuits la donnent : rien à acheter.');
+  } else lines.push('Aucun moyen de l\'obtenir pour le moment.');
+  return lines.join('\n');
 }

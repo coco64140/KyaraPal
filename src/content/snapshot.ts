@@ -518,6 +518,7 @@ async function buildDashboardSnapshot({
       bonusPacks: me.bonusPacks ?? 0,
       grants: me.grants || {},
       pity: me.pity ?? 0,
+      pityKnown: typeof me.pity === 'number',
       goldenIn: me.goldenIn ?? null,
       boostersOpened: me.boostersOpened ?? 0
     },

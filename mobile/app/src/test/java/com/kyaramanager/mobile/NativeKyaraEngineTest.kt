@@ -36,7 +36,7 @@ class NativeKyaraEngineTest {
                 JSONObject()
                     .put("freePacks", 4)
                     .put("freePacksMax", 10)
-                    .put("pity", 249)
+                    .put("pity", 10)
                     .put("goldenIn", 1)
                     .put("grants", JSONObject().put("bonus-pack", 2))
             )
@@ -66,11 +66,17 @@ class NativeKyaraEngineTest {
         bootstrap.getJSONObject("packs").getJSONObject("limits").getJSONObject("daily").put("left", 0)
         assertNull(NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = true))
 
-        // Pity 249 forces exact 1 sniper pull on recommendedPity even though freePacks (4) < minBatch (5)
+        // Golden next forces exact 1 sniper pull on recommendedGolden even though freePacks (4) < minBatch (5)
         val sniper = NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = false)
         assertNotNull(sniper)
         assertEquals("prestige", sniper?.packId)
         assertEquals(1, sniper?.count)
+
+        // At pity 249 nothing opens, not even the daily: the guaranteed Mythic is opened by hand
+        bootstrap.getJSONObject("me").put("pity", 249)
+        bootstrap.getJSONObject("packs").getJSONObject("limits").getJSONObject("daily").put("left", 1)
+        assertNull(NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = true))
+        assertNull(NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = false))
 
         // With reserve exceeding freePacks and no sniper/full gauge, returns null
         val highReserveSettings = JSONObject().put("autoBoosterReserveFree", 5).put("autoOpenMinBatch", 1)

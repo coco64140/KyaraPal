@@ -375,6 +375,10 @@ async function runLiveBoosterOpeningFlow(
   }
 }
 
+function isPityHold(dashboard: DashboardInput | null | undefined): boolean {
+  return dashboard?.me?.pityKnown === false || Number(dashboard?.me?.pity ?? 0) >= PITY_CAP - 1;
+}
+
 export async function executeAutoOpenBoosters(
   dashboard: DashboardInput,
   options?: { backgroundOnly?: boolean }
@@ -404,7 +408,8 @@ export async function executeAutoOpenBoosters(
   };
 
   // The 250th opening is a guaranteed Mythic: the player opens it by hand, the desktop app sends the alert.
-  if (Number(dashboard?.me?.pity ?? 0) >= PITY_CAP - 1) return { openedCount, newCardsCount };
+  // An unknown pity reads 0: opening then could burn the guaranteed Mythic, so hold until Kyara says it.
+  if (isPityHold(dashboard)) return { openedCount, newCardsCount };
 
   let deferredForGame = false;
   if (state.currentSettings.autoOpenDailyPack !== false) {
@@ -460,7 +465,7 @@ export async function executeAutoOpenBoosters(
   const rawGoldenIn = dashboard?.me?.goldenIn;
   const goldenIn = rawGoldenIn !== null && rawGoldenIn !== undefined && (rawGoldenIn as unknown) !== '' ? Number(rawGoldenIn) : null;
   const pity = Number(dashboard?.me?.pity ?? 0);
-  if (pity >= PITY_CAP - 1) return { openedCount, newCardsCount, targetPack, ...(deferredForGame ? { deferredForGame: true } : {}) };
+  if (isPityHold(dashboard)) return { openedCount, newCardsCount, targetPack, ...(deferredForGame ? { deferredForGame: true } : {}) };
   const isSniperExact = Boolean(
     (boosters.isGoldenNext && state.currentSettings.autoOpenGoldenSniper !== false) ||
     (pity >= 249 && state.currentSettings.autoOpenPitySniper !== false)

@@ -13,7 +13,7 @@ let fake: FakeKyara;
 const users = [
   {
     token: 't-headless',
-    me: { id: 'u-headless', pseudo: 'Sans Page', discord: { id: 'h', username: 'Sans Page' }, chakra: 0, freePacks: 2 },
+    me: { id: 'u-headless', pseudo: 'Sans Page', discord: { id: 'h', username: 'Sans Page' }, chakra: 0, freePacks: 2, pity: 12 },
     collection: [{ characterId: 5, qty: 3 }, { characterId: 1, qty: 1 }]
   }
 ];

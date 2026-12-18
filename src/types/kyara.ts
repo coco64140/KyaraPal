@@ -358,6 +358,8 @@ export interface UserProfile {
   freePacksMax: number;
   bonusPacks?: number;
   pity: number;
+  /** False when Kyara's answer had no pity: 0 is then a default, not the real count. */
+  pityKnown?: boolean;
   goldenIn?: number | null;
   avatar?: string | null;
   renaissanceCount?: number;

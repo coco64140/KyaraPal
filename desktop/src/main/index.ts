@@ -106,7 +106,9 @@ async function boot(): Promise<void> {
 
   const lastPity = new Map<string, number>();
   store.onStorageChanged((accountId, area, changes) => {
-    const pity = area === 'local' ? Number(changes.kmDashboard?.newValue?.me?.pity) : NaN;
+    const seen = area === 'local' ? changes.kmDashboard?.newValue?.me : null;
+    // A payload without pity reads 0: skipping it keeps one alert per real pass at 249.
+    const pity = seen && seen.pityKnown !== false ? Number(seen.pity) : NaN;
     if (Number.isFinite(pity)) {
       const before = lastPity.get(accountId);
       lastPity.set(accountId, pity);

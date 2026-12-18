@@ -31,6 +31,8 @@ object NativeKyaraPlanner {
         dailyOnly: Boolean
     ): NativeBoosterPlan? {
         val me = bootstrap.optJSONObject("me") ?: bootstrap
+        // The 250th opening is a guaranteed Mythic: the player opens it by hand. No pity in the answer means unknown: hold too.
+        if (!me.has("pity") || me.optInt("pity", 0) >= 249) return null
         val packsState = bootstrap.optJSONObject("packs")
         val grants = me.optJSONObject("grants") ?: JSONObject()
         val cachedAll = cachedDashboard?.optJSONObject("boosters")?.optJSONArray("all") ?: JSONArray()
@@ -100,6 +102,8 @@ object NativeKyaraPlanner {
                 count = max(1, min(count, goldenIn - 1))
             }
         }
+        // Never let a batch reach the guaranteed Mythic.
+        count = min(count, 249 - pity)
         val packName = target.optString("name").ifBlank { targetId }
         return NativeBoosterPlan(targetId, packName, count)
     }

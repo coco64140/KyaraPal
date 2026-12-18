@@ -35,6 +35,8 @@ win:
       arch:
         - x64
 nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
+  # One click: no wizard, installs for the current user and starts the app.
+  oneClick: true
   perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true

@@ -205,7 +205,7 @@ test.describe('carte sous-évaluée choisie sur Telegram', () => {
 
     say('/trading');
     await expect.poll(() => last('sendMessage')?.text).toContain('Trades risqués : allumés');
-    press(/^Trouver 10/, 'sendMessage');
+    press(/^Chercher des bonnes affaires/, 'sendMessage');
     await expect.poll(() => last('editMessageText')?.text, { timeout: 60_000 }).toMatch(/^1\soffre à moitié prix ou moins[^]*1\. Gamma, Légendaire\n100\s◆ au lieu de 300\s◆/);
     press(/Gamma/);
     await expect.poll(() => last('editMessageText').text).toMatch(/^Acheter Gamma/);

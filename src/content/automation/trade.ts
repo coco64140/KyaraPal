@@ -2,7 +2,7 @@ import type { MarketDeal } from '../../types/kyara';
 import { evaluateDuplicate } from '../../lib/analytics/duplicates';
 import { computeNetProceeds, computeSpareCopies } from '../../lib/analytics/fees';
 import { listingHours } from '../../lib/analytics/sell-profile';
-import { approvalState, isApprovalLive } from '../../lib/approvals';
+import { approvalState } from '../../lib/approvals';
 import { gainToday, minRiskyGain, rankRiskyTrades, riskyGain } from '../../lib/analytics/trading';
 import { kyaraApi } from '../api';
 import { mayProceed, readApprovals } from '../approvals';
@@ -17,8 +17,6 @@ const RETRY_MS = 5 * 60_000;
 const REFUSED_RETRY_MS = 30 * 60_000;
 /** Cards on sale without their replacement: past that, risky trades wait rather than give away more of them. */
 const MAX_LONE_SALES = 3;
-/** Risky trades waiting for the player's answer at the same time. */
-const MAX_ASKED = 3;
 /** Cards whose trade could not start, so that the market watch does not try them again at every scan. */
 const restingUntil = new Map<number, number>();
 
@@ -107,21 +105,14 @@ export async function pickRiskyTrades(deals: MarketDeal[]): Promise<MarketDeal[]
   const [history, loneSales, approvals] = await Promise.all([readDeals(), loadLoneSales(), readApprovals()]);
   let room = Number(s.tradingDailyMax) - gainToday(history);
   let slots = MAX_LONE_SALES - loneSales.size;
-  const asked = new Set(approvals.filter((a) => a.isRisky && a.status === 'pending' && isApprovalLive(a)).map((a) => a.characterId));
   const picked = new Map<number, MarketDeal>();
   for (const d of rankRiskyTrades(deals, s)) {
     const id = d.characterId;
     const gain = riskyGain(d);
-    const verdict = approvalState(approvals, { kind: 'buy', characterId: id, rarity: d.rarity, amount: d.buyPrice, qty: 1 }, s);
+    const verdict = approvalState(approvals, { kind: 'buy', characterId: id, rarity: d.rarity, amount: d.buyPrice, qty: 1, isRisky: true }, s);
     if (picked.has(id) || verdict === 'no' || gain > room) continue;
-    if (verdict === 'ask' && !s.dryRun) {
-      // Takes no room until the player accepts, so that cheaper trades go on meanwhile.
-      if (!asked.has(id) && asked.size >= MAX_ASKED) continue;
-      asked.add(id);
-    } else {
-      if (!loneSales.has(id) && slots-- <= 0) continue;
-      room -= gain;
-    }
+    if (!loneSales.has(id) && slots-- <= 0) continue;
+    room -= gain;
     picked.set(id, d);
   }
   return [...picked.values()];

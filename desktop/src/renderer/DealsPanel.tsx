@@ -128,7 +128,6 @@ export const DealsPanel: React.FC<{
               <div className="opt"><h2>{DAILY_MAX_LABEL}</h2>
               <NumberField label={DAILY_MAX_LABEL} value={s.tradingDailyMax!} min={1} max={100_000} unit="◆" onSave={(n) => onPatch(snap.account.id, { tradingDailyMax: n })} /></div>
               {today.warning && <p className="sub warn">{today.warning} Il se change dans À valider.</p>}
-              {s.askBeforeBuyAbove! > 0 && s.askBeforeBuyAbove! < s.tradingMaxStake! && <p className="sub">Au-dessus de {chakra(s.askBeforeBuyAbove!)}, le pilote te demande d'abord ton accord.</p>}
             </section>
           </>
         )}

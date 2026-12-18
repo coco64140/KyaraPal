@@ -251,14 +251,13 @@ describe('resale after a purchase', () => {
     expect(t.writes).toEqual([]);
   });
 
-  it('asks before a risky trade above the limit, and goes on with the cheaper ones', async () => {
+  it('takes risky trades above the purchase limit without asking', async () => {
     const t = await trading({ ...risky, askBeforeBuyAbove: 100 }, [
       { id: 'small', characterId: 7, price: 70, median: 110, sales7d: 2 }, { id: 'best', characterId: 11, price: 200, median: 310, sales7d: 2 }
     ]);
     await t.scan();
-    await t.scan();
-    expect(t.writes).toEqual(['sell 7', 'buy small']);
-    expect(t.data.kmApprovals).toEqual([expect.objectContaining({ kind: 'buy', characterId: 11, isRisky: true, status: 'pending' })]);
+    expect([...t.writes].sort()).toEqual(['buy best', 'buy small', 'sell 11', 'sell 7']);
+    expect(t.data.kmApprovals ?? []).toEqual([]);
   });
 
   it('waits before trying again when Kyara refuses the sale', async () => {

@@ -38,11 +38,22 @@ export const TelegramModal: React.FC<{
         {status.error && <p role="alert" className="warn">{status.error}</p>}
         {status.state === 'off' && (
           <>
+            <p>Tu crées ton propre bot Telegram, gratuit, en deux minutes. Seul ton compte pourra lui parler.</p>
             <ol className="steps">
-              <li>Dans Telegram, ouvre <b>@BotFather</b> et envoie <b>/newbot</b>.</li>
-              <li>Choisis un nom, puis un identifiant qui finit par <b>bot</b>.</li>
-              <li>Copie la clé que BotFather te donne et colle-la ici.</li>
+              <li>
+                Installe Telegram sur ton téléphone ou ton PC, et connecte-toi.{' '}
+                <button type="button" className="btn" onClick={() => void window.kyaraDesktop.openExternal('https://telegram.org/apps')}>Télécharger Telegram</button>
+              </li>
+              <li>
+                Ouvre <b>@BotFather</b>, le bot officiel de Telegram qui crée les bots (il a une coche bleue), puis touche <b>Démarrer</b>.{' '}
+                <button type="button" className="btn" onClick={() => void window.kyaraDesktop.openExternal('https://t.me/BotFather')}>Ouvrir @BotFather</button>
+              </li>
+              <li>Envoie-lui <b>/newbot</b>.</li>
+              <li>Il demande un nom : écris ce que tu veux, par exemple <b>Mon KyaraPal</b>.</li>
+              <li>Il demande un identifiant : il doit finir par <b>bot</b> et ne pas être déjà pris, par exemple <b>kyarapal_tonpseudo_bot</b>.</li>
+              <li>Il répond avec une clé du type <b>123456789:AAH…</b>. Copie-la en entier, colle-la ci-dessous et touche <b>Continuer</b>.</li>
             </ol>
+            <p className="sub">Ensuite, KyaraPal affiche un QR code : tu le vises avec le téléphone pour ouvrir ton bot, et c'est relié.</p>
             <form id="telegram-form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
               <label className="field">
                 <span>Clé du bot</span>
@@ -54,6 +65,15 @@ export const TelegramModal: React.FC<{
             </form>
             {failure && <p role="alert" className="err">{failure}</p>}
             <p className="sub">La clé reste chiffrée sur cet appareil. Ne la donne à personne : elle permet de contrôler le bot.</p>
+            <details className="more">
+              <summary>Un souci ?</summary>
+              <dl className="orders">
+                <dt>Identifiant refusé</dt><dd>il est déjà pris ou ne finit pas par « bot » : essaie-en un autre.</dd>
+                <dt>Clé perdue</dt><dd>envoie <b>/token</b> à @BotFather et choisis ton bot.</dd>
+                <dt>Clé partagée par erreur</dt><dd>envoie <b>/revoke</b> à @BotFather, puis colle ici la nouvelle clé.</dd>
+                <dt>Clé refusée ici</dt><dd>vérifie qu'elle est copiée en entier, sans espace, avec les deux-points.</dd>
+              </dl>
+            </details>
           </>
         )}
         {status.state === 'pairing' && (

@@ -36,6 +36,8 @@ import type {
 
 const ACCOUNT_MODES: readonly AccountMode[] = ['silent', 'hybrid', 'manual'];
 const PROJECT_URL_PREFIX = 'https://github.com/coco64140/KyaraPal';
+/** Pages the Telegram tutorial opens: exact addresses only. */
+const TUTORIAL_URLS = new Set(['https://telegram.org/apps', 'https://t.me/BotFather']);
 
 export interface IpcDeps {
   store: AccountStore;
@@ -319,7 +321,7 @@ export function registerIpc(d: IpcDeps): void {
   });
   shellHandle('km:desktop:open-external', (raw) => {
     const url = asString(raw);
-    if (url === PROJECT_URL_PREFIX || url.startsWith(`${PROJECT_URL_PREFIX}/`)) {
+    if (url === PROJECT_URL_PREFIX || url.startsWith(`${PROJECT_URL_PREFIX}/`) || TUTORIAL_URLS.has(url)) {
       void shell.openExternal(url);
     }
   });

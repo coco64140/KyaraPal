@@ -10,6 +10,7 @@ import { setHudStatusText } from '../hud';
 import { navigateSpaTo, waitForElement } from './spa-navigator';
 import { refreshDashboardSnapshot } from '../snapshot';
 import { RARITIES } from '../../lib/analytics/constants';
+import { PITY_CAP } from '../../lib/analytics/card-goal';
 import type { BoosterPack, BoosterRecommendations, Rarity } from '../../types/kyara';
 import type { PackOpenResult, PulledCard } from '../types';
 
@@ -402,6 +403,9 @@ export async function executeAutoOpenBoosters(
     return pilotLiveBoosterOpening(packId, packName, count);
   };
 
+  // The 250th opening is a guaranteed Mythic: the player opens it by hand, the desktop app sends the alert.
+  if (Number(dashboard?.me?.pity ?? 0) >= PITY_CAP - 1) return { openedCount, newCardsCount };
+
   let deferredForGame = false;
   if (state.currentSettings.autoOpenDailyPack !== false) {
     const dailyPack = (boosters.all || []).find((p) => p.packId === 'daily');
@@ -456,6 +460,7 @@ export async function executeAutoOpenBoosters(
   const rawGoldenIn = dashboard?.me?.goldenIn;
   const goldenIn = rawGoldenIn !== null && rawGoldenIn !== undefined && (rawGoldenIn as unknown) !== '' ? Number(rawGoldenIn) : null;
   const pity = Number(dashboard?.me?.pity ?? 0);
+  if (pity >= PITY_CAP - 1) return { openedCount, newCardsCount, targetPack, ...(deferredForGame ? { deferredForGame: true } : {}) };
   const isSniperExact = Boolean(
     (boosters.isGoldenNext && state.currentSettings.autoOpenGoldenSniper !== false) ||
     (pity >= 249 && state.currentSettings.autoOpenPitySniper !== false)
@@ -487,6 +492,8 @@ export async function executeAutoOpenBoosters(
   ) {
     countToOpen = Math.min(countToOpen, Math.max(1, 250 - pity));
   }
+  // Never let a batch reach the guaranteed Mythic.
+  countToOpen = Math.min(countToOpen, PITY_CAP - 1 - pity);
 
   if (deferredForGame) {
     return { openedCount, newCardsCount, targetPack, deferredForGame: true };

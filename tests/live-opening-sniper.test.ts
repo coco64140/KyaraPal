@@ -83,12 +83,11 @@ describe('live-opening Golden & Pity sniper batch sizing', () => {
     );
   });
 
-  it('caps batch size to (250 - pity) on recommendedPity when isPityNear is true and all[0] differs', async () => {
+  it('stops the batch one opening before the pity on recommendedPity when isPityNear is true and all[0] differs', async () => {
     mocks.api.mockResolvedValue({
       results: [
         { cards: [{ id: 1, rarity: 'C', isNew: false }] },
-        { cards: [{ id: 2, rarity: 'R', isNew: false }] },
-        { cards: [{ id: 3, rarity: 'M', isNew: true }] }
+        { cards: [{ id: 2, rarity: 'R', isNew: false }] }
       ]
     });
     const { state } = await import('../src/content/state');
@@ -135,16 +134,16 @@ describe('live-opening Golden & Pity sniper batch sizing', () => {
       { backgroundOnly: true }
     );
 
-    expect(res.openedCount).toBe(3);
+    expect(res.openedCount).toBe(2);
     expect(res.targetPack?.packId).toBe('pack-pity');
     expect(mocks.api).toHaveBeenCalledTimes(1);
     expect(mocks.api).toHaveBeenCalledWith(
       '/packs/pack-pity/open-many',
-      expect.objectContaining({ method: 'POST', body: { count: 3, maxChakra: 0 } })
+      expect.objectContaining({ method: 'POST', body: { count: 2, maxChakra: 0 } })
     );
   });
 
-  it('opens exactly 1 booster at pity=249 on recommendedPity when all[0] differs', async () => {
+  it('opens nothing at pity=249 so the guaranteed Mythic is opened by hand', async () => {
     mocks.api.mockResolvedValue({ cards: [{ id: 9, rarity: 'M', isNew: true }] });
     const { state } = await import('../src/content/state');
     state.currentSettings.dryRun = false;
@@ -186,10 +185,7 @@ describe('live-opening Golden & Pity sniper batch sizing', () => {
       { backgroundOnly: true }
     );
 
-    expect(res.openedCount).toBe(1);
-    expect(mocks.api).toHaveBeenCalledWith(
-      '/packs/pack-pity/open',
-      expect.objectContaining({ method: 'POST', body: { maxChakra: 0 } })
-    );
+    expect(res.openedCount).toBe(0);
+    expect(mocks.api).not.toHaveBeenCalled();
   });
 });

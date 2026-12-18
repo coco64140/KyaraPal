@@ -475,6 +475,26 @@ export class DiscordDropNotifier {
     return this.dispatchPayload(cfg, endpoint.url, sampleDrop);
   }
 
+  /** A plain message (no card), such as the pity alert. Does nothing when Discord is off. */
+  async sendText(content: string): Promise<boolean> {
+    const cfg = normalizeDiscordConfig(this.store.getConfig().discord);
+    const endpoint = validateDiscordEndpoint(cfg);
+    if (!cfg.enabled || endpoint.ok === false) return false;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (cfg.mode === 'relay' && cfg.relayMemberKey) headers.Authorization = `Bearer ${cfg.relayMemberKey}`;
+    const mention = cfg.mentionUserId ? `<@${cfg.mentionUserId}> ` : '';
+    try {
+      const resp = await this.fetchImpl(endpoint.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ username: cfg.botUsername, content: `${mention}${content}`.slice(0, 1900) })
+      });
+      return resp.ok;
+    } catch {
+      return false;
+    }
+  }
+
   private async dispatchPayload(
     cfg: DiscordConfig,
     url: string,

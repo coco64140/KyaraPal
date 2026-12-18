@@ -104,7 +104,21 @@ async function boot(): Promise<void> {
     console.warn('[KyaraPal] Historique des prix indisponible :', err);
   }
 
+  const lastPity = new Map<string, number>();
   store.onStorageChanged((accountId, area, changes) => {
+    const pity = area === 'local' ? Number(changes.kmDashboard?.newValue?.me?.pity) : NaN;
+    if (Number.isFinite(pity)) {
+      const before = lastPity.get(accountId);
+      lastPity.set(accountId, pity);
+      // 249 means the next opening is the guaranteed Mythic: the pilot stops opening, so say it once.
+      if (pity >= 249 && (before === undefined || before < 249)) {
+        const name = store.getAccount(accountId)?.name || accountId;
+        const text = `Pity atteinte sur ${name} : le prochain booster donne une Mythique garantie. J'arrête d'ouvrir, ouvre-le toi-même.`;
+        powerTray.showNotification('Pity atteinte', text);
+        void telegram.alert(text);
+        void discordNotifier.sendText(text);
+      }
+    }
     if (area === 'local' && Array.isArray(changes.kmBestPulls?.newValue)) {
       void discordNotifier.handleBestPullsChange(accountId, changes.kmBestPulls.newValue);
     }

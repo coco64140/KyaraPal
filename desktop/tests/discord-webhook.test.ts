@@ -294,4 +294,17 @@ describe('Discord Drop Webhook & Relay Notifier', () => {
     expect(manualSent).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('sends a plain text alert only when Discord is on', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }));
+    let config: DiscordConfig = { ...DEFAULT_DISCORD_CONFIG, enabled: true, webhookUrl: 'https://discord.com/api/webhooks/111/secret', mentionUserId: '42' };
+    const store = { getAccount: () => null, getAccounts: () => [], getConfig: () => ({ discord: config }), storageGet: () => ({}) };
+    const notifier = new DiscordDropNotifier(store as never, fetchMock as never, 0);
+
+    expect(await notifier.sendText('Pity atteinte')).toBe(true);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).content).toBe('<@42> Pity atteinte');
+    config = { ...config, enabled: false };
+    expect(await notifier.sendText('Pity atteinte')).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

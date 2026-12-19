@@ -23,7 +23,7 @@ Que vous jouiez sur PC/Mac avec plusieurs comptes H24 ou directement depuis votr
 | :--- | :--- | :--- |
 | **Application Desktop** *(Windows & macOS)* | Farm nocturne multi-comptes H24, détecteur d'échanges 1-pour-1, stats Économie 24h & Mini-Mode épinglé | [**Télécharger Desktop (`.exe` / `.dmg`)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest) |
 | **Application Android** *(APK autonome)* | Jouer et farmer depuis son téléphone sans PC, mode Éco batterie, alertes Discord `#drop` & MÀJ auto intégrée | [**Télécharger l'APK Android (`.apk`)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest) |
-| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**Chrome Web Store**](https://github.com/coco64140/KyaraPal/releases/latest) · [**ZIP**](https://github.com/coco64140/KyaraPal/releases/latest) |
+| **Extension Chrome** *(MV3)* | Installation instantanée en 1 clic dans Chrome / Brave / Edge / Arc pour 1 compte actif | [**ZIP**](https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.8.22) |
 
 ---
 

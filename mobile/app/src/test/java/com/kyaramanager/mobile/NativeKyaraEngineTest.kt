@@ -94,13 +94,14 @@ class NativeKyaraEngineTest {
         val cachedDash = JSONObject().put(
             "boosters",
             JSONObject()
-                .put("all", JSONArray().put(pack("daily")).put(pack("a")).put(pack("b")).put(pack("c")))
+                .put("all", JSONArray().put(pack("daily")).put(pack("a")).put(pack("b").put("wishlistCards", 1)).put(pack("c").put("wishlistCards", 3)))
                 .put("recommendedGolden", pack("a"))
         )
         fun pick(settings: JSONObject) =
             NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = false)?.packId
 
         assertEquals("c", pick(JSONObject().put("autoOpenMode", "custom").put("autoOpenCustomPackId", "c")))
+        assertEquals("c", pick(JSONObject().put("autoOpenMode", "wishlist")))
         val except = JSONObject().put("autoOpenMode", "except")
         assertEquals("b", pick(except.put("autoOpenExcludedPackIds", JSONArray().put("a"))))
         assertNull(pick(except.put("autoOpenExcludedPackIds", JSONArray().put("a").put("b").put("c"))))

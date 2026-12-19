@@ -262,6 +262,8 @@ export interface BoosterPack {
   probAtLeastOneNewPct: number;
   expectedNewCards: number;
   expectedRenaissanceCards?: number;
+  /** Wished cards in this pack that the player does not own yet. */
+  wishlistCards?: number;
   expectedChakraValue: number;
   openableFreeCount: number;
   autoOpenableFreeCount?: number;

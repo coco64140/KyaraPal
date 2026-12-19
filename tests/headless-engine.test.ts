@@ -22,7 +22,7 @@ beforeAll(async () => {
   const out = await esbuild.build({ entryPoints: ['src/engine/headless.ts'], bundle: true, format: 'iife', globalName: 'KyaraEngine', write: false, platform: 'neutral' });
   code = out.outputFiles[0].text;
   const market = { median7d: 500, median30d: 500, sales7d: 40 };
-  fake = await startFakeKyara({ users, market: { prices: { 5: market }, listings: { 5: [{ id: 'other-5', price: 520 }] } }, packs: [{ id: 'std', name: 'Standard', price: 0, usesFreePacks: true }] });
+  fake = await startFakeKyara({ users, market: { prices: { 5: market }, listings: { 5: [{ id: 'other-5', price: 520 }] } }, packs: [{ id: 'std', name: 'Standard', price: 0, usesFreePacks: true }, { id: 'envies', name: 'Envies', price: 0, usesFreePacks: true }] });
 }, 60_000);
 afterAll(async () => { await fake?.close(); });
 
@@ -78,5 +78,17 @@ describe('headless engine', () => {
     expect(listings.every((w) => { const b = w.body as { characterId: number; price: number }; return b.characterId === 5 && b.price >= 350; })).toBe(true);
     const errors = (store.kmJournal || []).filter((e) => e.kind === 'error' || e.type === 'error');
     expect(errors).toEqual([]);
+  }, 60_000);
+
+  it('opens the pack that holds a wished card, even when another one has more new cards', async () => {
+    const { engine, store } = makeHost({ masterEnabled: true, autoBoosterEnabled: true, autoOpenMode: 'wishlist' }, 't-headless');
+    Object.assign(store, {
+      kmWishlist: [{ characterId: 3 }],
+      kmPackPoolsCache: { at: Date.now(), pools: { std: [2, 4], envies: [1, 3] } }
+    });
+    const before = fake.writes.length;
+    await engine.runCycle(true);
+    expect(store.kmDashboard?.boosters?.all?.map((p) => [p.packId, p.wishlistCards])).toEqual([['std', 0], ['envies', 1]]);
+    expect(fake.writes.slice(before).map((w) => w.path).filter((p) => p.startsWith('/api/packs/'))).toEqual(['/api/packs/envies/open-many']);
   }, 60_000);
 });

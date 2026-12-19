@@ -299,32 +299,12 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
                 <label htmlFor="sel-booster-choice" className="strategy-selector-label">Booster à ouvrir :</label>
                 <select
                   id="sel-booster-choice" className="select select--xs" value={choice}
-                  onChange={(e) => {
-                    const next = e.target.value as BoosterChoice;
-                    onUpdateSettings({
-                      ...boosterChoicePatch(next),
-                      ...(next === 'custom' && !settings.autoOpenCustomPackId && packs[0] ? { autoOpenCustomPackId: packs[0].packId } : {})
-                    });
-                  }}
+                  onChange={(e) => onUpdateSettings(boosterChoicePatch(e.target.value as BoosterChoice))}
                 >
                   {BOOSTER_CHOICES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </div>
               <p className="form-hint" style={{ margin: '4px 0 0', fontSize: '11px' }}>{BOOSTER_CHOICE_HINTS[choice]}</p>
-              {choice === 'custom' && (
-                <div className="strategy-selector-row">
-                  <label htmlFor="sel-booster-custom" className="strategy-selector-label">Booster préféré :</label>
-                  <select
-                    id="sel-booster-custom" className="select select--xs" value={settings.autoOpenCustomPackId || ''} disabled={packs.length === 0}
-                    onChange={(e) => onUpdateSettings({ autoOpenCustomPackId: e.target.value })}
-                  >
-                    {!packs.some((p) => p.packId === settings.autoOpenCustomPackId) && (
-                      <option value={settings.autoOpenCustomPackId || ''} disabled>{settings.autoOpenCustomPackId ? 'Booster indisponible' : 'Choisis un booster'}</option>
-                    )}
-                    {packs.map((p) => <option key={p.packId} value={p.packId}>{p.name}</option>)}
-                  </select>
-                </div>
-              )}
               {choice === 'except' && packs.map((p) => (
                 <label key={p.packId} className="switch-row switch-row--compact">
                   <span className="module-card__sublabel">{p.name}</span>

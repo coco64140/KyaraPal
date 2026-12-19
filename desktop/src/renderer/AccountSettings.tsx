@@ -102,35 +102,18 @@ export const Rarities: React.FC<{ label: string; allowed: string; value: string[
 
 const BoosterPicker: React.FC<{ s: KyaraSettings; packs: BoosterPack[]; onPatch: (patch: Partial<KyaraSettings>) => void }> = ({ s, packs, onPatch }) => {
   const choice = boosterChoice(s);
-  const favourite = s.autoOpenCustomPackId || '';
   const excluded = s.autoOpenExcludedPackIds || [];
-  const isGone = favourite !== '' && !packs.some((p) => p.packId === favourite);
   const notLoaded = packs.length === 0 ? 'La liste des boosters arrive dès que le compte est synchronisé.' : undefined;
   return (
     <>
       <Row label="Choisir le booster" hint={BOOSTER_CHOICE_HINTS[choice]}>
         <select
           className="select" aria-label="Choisir le booster" value={choice}
-          onChange={(e) => {
-            const next = e.target.value as BoosterChoice;
-            onPatch({ ...boosterChoicePatch(next), ...(next === 'custom' && !favourite && packs[0] ? { autoOpenCustomPackId: packs[0].packId } : {}) });
-          }}
+          onChange={(e) => onPatch(boosterChoicePatch(e.target.value as BoosterChoice))}
         >
           {BOOSTER_CHOICES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select>
       </Row>
-      {choice === 'custom' && (
-        <Row label="Booster préféré" hint={notLoaded}>
-          <select
-            className="select" aria-label="Booster préféré" value={favourite} disabled={packs.length === 0}
-            onChange={(e) => onPatch({ autoOpenCustomPackId: e.target.value })}
-          >
-            {!favourite && <option value="" disabled>Choisis un booster</option>}
-            {isGone && <option value={favourite}>Booster indisponible</option>}
-            {packs.map((p) => <option key={p.packId} value={p.packId}>{p.name}</option>)}
-          </select>
-        </Row>
-      )}
       {choice === 'except' && (
         <Row label="Ne jamais ouvrir" hint={notLoaded ?? (packs.every((p) => excluded.includes(p.packId)) ? 'Tout est coché : le pilote n\'ouvrira que le booster du jour.' : undefined)}>
           <div className="picks picks--packs" role="group" aria-label="Boosters à ne jamais ouvrir">

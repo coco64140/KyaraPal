@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boosterChoice, boosterChoicePatch, resolveBoosterChoice, type BoosterChoice } from '../src/lib/booster-choice';
+import { boosterChoice, boosterChoicePatch, countWishlistCards, resolveBoosterChoice, type BoosterChoice } from '../src/lib/booster-choice';
 import { mergeSettings, normalizeSettings } from '../src/types/settings';
 import type { BoosterPack, BoosterRecommendations } from '../src/types/kyara';
 
@@ -15,15 +15,29 @@ const resolve = (choice: BoosterChoice, patch = {}, random = () => 0) =>
 
 describe('booster choice', () => {
   it('keeps every choice through the saved settings', () => {
-    for (const choice of ['new', 'ev', 'custom', 'except', 'random'] as const) {
+    for (const choice of ['new', 'ev', 'wishlist', 'except', 'random'] as const) {
       expect(boosterChoice(mergeSettings(normalizeSettings({ autoOpenMode: 'custom' }), boosterChoicePatch(choice)))).toBe(choice);
     }
     expect(normalizeSettings({ autoOpenExcludedPackIds: 'x' as never }).autoOpenExcludedPackIds).toEqual([]);
   });
 
-  it('always opens the favourite, even for the golden booster, and falls back once Kyara removes it', () => {
-    expect(resolve('custom', { autoOpenCustomPackId: 'c' })).toEqual({ base: c, golden: null, pity: null });
-    expect(resolve('custom', { autoOpenCustomPackId: 'gone' }).base).toBe(daily);
+  it('opens the pack with the most wished cards still missing, even for the golden booster', () => {
+    const withWishes = (pools: Record<string, number[]>, owned: number[] = []) => {
+      const all = boosters.all.map((p) => ({ ...p }));
+      countWishlistCards(all, pools, [1, 2, 3], new Set(owned));
+      return resolveBoosterChoice({ ...boosters, all }, mergeSettings({}, boosterChoicePatch('wishlist')));
+    };
+    const pools = { daily: [1, 2, 3], a: [1, 9], b: [1, 2], c: [3, 8], bonus: [1, 2, 3] };
+    expect(withWishes(pools)).toMatchObject({ base: { packId: 'b', wishlistCards: 2 }, golden: null, pity: null });
+    expect(withWishes(pools, [1, 2]).base?.packId).toBe('c'); // already owned wishes no longer count
+    expect(withWishes({ ...pools, b: [1] }).base?.packId).toBe('a'); // tie: the one with the most new cards
+    expect(withWishes({}).base?.packId).toBe('daily'); // no wish anywhere: same as « Nouvelles cartes »
+  });
+
+  it('keeps an imported fixed pack, and falls back once Kyara removes it', () => {
+    const imported = (id: string) => resolveBoosterChoice(boosters, normalizeSettings({ autoOpenMode: 'custom', autoOpenCustomPackId: id }));
+    expect(imported('c')).toEqual({ base: c, golden: null, pity: null });
+    expect(imported('gone').base).toBe(daily);
   });
 
   it('never leads to an excluded pack, golden and pity included', () => {

@@ -57,7 +57,6 @@ object NativeKyaraPlanner {
         val mode = settings.optString("autoOpenMode")
         val packs = (0 until cachedAll.length()).mapNotNull { cachedAll.optJSONObject(it) }.filter { packIdOf(it) != "daily" }
         val custom = if (mode == "custom") packs.find { packIdOf(it) == settings.optString("autoOpenCustomPackId") } else null
-        val isFixed = custom != null || mode == "random"
         val excludedIds = settings.optJSONArray("autoOpenExcludedPackIds")
         val excluded = if (mode == "except" && excludedIds != null) {
             (0 until excludedIds.length()).map { excludedIds.optString(it) }.toSet()
@@ -68,10 +67,14 @@ object NativeKyaraPlanner {
         val openable = packs.filter {
             it.optBoolean("canOpenNow", true) && (useBonus || (!it.optBoolean("grantOnly", false) && it.optBoolean("usesFreePacks", true)))
         }
+        // Set by the engine snapshot; ties keep the order of the list, most new cards first.
+        val wished = if (mode == "wishlist") openable.filter { it.optInt("wishlistCards", 0) > 0 }.maxByOrNull { it.optInt("wishlistCards", 0) } else null
+        val isFixed = custom != null || wished != null || mode == "random"
 
         // Same rules as resolveBoosterChoice in src/lib/booster-choice.ts.
         val baseTarget = when {
             custom != null -> custom
+            wished != null -> wished
             mode == "random" -> openable.randomOrNull()
             mode == "except" ->
                 (if (settings.optBoolean("renaissanceFocusEnabled", false)) allowed(boostersObj?.optJSONObject("recommendedRenaissance")) else null)

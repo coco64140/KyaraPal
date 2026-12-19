@@ -1,12 +1,12 @@
 import type { BoosterPack, BoosterRecommendations } from '../types/kyara';
 import type { KyaraSettings } from '../types/settings';
 
-export type BoosterChoice = 'new' | 'ev' | 'custom' | 'except' | 'random';
+export type BoosterChoice = 'new' | 'ev' | 'wishlist' | 'except' | 'random';
 
 export const BOOSTER_CHOICES: Array<[BoosterChoice, string]> = [
   ['new', 'Nouvelles cartes'],
   ['ev', 'Plus de chakra'],
-  ['custom', 'Mon booster préféré'],
+  ['wishlist', 'Mes envies'],
   ['random', 'Au hasard'],
   ['except', 'Tout sauf…']
 ];
@@ -14,7 +14,7 @@ export const BOOSTER_CHOICES: Array<[BoosterChoice, string]> = [
 export const BOOSTER_CHOICE_HINTS: Record<BoosterChoice, string> = {
   new: 'Celui qui a le plus de chances de te donner une carte que tu n\'as pas. Avec la renaissance activée, le pilote suit ses cartes en priorité.',
   ev: 'Celui dont les cartes valent le plus. Avec la renaissance activée, le pilote suit ses cartes en priorité.',
-  custom: 'Toujours le même. Si Kyara le retire, le pilote revient à « Nouvelles cartes ».',
+  wishlist: 'Celui qui contient le plus de cartes de tes envies que tu n\'as pas encore. Si aucun n\'en contient, le pilote suit « Nouvelles cartes ».',
   random: 'Un booster tiré au sort à chaque ouverture ou lot.',
   except: 'Comme « Nouvelles cartes », sans jamais ouvrir ceux que tu coches.'
 };
@@ -25,7 +25,7 @@ type ChoiceSettings = Pick<
 >;
 
 export function boosterChoice(s: Pick<KyaraSettings, 'autoBoosterStrategy' | 'autoOpenMode'>): BoosterChoice {
-  if (s.autoOpenMode === 'custom' || s.autoOpenMode === 'except' || s.autoOpenMode === 'random') return s.autoOpenMode;
+  if (s.autoOpenMode === 'wishlist' || s.autoOpenMode === 'except' || s.autoOpenMode === 'random') return s.autoOpenMode;
   return s.autoBoosterStrategy === 'ev' || s.autoOpenMode === 'recommended_ev' ? 'ev' : 'new';
 }
 
@@ -40,6 +40,12 @@ export function boosterChoicePatch(choice: BoosterChoice): Partial<KyaraSettings
 export const choosablePacks = (boosters: Pick<BoosterRecommendations, 'all'> | null | undefined): BoosterPack[] =>
   (boosters?.all || []).filter((p) => p.packId !== 'daily');
 
+/** Notes on each pack how many wished cards it holds that the player still lacks. */
+export function countWishlistCards(packs: BoosterPack[], pools: Record<string, number[]>, wishlistIds: Iterable<number>, owned: Set<number>): void {
+  const wanted = new Set([...wishlistIds].filter((id) => !owned.has(id)));
+  for (const p of packs) p.wishlistCards = new Set((pools[p.packId] || []).map(Number).filter((id) => wanted.has(id))).size;
+}
+
 /** The pack the player's choice leads to, and the golden and pity packs allowed to replace it. */
 export function resolveBoosterChoice(
   boosters: BoosterRecommendations,
@@ -51,9 +57,15 @@ export function resolveBoosterChoice(
   const openable = packs.filter(
     (p) => p.canOpenNow && (s.autoOpenUseBonusPacks === true || (!p.grantOnly && p.usesFreePacks && (p.autoOpenableFreeCount ?? 1) > 0))
   );
-  if (choice === 'custom') {
+  // One fixed pack: only set by an imported configuration.
+  if (s.autoOpenMode === 'custom') {
     const wanted = packs.find((p) => p.packId === s.autoOpenCustomPackId);
     if (wanted) return { base: wanted, golden: null, pity: null };
+  }
+  if (choice === 'wishlist') {
+    // Packs come sorted by new cards, and the sort is stable: ties go to the one with the most new cards.
+    const [best] = openable.filter((p) => (p.wishlistCards ?? 0) > 0).sort((a, b) => b.wishlistCards! - a.wishlistCards!);
+    if (best) return { base: best, golden: null, pity: null };
   }
   if (choice === 'random') {
     return { base: openable[Math.floor(random() * openable.length)] || null, golden: null, pity: null };

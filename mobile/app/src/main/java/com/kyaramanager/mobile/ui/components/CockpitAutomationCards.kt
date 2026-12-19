@@ -126,7 +126,7 @@ fun CockpitBoostersCard(settings: JSONObject, onPatch: (JSONObject) -> Unit) {
     val autoBooster = settings.optBoolean("autoBoosterEnabled", settings.optBoolean("autoOpenEnabled", true))
     val dailyPack = settings.optBoolean("autoOpenDailyPack", true)
     // Empty when the pack is chosen another way in the settings page.
-    val strategy = if (settings.optString("autoOpenMode") in setOf("custom", "except", "random")) "" else settings.optString("autoBoosterStrategy", "new")
+    val strategy = if (settings.optString("autoOpenMode") in setOf("custom", "wishlist", "except", "random")) "" else settings.optString("autoBoosterStrategy", "new")
     val goldenSniper = settings.optBoolean("autoOpenGoldenSniper", true)
     val pitySniper = settings.optBoolean("autoOpenPitySniper", true)
     val useBonus = settings.optBoolean("autoOpenUseBonusPacks", false)

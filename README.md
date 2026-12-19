@@ -23,7 +23,7 @@ Whether you play at your desk, run a 24/7 multi-account setup on PC/Mac, or only
 | :--- | :--- | :--- |
 | **Desktop App** *(Windows & macOS)* | 24/7 overnight multi-account farming, cross-account trade matcher, 24h Economy stats & Always-on-Top Mini-Mode | [**Download Desktop (`.exe` / `.dmg`)**](https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest) |
 | **Android App** *(Standalone `.apk`)* | Playing & farming straight from your phone with no PC required, low-power Eco scheduling, Discord `#drop` alerts & 1-tap in-app updates | [**Download Android APK (`.apk`)**](https://github.com/coco64140/KyaraPal/releases/tag/mobile-latest) |
-| **Chrome Extension** *(MV3)* | 1-click featherweight setup inside Chrome / Brave / Edge / Arc for 1 active account | [**ZIP**](https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.8.24) |
+| **Chrome Extension** *(MV3)* | 1-click featherweight setup inside Chrome / Brave / Edge / Arc for 1 active account | [**ZIP**](https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.8.25) |
 
 > **Quick pick guide:**
 > - **Full 24/7 multi-account setup on PC/Mac** → **Desktop App**
@@ -94,7 +94,7 @@ Whether you play at your desk, run a 24/7 multi-account setup on PC/Mac, or only
 2. On **macOS**, drag **KyaraPal.app** into `/Applications` (first launch: *System Settings → Privacy & Security → "Open Anyway"*).
 
 ### 3. Chrome Extension
-- Download `KyaraPal-extension-*.zip` from [Extension Releases](https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.8.24), extract it and load the `KyaraPal-extension` folder unpacked via `chrome://extensions`. Chromebook guide (FR): [docs/Installation-Chromebook.pdf](docs/Installation-Chromebook.pdf).
+- Download `KyaraPal-extension-*.zip` from [Extension Releases](https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.8.25), extract it and load the `KyaraPal-extension` folder unpacked via `chrome://extensions`. Chromebook guide (FR): [docs/Installation-Chromebook.pdf](docs/Installation-Chromebook.pdf).
 
 ---
 

@@ -11,6 +11,7 @@ import { navigateSpaTo, waitForElement } from './spa-navigator';
 import { refreshDashboardSnapshot } from '../snapshot';
 import { RARITIES } from '../../lib/analytics/constants';
 import { PITY_CAP } from '../../lib/analytics/card-goal';
+import { resolveBoosterChoice } from '../../lib/booster-choice';
 import type { BoosterPack, BoosterRecommendations, Rarity } from '../../types/kyara';
 import type { PackOpenResult, PulledCard } from '../types';
 
@@ -426,20 +427,13 @@ export async function executeAutoOpenBoosters(
     }
   }
 
-  const baseTargetPack = state.currentSettings.renaissanceFocusEnabled && state.currentSettings.autoOpenMode !== 'custom'
-    ? boosters.recommendedRenaissance || boosters.all?.[0] || boosters.recommendedNew
-    : state.currentSettings.autoBoosterStrategy === 'ev' || state.currentSettings.autoOpenMode === 'recommended_ev'
-      ? boosters.recommendedEv
-      : boosters.all?.[0] || boosters.recommendedNew;
+  const { base: baseTargetPack, golden: goldenPack, pity: pityPack } = resolveBoosterChoice(boosters, state.currentSettings);
   let targetPack: BoosterPack | null | undefined = baseTargetPack;
-  if (boosters.isGoldenNext && boosters.recommendedGolden && state.currentSettings.autoOpenGoldenSniper !== false && !boosters.isPityNear && state.currentSettings.autoOpenMode !== 'custom') {
-    targetPack = boosters.recommendedGolden;
+  if (boosters.isGoldenNext && goldenPack && state.currentSettings.autoOpenGoldenSniper !== false && !boosters.isPityNear) {
+    targetPack = goldenPack;
   }
-  if (boosters.isPityNear && boosters.recommendedPity && state.currentSettings.autoOpenPitySniper !== false && state.currentSettings.autoOpenMode !== 'custom') {
-    targetPack = boosters.recommendedPity;
-  }
-  if (state.currentSettings.autoOpenMode === 'custom' && state.currentSettings.autoOpenCustomPackId) {
-    targetPack = boosters.all.find((p) => p.packId === state.currentSettings.autoOpenCustomPackId);
+  if (boosters.isPityNear && pityPack && state.currentSettings.autoOpenPitySniper !== false) {
+    targetPack = pityPack;
   }
   if (!targetPack?.canOpenNow || (targetPack.packId === 'daily' && openedCount > 0)) {
     return { openedCount, newCardsCount, ...(deferredForGame ? { deferredForGame: true } : {}) };
@@ -483,15 +477,15 @@ export async function executeAutoOpenBoosters(
     Number.isFinite(goldenIn) &&
     goldenIn > 1 &&
     state.currentSettings.autoOpenGoldenSniper !== false &&
-    boosters.recommendedGolden &&
-    boosters.recommendedGolden.packId !== targetPack.packId
+    goldenPack &&
+    goldenPack.packId !== targetPack.packId
   ) {
     // Stop right before the 10th Golden Booster so it isn't burned inside a batch on a lower-EV pack
     countToOpen = Math.max(1, Math.min(countToOpen, goldenIn - 1));
   }
   if (
     boosters.isPityNear &&
-    targetPack.packId === boosters.recommendedPity?.packId &&
+    targetPack.packId === pityPack?.packId &&
     baseTargetPack &&
     baseTargetPack.packId !== targetPack.packId
   ) {

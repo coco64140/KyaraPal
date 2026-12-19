@@ -85,6 +85,29 @@ class NativeKyaraEngineTest {
     }
 
     @Test
+    fun followsThePlayersBoosterChoice() {
+        val bootstrap = JSONObject().put(
+            "me",
+            JSONObject().put("freePacks", 4).put("freePacksMax", 10).put("pity", 10).put("goldenIn", 1)
+        )
+        fun pack(id: String) = JSONObject().put("packId", id).put("name", id).put("canOpenNow", true).put("usesFreePacks", true)
+        val cachedDash = JSONObject().put(
+            "boosters",
+            JSONObject()
+                .put("all", JSONArray().put(pack("daily")).put(pack("a")).put(pack("b")).put(pack("c")))
+                .put("recommendedGolden", pack("a"))
+        )
+        fun pick(settings: JSONObject) =
+            NativeKyaraEngine.selectNativeBoosterPlan(bootstrap, cachedDash, settings, dailyOnly = false)?.packId
+
+        assertEquals("c", pick(JSONObject().put("autoOpenMode", "custom").put("autoOpenCustomPackId", "c")))
+        val except = JSONObject().put("autoOpenMode", "except")
+        assertEquals("b", pick(except.put("autoOpenExcludedPackIds", JSONArray().put("a"))))
+        assertNull(pick(except.put("autoOpenExcludedPackIds", JSONArray().put("a").put("b").put("c"))))
+        repeat(20) { assertTrue(pick(JSONObject().put("autoOpenMode", "random")) in setOf("a", "b", "c")) }
+    }
+
+    @Test
     fun formatsAdventRewardsAccurately() {
         assertEquals(
             "Boosters bonus x5, 1x Booster doré, 30 tickets arcade",

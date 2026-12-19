@@ -125,7 +125,8 @@ fun CockpitPilotCadenceCard(settings: JSONObject, onPatch: (JSONObject) -> Unit)
 fun CockpitBoostersCard(settings: JSONObject, onPatch: (JSONObject) -> Unit) {
     val autoBooster = settings.optBoolean("autoBoosterEnabled", settings.optBoolean("autoOpenEnabled", true))
     val dailyPack = settings.optBoolean("autoOpenDailyPack", true)
-    val strategy = settings.optString("autoBoosterStrategy", "new")
+    // Empty when the pack is chosen another way in the settings page.
+    val strategy = if (settings.optString("autoOpenMode") in setOf("custom", "except", "random")) "" else settings.optString("autoBoosterStrategy", "new")
     val goldenSniper = settings.optBoolean("autoOpenGoldenSniper", true)
     val pitySniper = settings.optBoolean("autoOpenPitySniper", true)
     val useBonus = settings.optBoolean("autoOpenUseBonusPacks", false)
@@ -144,7 +145,7 @@ fun CockpitBoostersCard(settings: JSONObject, onPatch: (JSONObject) -> Unit) {
             listOf("new" to "Nouvelles cartes", "ev" to "Valeur (EV)").forEachIndexed { idx, (key, label) ->
                 SegmentedButton(
                     selected = strategy == key,
-                    onClick = { onPatch(JSONObject().put("autoBoosterStrategy", key)) },
+                    onClick = { onPatch(JSONObject().put("autoBoosterStrategy", key).put("autoOpenMode", "recommended_$key")) },
                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2)
                 ) {
                     Text(label, fontSize = 12.sp)

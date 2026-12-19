@@ -60,6 +60,8 @@ export interface KyaraSettings {
   autoOpenDailyPack?: boolean;
   autoOpenMode?: string;
   autoOpenCustomPackId?: string;
+  /** Packs never opened when autoOpenMode is 'except'. */
+  autoOpenExcludedPackIds?: string[];
   autoOpenMinBatch?: number;
   autoOpenPitySniper?: boolean;
   autoOpenGoldenSniper?: boolean;
@@ -154,6 +156,7 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   autoOpenDailyPack: true,
   autoOpenMode: 'recommended_new',
   autoOpenCustomPackId: '',
+  autoOpenExcludedPackIds: [],
   autoOpenMinBatch: 1,
   autoOpenPitySniper: true,
   autoOpenGoldenSniper: true,
@@ -343,6 +346,9 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
     }
   }
   settings.batchBuyDefaultMaxPrice = mergedMaxPrices;
+  settings.autoOpenExcludedPackIds = Array.isArray(raw.autoOpenExcludedPackIds)
+    ? [...new Set(raw.autoOpenExcludedPackIds.map(String).filter(Boolean))]
+    : [];
   settings.autoOpenGoldenSniper = raw.autoOpenGoldenSniper !== false;
   settings.autoOpenUseBonusPacks = Boolean(raw.autoOpenUseBonusPacks ?? false);
   const rawSellRarities: Rarity[] = Array.isArray(raw.autoSellRarities)

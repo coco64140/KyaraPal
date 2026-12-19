@@ -53,33 +53,51 @@ object NativeKyaraPlanner {
         val pity = me.optInt("pity", 0)
         val boostersObj = cachedDashboard?.optJSONObject("boosters")
 
+        val useBonus = settings.optBoolean("autoOpenUseBonusPacks", false)
+        val mode = settings.optString("autoOpenMode")
+        val packs = (0 until cachedAll.length()).mapNotNull { cachedAll.optJSONObject(it) }.filter { packIdOf(it) != "daily" }
+        val custom = if (mode == "custom") packs.find { packIdOf(it) == settings.optString("autoOpenCustomPackId") } else null
+        val isFixed = custom != null || mode == "random"
+        val excludedIds = settings.optJSONArray("autoOpenExcludedPackIds")
+        val excluded = if (mode == "except" && excludedIds != null) {
+            (0 until excludedIds.length()).map { excludedIds.optString(it) }.toSet()
+        } else {
+            emptySet()
+        }
+        fun allowed(p: JSONObject?) = p?.takeIf { packIdOf(it) !in excluded }
+        val openable = packs.filter {
+            it.optBoolean("canOpenNow", true) && (useBonus || (!it.optBoolean("grantOnly", false) && it.optBoolean("usesFreePacks", true)))
+        }
+
+        // Same rules as resolveBoosterChoice in src/lib/booster-choice.ts.
         val baseTarget = when {
-            settings.optBoolean("renaissanceFocusEnabled", false) && settings.optString("autoOpenMode") != "custom" ->
+            custom != null -> custom
+            mode == "random" -> openable.randomOrNull()
+            mode == "except" ->
+                (if (settings.optBoolean("renaissanceFocusEnabled", false)) allowed(boostersObj?.optJSONObject("recommendedRenaissance")) else null)
+                    ?: openable.firstOrNull { allowed(it) != null }
+            settings.optBoolean("renaissanceFocusEnabled", false) ->
                 boostersObj?.optJSONObject("recommendedRenaissance") ?: cachedAll.optJSONObject(0)
-            settings.optString("autoBoosterStrategy") == "ev" || settings.optString("autoOpenMode") == "recommended_ev" ->
+            settings.optString("autoBoosterStrategy") == "ev" || mode == "recommended_ev" ->
                 boostersObj?.optJSONObject("recommendedEv") ?: cachedAll.optJSONObject(0)
             else -> cachedAll.optJSONObject(0) ?: boostersObj?.optJSONObject("recommendedNew")
-        }
+        } ?: return null
+        val goldenPack = if (isFixed) null else allowed(boostersObj?.optJSONObject("recommendedGolden"))
+        val pityPack = if (isFixed) null else allowed(boostersObj?.optJSONObject("recommendedPity"))
 
         var target = baseTarget
         val isGoldenNext = goldenIn == 1 || boostersObj?.optBoolean("isGoldenNext", false) == true
         val isPityNear = pity >= 249 || boostersObj?.optBoolean("isPityNear", false) == true
-        if (isGoldenNext && settings.optBoolean("autoOpenGoldenSniper", true) && !isPityNear && settings.optString("autoOpenMode") != "custom") {
-            boostersObj?.optJSONObject("recommendedGolden")?.let { target = it }
+        if (isGoldenNext && settings.optBoolean("autoOpenGoldenSniper", true) && !isPityNear) {
+            goldenPack?.let { target = it }
         }
-        if (isPityNear && settings.optBoolean("autoOpenPitySniper", true) && settings.optString("autoOpenMode") != "custom") {
-            boostersObj?.optJSONObject("recommendedPity")?.let { target = it }
-        }
-        if (settings.optString("autoOpenMode") == "custom") {
-            val customId = settings.optString("autoOpenCustomPackId")
-            if (customId.isNotBlank()) target = findPackInArray(cachedAll, customId)
+        if (isPityNear && settings.optBoolean("autoOpenPitySniper", true)) {
+            pityPack?.let { target = it }
         }
 
-        if (target == null) return null
-        val targetId = target.optString("packId", target.optString("id"))
+        val targetId = packIdOf(target)
         if (targetId.isBlank() || targetId == "daily") return null
 
-        val useBonus = settings.optBoolean("autoOpenUseBonusPacks", false)
         val usesFree = target.optBoolean("usesFreePacks", true)
         val grantOnly = target.optBoolean("grantOnly", false)
         if (!useBonus && (grantOnly || !usesFree)) return null
@@ -93,11 +111,11 @@ object NativeKyaraPlanner {
         if (avail <= 0 || (avail < minBatch && freePacks < freeMax && !isSniperExact)) return null
 
         var count = min(10, avail)
-        val baseId = baseTarget?.optString("packId", baseTarget.optString("id")).orEmpty()
+        val baseId = packIdOf(baseTarget)
         if (isSniperExact && baseId.isNotBlank() && baseId != targetId) {
             count = 1
         } else if (goldenIn > 1 && settings.optBoolean("autoOpenGoldenSniper", true)) {
-            val goldenPackId = boostersObj?.optJSONObject("recommendedGolden")?.optString("packId").orEmpty()
+            val goldenPackId = goldenPack?.let { packIdOf(it) }.orEmpty()
             if (goldenPackId.isNotBlank() && goldenPackId != targetId) {
                 count = max(1, min(count, goldenIn - 1))
             }
@@ -309,6 +327,8 @@ object NativeKyaraPlanner {
         if (cardBack.isNotEmpty()) parts.add("Dos $cardBack")
         return if (parts.isEmpty()) "Cadeau de l'Avent" else parts.joinToString(", ")
     }
+
+    private fun packIdOf(pack: JSONObject): String = pack.optString("packId", pack.optString("id"))
 
     private fun findPackInArray(arr: JSONArray, packId: String): JSONObject? {
         for (i in 0 until arr.length()) {

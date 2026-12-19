@@ -55,6 +55,9 @@ test("un réglage changé dans la page d'un thème est enregistré aussitôt", a
   await shell.getByRole('button', { name: 'Régler : Vente' }).click();
   await shell.getByRole('switch', { name: 'Vendre les doublons automatiquement' }).click();
   await expect.poll(async () => (await settings()).autoSellEnabled).toBe(false);
+  await shell.getByRole('navigation').getByRole('button', { name: 'Boosters' }).click();
+  await shell.getByRole('combobox', { name: 'Choisir le booster' }).selectOption('Au hasard');
+  await expect.poll(async () => (await settings()).autoOpenMode).toBe('random');
   await shell.getByRole('navigation').getByRole('button', { name: 'Achats' }).click();
   const reserve = shell.getByRole('spinbutton', { name: 'Chakra à ne jamais dépenser' });
   await reserve.fill('999999');

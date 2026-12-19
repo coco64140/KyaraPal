@@ -4,6 +4,9 @@ import { RARITIES } from '../../../lib/analytics/constants';
 import type { KyaraSettings, PricingStrategy, SellMode } from '../../../types/settings';
 import type { BuyHistoryItem, CumulativeStats, JournalItem } from '../../../types/journal';
 import { t } from '../../../lib/i18n';
+import {
+  BOOSTER_CHOICE_HINTS, BOOSTER_CHOICES, boosterChoice, boosterChoicePatch, choosablePacks, type BoosterChoice
+} from '../../../lib/booster-choice';
 import { sendCommand } from '../../hooks/useDashboard';
 import type { TabId } from '../Navigation';
 import { PresetsBar } from '../common/PresetsBar';
@@ -65,6 +68,9 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
   const recTotal = collStats?.recyclableChakraTotal ?? 0;
   const recCount = collStats?.recyclableDuplicatesCount ?? 0;
   const recPack = dashboard?.boosters?.recommendedNew;
+  const packs = choosablePacks(dashboard?.boosters);
+  const choice = boosterChoice(settings);
+  const excluded = settings.autoOpenExcludedPackIds || [];
   const dailyPack = (dashboard?.boosters?.all || []).find((p) => p.packId === 'daily');
   const canOpen = Boolean(recPack?.canOpenNow && (recPack?.openableFreeCount ?? me?.freePacks ?? 0) > 0);
   const dealsCount = dashboard?.deals?.length ?? 0;
@@ -289,6 +295,45 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
               onToggleExpand={toggleModule} onToggleSwitch={(v) => onUpdateSettings({ autoBoosterEnabled: v })}
             >
               <p className="module-card__desc">{t('modBoostersDesc')}</p>
+              <div className="strategy-selector-row">
+                <label htmlFor="sel-booster-choice" className="strategy-selector-label">Booster à ouvrir :</label>
+                <select
+                  id="sel-booster-choice" className="select select--xs" value={choice}
+                  onChange={(e) => {
+                    const next = e.target.value as BoosterChoice;
+                    onUpdateSettings({
+                      ...boosterChoicePatch(next),
+                      ...(next === 'custom' && !settings.autoOpenCustomPackId && packs[0] ? { autoOpenCustomPackId: packs[0].packId } : {})
+                    });
+                  }}
+                >
+                  {BOOSTER_CHOICES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </div>
+              <p className="form-hint" style={{ margin: '4px 0 0', fontSize: '11px' }}>{BOOSTER_CHOICE_HINTS[choice]}</p>
+              {choice === 'custom' && (
+                <div className="strategy-selector-row">
+                  <label htmlFor="sel-booster-custom" className="strategy-selector-label">Booster préféré :</label>
+                  <select
+                    id="sel-booster-custom" className="select select--xs" value={settings.autoOpenCustomPackId || ''} disabled={packs.length === 0}
+                    onChange={(e) => onUpdateSettings({ autoOpenCustomPackId: e.target.value })}
+                  >
+                    {!packs.some((p) => p.packId === settings.autoOpenCustomPackId) && (
+                      <option value={settings.autoOpenCustomPackId || ''} disabled>{settings.autoOpenCustomPackId ? 'Booster indisponible' : 'Choisis un booster'}</option>
+                    )}
+                    {packs.map((p) => <option key={p.packId} value={p.packId}>{p.name}</option>)}
+                  </select>
+                </div>
+              )}
+              {choice === 'except' && packs.map((p) => (
+                <label key={p.packId} className="switch-row switch-row--compact">
+                  <span className="module-card__sublabel">{p.name}</span>
+                  <input
+                    type="checkbox" aria-label={`Ne jamais ouvrir ${p.name}`} checked={excluded.includes(p.packId)}
+                    onChange={(e) => onUpdateSettings({ autoOpenExcludedPackIds: e.target.checked ? [...excluded, p.packId] : excluded.filter((id) => id !== p.packId) })}
+                  />
+                </label>
+              ))}
               <div className="switch-row switch-row--compact" title="Désactivé : garde tes boosters bonus et tickets de côté pour les drops d'Éveil">
                 <label htmlFor="sw-autoopen-bonus" className="module-card__sublabel">Utiliser les boosters bonus / tickets en réserve</label>
                 <input type="checkbox" role="switch" id="sw-autoopen-bonus" className="switch switch--xs" checked={Boolean(settings.autoOpenUseBonusPacks)} onChange={(e) => onUpdateSettings({ autoOpenUseBonusPacks: e.target.checked })} />

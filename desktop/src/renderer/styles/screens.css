@@ -104,6 +104,7 @@
 .opt__text { flex: 1 1 220px; min-width: 0; }
 .opt__num { display: flex; align-items: center; gap: 8px; }
 .picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 340px; }
+.picks--packs { --r: var(--acc); }
 .more { margin-top: 24px; border-top: 1px solid var(--line); }
 .more summary { width: max-content; padding: 14px 0; border-radius: 6px; color: var(--ink-2); cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
 .more summary svg { transition: transform .16s; }

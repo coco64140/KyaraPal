@@ -109,6 +109,11 @@ function makeAccount(
             week: 180,
             weekCap: 350
           },
+          boosters: {
+            all: ['Pack du jour', 'Shonen Legends', 'Mecha Horizon', 'Dark Fantasy', 'Isekai Reborn'].map((packName, i) => ({
+              packId: i ? `p-${i}` : 'daily', name: packName, canOpenNow: true, usesFreePacks: i > 0
+            }))
+          },
           claimableMissions: 2
         },
     bestPulls: opts.needsLogin

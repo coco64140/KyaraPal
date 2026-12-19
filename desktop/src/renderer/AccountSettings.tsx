@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import type { Rarity } from '../../../src/types/kyara';
+import type { BoosterPack, BoosterRecommendations, Rarity } from '../../../src/types/kyara';
 import type { KyaraGameId, KyaraSettings } from '../../../src/types/settings';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/types/settings';
+import {
+  BOOSTER_CHOICE_HINTS, BOOSTER_CHOICES, boosterChoice, boosterChoicePatch, choosablePacks, type BoosterChoice
+} from '../../../src/lib/booster-choice';
 import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { SAFETY_DEFAULTS } from '../shared/safety';
 import { ActionButton, isAdventSeason, THEME_ICONS } from './AccountDetail';
 import { goalLabel } from './goals-report';
-import { Dialog, RARITY_NAMES, Seg, Switch } from './ui';
+import { Dialog, RARITY_NAMES, Switch } from './ui';
 
 export type SettingsSection = 'boosters' | 'sell' | 'recycle' | 'buy' | 'games' | 'general';
 
@@ -96,6 +99,56 @@ export const Rarities: React.FC<{ label: string; allowed: string; value: string[
     ))}
   </div>
 );
+
+const BoosterPicker: React.FC<{ s: KyaraSettings; packs: BoosterPack[]; onPatch: (patch: Partial<KyaraSettings>) => void }> = ({ s, packs, onPatch }) => {
+  const choice = boosterChoice(s);
+  const favourite = s.autoOpenCustomPackId || '';
+  const excluded = s.autoOpenExcludedPackIds || [];
+  const isGone = favourite !== '' && !packs.some((p) => p.packId === favourite);
+  const notLoaded = packs.length === 0 ? 'La liste des boosters arrive dès que le compte est synchronisé.' : undefined;
+  return (
+    <>
+      <Row label="Choisir le booster" hint={BOOSTER_CHOICE_HINTS[choice]}>
+        <select
+          className="select" aria-label="Choisir le booster" value={choice}
+          onChange={(e) => {
+            const next = e.target.value as BoosterChoice;
+            onPatch({ ...boosterChoicePatch(next), ...(next === 'custom' && !favourite && packs[0] ? { autoOpenCustomPackId: packs[0].packId } : {}) });
+          }}
+        >
+          {BOOSTER_CHOICES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+        </select>
+      </Row>
+      {choice === 'custom' && (
+        <Row label="Booster préféré" hint={notLoaded}>
+          <select
+            className="select" aria-label="Booster préféré" value={favourite} disabled={packs.length === 0}
+            onChange={(e) => onPatch({ autoOpenCustomPackId: e.target.value })}
+          >
+            {!favourite && <option value="" disabled>Choisis un booster</option>}
+            {isGone && <option value={favourite}>Booster indisponible</option>}
+            {packs.map((p) => <option key={p.packId} value={p.packId}>{p.name}</option>)}
+          </select>
+        </Row>
+      )}
+      {choice === 'except' && (
+        <Row label="Ne jamais ouvrir" hint={notLoaded ?? (packs.every((p) => excluded.includes(p.packId)) ? 'Tout est coché : le pilote n\'ouvrira que le booster du jour.' : undefined)}>
+          <div className="picks picks--packs" role="group" aria-label="Boosters à ne jamais ouvrir">
+            {packs.map((p) => (
+              <label key={p.packId} className="pick">
+                <input
+                  type="checkbox" checked={excluded.includes(p.packId)}
+                  onChange={(e) => onPatch({ autoOpenExcludedPackIds: e.target.checked ? [...excluded, p.packId] : excluded.filter((id) => id !== p.packId) })}
+                />
+                {p.name}
+              </label>
+            ))}
+          </div>
+        </Row>
+      )}
+    </>
+  );
+};
 
 interface AccountSettingsProps {
   accounts: AccountSnapshot[];
@@ -187,14 +240,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
           {section === 'boosters' && (
             <>
               {toggle('autoBoosterEnabled', 'Ouvrir les boosters automatiquement')}
-              <Row label="Choisir le booster" hint="Avec la renaissance activée, le pilote suit ses cartes en priorité.">
-                <Seg
-                  label="Choisir le booster"
-                  value={s.autoBoosterStrategy}
-                  options={[['new', 'Nouvelles cartes'], ['ev', 'Plus de chakra']]}
-                  onChange={(id) => onPatch({ autoBoosterStrategy: id, autoOpenMode: id === 'ev' ? 'recommended_ev' : 'recommended_new' })}
-                />
-              </Row>
+              <BoosterPicker s={s} packs={choosablePacks(snap.dashboard?.boosters as BoosterRecommendations | undefined)} onPatch={onPatch} />
               {toggle('autoOpenUseBonusPacks', 'Utiliser aussi les boosters bonus', 'Éteint, ils restent de côté pour les sorties spéciales.')}
               <ActionButton label="Ouvrir un booster maintenant" action="boosters" onRun={onRun} />
             </>

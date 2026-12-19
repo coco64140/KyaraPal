@@ -4,7 +4,7 @@ import { appendJournal } from './journal';
 import { runAutomationCycle } from './automation/cycle';
 import { toggleCockpitOverlay } from './overlay';
 import { isDesktopApp } from '../lib/platform';
-import type { UpdateState } from '../types/updates';
+import { MANUAL_UPDATE_STEPS, type UpdateState } from '../types/updates';
 
 function renderUpdateToast(update: UpdateState | null | undefined): void {
   const toast = document.getElementById('km-update-toast');
@@ -37,7 +37,6 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
 
   const isCws = update?.cwsInstall !== false;
   const isCwsPending = status === 'available' && Boolean(update?.cwsPending) && isCws;
-  const isDevGithubOnly = status === 'available' && update?.cwsInstall === false && Boolean(update?.releaseUrl);
   const cwsUrl =
     update?.cwsUrl ||
     (chrome.runtime?.id ? `https://chromewebstore.google.com/detail/${chrome.runtime.id}` : undefined);
@@ -62,7 +61,7 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
     closeBtn.hidden = true;
   } else if (status === 'updated') {
     titleEl.textContent = `KyaraPal a été mis à jour (v${update?.currentVersion || ''})`;
-    descEl.textContent = 'Les dernières optimisations Chrome Web Store sont maintenant actives.';
+    descEl.textContent = 'La nouvelle version est maintenant active.';
     progressEl.hidden = true;
     applyBtn.hidden = true;
     storeBtn.hidden = true;
@@ -80,20 +79,16 @@ function renderUpdateToast(update: UpdateState | null | undefined): void {
       ? pendingMsg
       : isCws
         ? 'Prête à être installée automatiquement via le Chrome Web Store sans perdre ta session.'
-        : 'Nouvelle version détectée sur GitHub (build local sans update_url).';
+        : MANUAL_UPDATE_STEPS;
     progressEl.hidden = true;
     applyBtn.hidden = false;
-    applyBtn.textContent = isCwsPending ? 'Vérifier CWS' : 'Mettre à jour';
+    applyBtn.textContent = isCwsPending ? 'Vérifier CWS' : isCws ? 'Mettre à jour' : 'Télécharger';
     closeBtn.hidden = false;
     closeBtn.textContent = 'Plus tard';
     if (isCws && (isCwsPending || update?.source === 'github') && cwsUrl) {
       storeBtn.hidden = false;
       storeBtn.textContent = 'Chrome Web Store';
       storeBtn.dataset.url = cwsUrl;
-    } else if (isDevGithubOnly && update?.releaseUrl) {
-      storeBtn.hidden = false;
-      storeBtn.textContent = 'Voir sur GitHub';
-      storeBtn.dataset.url = update.releaseUrl;
     } else {
       storeBtn.hidden = true;
       delete storeBtn.dataset.url;

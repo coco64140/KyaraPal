@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { UpdateState } from '../../types/updates';
+import { MANUAL_UPDATE_STEPS, type UpdateState } from '../../types/updates';
 import { sendCommand } from '../hooks/useDashboard';
 
 export interface UpdateNoticeProps {
@@ -127,7 +127,7 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
 
   const titleByStatus: Record<UpdateState['status'], string> = {
     idle: `KyaraPal v${versionBadge}`,
-    checking: 'Vérification Chrome Web Store…',
+    checking: 'Recherche d’une mise à jour…',
     available: alwaysShow
       ? `Nouvelle mise à jour disponible — v${update?.availableVersion || versionBadge}`
       : 'Nouvelle mise à jour disponible',
@@ -140,18 +140,18 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
   };
 
   const descByStatus: Record<UpdateState['status'], string> = {
-    idle: 'Écoute active Chrome Web Store (vérification automatique).',
-    checking: 'Interrogation du Chrome Web Store en cours…',
+    idle: isCws ? 'Écoute active Chrome Web Store (vérification automatique).' : 'Nouvelles versions recherchées toutes les 15 minutes.',
+    checking: 'Recherche en cours…',
     available: isCwsPending
       ? pendingDesc
       : isCws
         ? 'Prête à être installée automatiquement via le Chrome Web Store sans perdre tes réglages ni tes listes.'
-        : 'Nouvelle version détectée sur GitHub (build local sans update_url).',
+        : MANUAL_UPDATE_STEPS,
     waiting: waitingDesc,
     installing: `Installation automatique de la v${update?.availableVersion || versionBadge} via Chrome Web Store. Le panneau latéral et le pilote vont se recharger dans un instant…`,
-    updated: 'Les dernières optimisations Chrome Web Store sont maintenant actives.',
-    no_update: 'Tu utilises la dernière version publiée sur le Chrome Web Store.',
-    throttled: 'Attends environ 1 minute avant de relancer une vérification Chrome Web Store.',
+    updated: 'La nouvelle version est maintenant active.',
+    no_update: 'Tu utilises la dernière version publiée.',
+    throttled: 'Attends environ 1 minute avant de relancer une vérification.',
     error: update?.error || 'Réessaie plus tard.'
   };
 
@@ -197,7 +197,7 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
       ? `Installer v${versionBadge}`
       : isCws
         ? 'Mettre à jour via Chrome Store'
-        : 'Mettre à jour';
+        : 'Télécharger';
 
     return (
       <div
@@ -270,9 +270,9 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
                 type="button"
                 className="btn btn--ghost btn--sm"
                 disabled={busy}
-                onClick={() => openExternalUrl(update?.releaseUrl)}
+                onClick={openChromeExtensionsPage}
               >
-                Voir sur GitHub
+                Ouvrir chrome://extensions
               </button>
             )}
             {status === 'updated' && (
@@ -331,10 +331,10 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
         ) : status === 'available' ? (
           <>
             <button type="button" className="btn btn--primary btn--xs" disabled={busy} onClick={handleApply}>
-              {isCws ? `Installer v${versionBadge}` : 'Mettre à jour'}
+              {isCws ? `Installer v${versionBadge}` : 'Télécharger'}
             </button>
             <button type="button" className="btn btn--ghost btn--xs" disabled={busy} onClick={handleCheck}>
-              {busy ? '…' : 'Vérifier CWS'}
+              {busy ? '…' : isCws ? 'Vérifier CWS' : 'Vérifier'}
             </button>
           </>
         ) : null}
@@ -353,14 +353,14 @@ export function UpdateNotice({ alwaysShow = false }: UpdateNoticeProps) {
             type="button"
             className="btn btn--ghost btn--xs"
             disabled={busy}
-            onClick={() => openExternalUrl(update?.releaseUrl)}
+            onClick={openChromeExtensionsPage}
           >
-            Voir sur GitHub
+            Ouvrir chrome://extensions
           </button>
         )}
         {status !== 'available' && status !== 'waiting' && status !== 'installing' && (
           <button type="button" className="btn btn--ghost btn--xs" disabled={busy} onClick={handleCheck}>
-            {busy ? '…' : 'Vérifier CWS'}
+            {busy ? '…' : isCws ? 'Vérifier CWS' : 'Vérifier'}
           </button>
         )}
       </div>

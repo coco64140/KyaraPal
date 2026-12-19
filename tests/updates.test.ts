@@ -40,7 +40,7 @@ describe('update lifecycle', () => {
   it('polls GitHub releases silently and supports dismissing available updates', async () => {
     const fetchSpy = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ tag_name: 'v2.9.0', html_url: 'https://github.com/coco64140/KyaraPal/releases/tag/v2.9.0', body: 'Optimisations UI' })
+      json: async () => ['2.9.0', '2.10.0', '2.8.22'].map((v) => ({ ref: `refs/tags/extension-v${v}` }))
     }));
     vi.stubGlobal('fetch', fetchSpy);
     const { data } = mockChrome();
@@ -51,13 +51,14 @@ describe('update lifecycle', () => {
     await pollForUpdateSilently(true);
     expect(data.kmUpdate).toMatchObject({
       status: 'available',
-      availableVersion: '2.9.0',
+      availableVersion: '2.10.0',
       source: 'github',
-      releaseUrl: 'https://github.com/coco64140/KyaraPal/releases/tag/v2.9.0'
+      cwsInstall: false,
+      releaseUrl: 'https://github.com/coco64140/KyaraPal/releases/tag/extension-v2.10.0'
     });
 
     await dismissUpdateNotification();
-    expect(data.kmUpdate?.dismissedVersion).toBe('2.9.0');
+    expect(data.kmUpdate?.dismissedVersion).toBe('2.10.0');
     vi.unstubAllGlobals();
   });
 
@@ -65,7 +66,7 @@ describe('update lifecycle', () => {
     vi.useFakeTimers();
     const fetchSpy = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ tag_name: 'v2.6.2', html_url: 'https://github.com/coco64140/KyaraPal/releases/tag/v2.6.2', body: 'Fix CWS' })
+      json: async () => [{ ref: 'refs/tags/extension-v2.6.2' }]
     }));
     vi.stubGlobal('fetch', fetchSpy);
     const { chrome, data } = mockChrome();

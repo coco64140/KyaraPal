@@ -1,6 +1,9 @@
 import type { UpdateState } from '../types/updates';
 
-const GITHUB_RELEASE_API = 'https://api.github.com/repos/coco64140/KyaraPal/releases/latest';
+// Tags, not /releases/latest: the latest release is always the Windows app.
+const EXTENSION_TAG = 'extension-v';
+const GITHUB_TAGS_API = `https://api.github.com/repos/coco64140/KyaraPal/git/matching-refs/tags/${EXTENSION_TAG}`;
+const GITHUB_RELEASE_PAGE = 'https://github.com/coco64140/KyaraPal/releases/tag/';
 const REMOTE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 const CWS_AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const CWS_PENDING_AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -86,27 +89,24 @@ export function isNewerVersion(remote: string, current: string): boolean {
   return false;
 }
 
-async function checkGithubLatestRelease(): Promise<{ version: string; releaseUrl?: string; notes?: string } | null> {
+async function checkLatestExtensionRelease(): Promise<{ version: string; releaseUrl: string } | null> {
   if (typeof fetch !== 'function') return null;
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
     try {
-      const res = await fetch(GITHUB_RELEASE_API, {
+      const res = await fetch(GITHUB_TAGS_API, {
         headers: { Accept: 'application/vnd.github+json' },
         ...(controller ? { signal: controller.signal } : {})
       });
       if (!res.ok) return null;
-      const data = (await res.json()) as { tag_name?: string; name?: string; body?: unknown; html_url?: unknown } | null;
-      const rawTag = String(data?.tag_name || data?.name || '').trim();
-      const cleanVersion = rawTag.replace(/^v/i, '');
-      if (!/^\d+\.\d+\.\d+/.test(cleanVersion)) return null;
-      const rawNotes = typeof data?.body === 'string' ? data.body.trim().slice(0, 180) : undefined;
-      return {
-        version: cleanVersion,
-        releaseUrl: typeof data?.html_url === 'string' ? data.html_url : undefined,
-        notes: rawNotes
-      };
+      const refs = (await res.json()) as { ref?: unknown }[];
+      const versions = refs
+        .map((r) => String(r?.ref ?? '').replace(`refs/tags/${EXTENSION_TAG}`, ''))
+        .filter((v) => /^\d+\.\d+\.\d+$/.test(v));
+      if (versions.length === 0) return null;
+      const version = versions.reduce((best, v) => (isNewerVersion(v, best) ? v : best));
+      return { version, releaseUrl: `${GITHUB_RELEASE_PAGE}${EXTENSION_TAG}${version}` };
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -116,7 +116,7 @@ async function checkGithubLatestRelease(): Promise<{ version: string; releaseUrl
 }
 
 async function storeGithubRelease(
-  remote: { version: string; releaseUrl?: string; notes?: string },
+  remote: { version: string; releaseUrl: string },
   remoteCheckedAt?: number,
   lastCheckStatus?: UpdateState['lastCheckStatus']
 ): Promise<void> {
@@ -130,7 +130,7 @@ async function storeGithubRelease(
     cwsInstall: cwsManaged,
     cwsUrl: getCwsStoreUrl(),
     releaseUrl: remote.releaseUrl,
-    notes: remote.notes,
+    notes: undefined,
     ...(remoteCheckedAt !== undefined ? { remoteCheckedAt } : {}),
     ...(lastCheckStatus !== undefined ? { lastCheckStatus } : {}),
     error: undefined
@@ -318,7 +318,7 @@ export async function pollForUpdateSilently(force = false): Promise<void> {
 
       if (shouldCheckGithub) {
         await storeUpdate({ remoteCheckedAt: Date.now() });
-        const remote = await checkGithubLatestRelease();
+        const remote = await checkLatestExtensionRelease();
         if (remote && isNewerVersion(remote.version, currentVersion)) {
           await storeGithubRelease(remote);
         }
@@ -364,7 +364,7 @@ export function checkForUpdate(options: { includeRemote?: boolean; bypassThrottl
         return;
       }
       if (options.includeRemote && (result.status === 'no_update' || result.status === 'throttled')) {
-        const remote = await checkGithubLatestRelease();
+        const remote = await checkLatestExtensionRelease();
         const currentVersion = chrome.runtime.getManifest().version;
         if (remote && isNewerVersion(remote.version, currentVersion)) {
           await storeGithubRelease(remote, Date.now(), result.status);

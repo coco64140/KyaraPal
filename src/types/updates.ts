@@ -15,3 +15,7 @@ export interface UpdateState {
   notes?: string;
   error?: string;
 }
+
+/** Chrome never updates an extension loaded from a folder: the player has to replace it. */
+export const MANUAL_UPDATE_STEPS =
+  'Télécharge le ZIP, remplace le contenu de ton dossier KyaraPal-extension, puis clique sur la flèche d’actualisation de KyaraPal dans chrome://extensions. Tes réglages sont conservés.';

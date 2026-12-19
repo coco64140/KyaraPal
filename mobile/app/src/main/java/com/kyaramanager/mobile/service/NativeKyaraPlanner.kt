@@ -67,8 +67,8 @@ object NativeKyaraPlanner {
         val openable = packs.filter {
             it.optBoolean("canOpenNow", true) && (useBonus || (!it.optBoolean("grantOnly", false) && it.optBoolean("usesFreePacks", true)))
         }
-        // Set by the engine snapshot; ties keep the order of the list, most new cards first.
-        val wished = if (mode == "wishlist") openable.filter { it.optInt("wishlistCards", 0) > 0 }.maxByOrNull { it.optInt("wishlistCards", 0) } else null
+        // Kyara's own figures, set by the engine snapshot. Equal counts: the best chance to draw one decides.
+        val wished = if (mode == "wishlist") openable.filter { it.optInt("wishlistCards", 0) > 0 }.maxWithOrNull(compareBy<JSONObject>({ it.optInt("wishlistCards", 0) }, { it.optDouble("wishlistChance", 0.0) })) else null
         val isFixed = custom != null || wished != null || mode == "random"
 
         // Same rules as resolveBoosterChoice in src/lib/booster-choice.ts.

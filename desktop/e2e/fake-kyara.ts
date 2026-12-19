@@ -26,6 +26,8 @@ export interface FakeScenario {
   arcade?: Record<string, unknown>;
   /** GET /packs for every user (absent: none). */
   packs?: unknown[];
+  /** GET /me/wishlist/odds, per pack id (absent: 404). */
+  wishlistOdds?: Record<string, { count: number; chance: number }>;
   /** Set while the app runs: every API call then answers 500. */
   down?: boolean;
 }
@@ -99,6 +101,7 @@ function readRoute(user: FakeUser | null, url: URL, scenario: FakeScenario): unk
   }
   if (!user) return null;
   if (p === '/api/me/bootstrap') return { me: user.me, packs: null, progress: null };
+  if (p === '/api/me/wishlist/odds') return scenario.wishlistOdds ?? null;
   if (p === '/api/me/collection') return user.collection;
   if (p === '/api/me/market') return { listings: user.listings ?? [] };
   return null;

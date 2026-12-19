@@ -14,7 +14,7 @@ import { scanMarketDealsInternal, scanProfitableTrades } from './scanner';
 import { computeNetProceeds } from '../lib/analytics/fees';
 import { evaluateDuplicate } from '../lib/analytics/duplicates';
 import { rankBoostersForCollection } from '../lib/analytics/boosters';
-import { countWishlistCards } from '../lib/booster-choice';
+import { applyWishlistOdds, type WishlistOdds } from '../lib/booster-choice';
 import { computeRenaissanceSummary } from '../lib/analytics/renaissance';
 import { computeSeriesProgress } from '../lib/analytics/series';
 import { generateDailyWishlist } from '../lib/analytics/wishlist';
@@ -435,7 +435,10 @@ async function buildDashboardSnapshot({
   );
 
   const wishlistMap = new Map(wishlistList.map((w) => [Number(w.characterId), w]));
-  countWishlistCards(boosterRankings.all, packPools, wishlistMap.keys(), ownedSet);
+  if (state.currentSettings.autoOpenMode === 'wishlist') {
+    const odds = await kyaraApi<WishlistOdds | null>('/me/wishlist/odds').catch(() => null);
+    applyWishlistOdds(boosterRankings.all, odds, storedMeta?.kmDashboard?.boosters?.all);
+  }
   const dailyWishlistSuggestions = generateDailyWishlist(
     catalogById,
     ownedSet,

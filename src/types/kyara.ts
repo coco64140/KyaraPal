@@ -262,8 +262,9 @@ export interface BoosterPack {
   probAtLeastOneNewPct: number;
   expectedNewCards: number;
   expectedRenaissanceCards?: number;
-  /** Wished cards in this pack that the player does not own yet. */
+  /** Cards hearted on Kyara that this pack holds, and the chance to draw one (Kyara's own figures). */
   wishlistCards?: number;
+  wishlistChance?: number;
   expectedChakraValue: number;
   openableFreeCount: number;
   autoOpenableFreeCount?: number;

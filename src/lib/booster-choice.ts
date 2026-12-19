@@ -14,7 +14,7 @@ export const BOOSTER_CHOICES: Array<[BoosterChoice, string]> = [
 export const BOOSTER_CHOICE_HINTS: Record<BoosterChoice, string> = {
   new: 'Celui qui a le plus de chances de te donner une carte que tu n\'as pas. Avec la renaissance activée, le pilote suit ses cartes en priorité.',
   ev: 'Celui dont les cartes valent le plus. Avec la renaissance activée, le pilote suit ses cartes en priorité.',
-  wishlist: 'Celui qui contient le plus de cartes de tes envies que tu n\'as pas encore. Si aucun n\'en contient, le pilote suit « Nouvelles cartes ».',
+  wishlist: 'Celui qui contient le plus de cartes de tes envies Kyara (celles avec un cœur). À égalité, celui qui a le plus de chances d\'en donner une. Si aucun n\'en contient, le pilote suit « Nouvelles cartes ».',
   random: 'Un booster tiré au sort à chaque ouverture ou lot.',
   except: 'Comme « Nouvelles cartes », sans jamais ouvrir ceux que tu coches.'
 };
@@ -40,10 +40,16 @@ export function boosterChoicePatch(choice: BoosterChoice): Partial<KyaraSettings
 export const choosablePacks = (boosters: Pick<BoosterRecommendations, 'all'> | null | undefined): BoosterPack[] =>
   (boosters?.all || []).filter((p) => p.packId !== 'daily');
 
-/** Notes on each pack how many wished cards it holds that the player still lacks. */
-export function countWishlistCards(packs: BoosterPack[], pools: Record<string, number[]>, wishlistIds: Iterable<number>, owned: Set<number>): void {
-  const wanted = new Set([...wishlistIds].filter((id) => !owned.has(id)));
-  for (const p of packs) p.wishlistCards = new Set((pools[p.packId] || []).map(Number).filter((id) => wanted.has(id))).size;
+/** `/me/wishlist/odds`: for each pack id, how many hearted cards it holds and the chance to draw one. */
+export type WishlistOdds = Record<string, { count?: number; chance?: number } | undefined>;
+
+/** Notes Kyara's own figures on each pack. Without an answer, keeps those of the previous sync. */
+export function applyWishlistOdds(packs: BoosterPack[], odds: WishlistOdds | null, previous: BoosterPack[] = []): void {
+  for (const p of packs) {
+    const old = previous.find((q) => q.packId === p.packId);
+    p.wishlistCards = odds ? Number(odds[p.packId]?.count) || 0 : old?.wishlistCards;
+    p.wishlistChance = odds ? Number(odds[p.packId]?.chance) || 0 : old?.wishlistChance;
+  }
 }
 
 /** The pack the player's choice leads to, and the golden and pity packs allowed to replace it. */
@@ -63,8 +69,8 @@ export function resolveBoosterChoice(
     if (wanted) return { base: wanted, golden: null, pity: null };
   }
   if (choice === 'wishlist') {
-    // Packs come sorted by new cards, and the sort is stable: ties go to the one with the most new cards.
-    const [best] = openable.filter((p) => (p.wishlistCards ?? 0) > 0).sort((a, b) => b.wishlistCards! - a.wishlistCards!);
+    // General packs hold every card, so counts are often equal: the chance to draw one then decides.
+    const [best] = openable.filter((p) => (p.wishlistCards ?? 0) > 0).sort((a, b) => b.wishlistCards! - a.wishlistCards! || (b.wishlistChance ?? 0) - (a.wishlistChance ?? 0));
     if (best) return { base: best, golden: null, pity: null };
   }
   if (choice === 'random') {

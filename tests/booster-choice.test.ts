@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boosterChoice, boosterChoicePatch, countWishlistCards, resolveBoosterChoice, type BoosterChoice } from '../src/lib/booster-choice';
+import { boosterChoice, boosterChoicePatch, applyWishlistOdds, resolveBoosterChoice, type BoosterChoice } from '../src/lib/booster-choice';
 import { mergeSettings, normalizeSettings } from '../src/types/settings';
 import type { BoosterPack, BoosterRecommendations } from '../src/types/kyara';
 
@@ -21,17 +21,18 @@ describe('booster choice', () => {
     expect(normalizeSettings({ autoOpenExcludedPackIds: 'x' as never }).autoOpenExcludedPackIds).toEqual([]);
   });
 
-  it('opens the pack with the most wished cards still missing, even for the golden booster', () => {
-    const withWishes = (pools: Record<string, number[]>, owned: number[] = []) => {
+  it('opens the pack with the most hearted cards, then the best chance to draw one', () => {
+    const pick = (odds: Parameters<typeof applyWishlistOdds>[1], previous?: BoosterPack[]) => {
       const all = boosters.all.map((p) => ({ ...p }));
-      countWishlistCards(all, pools, [1, 2, 3], new Set(owned));
-      return resolveBoosterChoice({ ...boosters, all }, mergeSettings({}, boosterChoicePatch('wishlist')));
+      applyWishlistOdds(all, odds, previous);
+      return { all, ...resolveBoosterChoice({ ...boosters, all }, mergeSettings({}, boosterChoicePatch('wishlist'))) };
     };
-    const pools = { daily: [1, 2, 3], a: [1, 9], b: [1, 2], c: [3, 8], bonus: [1, 2, 3] };
-    expect(withWishes(pools)).toMatchObject({ base: { packId: 'b', wishlistCards: 2 }, golden: null, pity: null });
-    expect(withWishes(pools, [1, 2]).base?.packId).toBe('c'); // already owned wishes no longer count
-    expect(withWishes({ ...pools, b: [1] }).base?.packId).toBe('a'); // tie: the one with the most new cards
-    expect(withWishes({}).base?.packId).toBe('daily'); // no wish anywhere: same as « Nouvelles cartes »
+    const most = pick({ daily: { count: 9, chance: 1 }, a: { count: 1, chance: 0.5 }, b: { count: 2, chance: 0.001 }, bonus: { count: 9, chance: 1 } });
+    expect(most).toMatchObject({ base: { packId: 'b' }, golden: null, pity: null });
+    const tie = pick({ a: { count: 3, chance: 0.0001 }, b: { count: 3, chance: 0.0008 }, c: { count: 3, chance: 0.0024 } });
+    expect(tie.base?.packId).toBe('c');
+    expect(pick(null, tie.all).base?.packId).toBe('c'); // Kyara did not answer: last known figures
+    expect(pick({}).base?.packId).toBe('daily'); // no heart anywhere: same as « Nouvelles cartes »
   });
 
   it('keeps an imported fixed pack, and falls back once Kyara removes it', () => {

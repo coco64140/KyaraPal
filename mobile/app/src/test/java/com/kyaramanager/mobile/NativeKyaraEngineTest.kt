@@ -94,7 +94,7 @@ class NativeKyaraEngineTest {
         val cachedDash = JSONObject().put(
             "boosters",
             JSONObject()
-                .put("all", JSONArray().put(pack("daily")).put(pack("a")).put(pack("b").put("wishlistCards", 1)).put(pack("c").put("wishlistCards", 3)))
+                .put("all", JSONArray().put(pack("daily")).put(pack("a")).put(pack("b").put("wishlistCards", 3).put("wishlistChance", 0.0001)).put(pack("c").put("wishlistCards", 3).put("wishlistChance", 0.002)))
                 .put("recommendedGolden", pack("a"))
         )
         fun pick(settings: JSONObject) =

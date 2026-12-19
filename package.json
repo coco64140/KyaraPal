@@ -1,6 +1,6 @@
 {
   "name": "kyarapal",
-  "version": "2.8.22",
+  "version": "2.8.23",
   "description": "Pilote automatique et tableau de bord analytique pour Kyara.games (Manifest V3) : auto-vente des doublons, auto-recyclage, flip marché et ouverture live de boosters.",
   "license": "MIT",
   "repository": {

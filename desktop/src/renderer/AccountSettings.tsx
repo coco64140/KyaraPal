@@ -314,7 +314,7 @@ export const SettingsSectionBody: React.FC<SettingsSectionBodyProps> = ({ snap, 
       {section === 'general' && (
         <>
           {toggle('dryRun', 'Simulation', "Le pilote note ce qu'il ferait dans l'activité, sans rien vendre, acheter ni recycler.")}
-          {toggle('notificationsEnabled', 'Notifications Windows', 'Ventes, bonnes affaires et tirages rares.')}
+          {toggle('notificationsEnabled', 'Notifications', 'Ventes, bonnes affaires et tirages rares.')}
           {s.notificationsEnabled && select('notifyMinRarity', 'Me prévenir des tirages à partir de', RARITY_NAMES)}
           {toggle('antiAfkEnabled', 'Rester connecté', 'Répond à ta place quand Kyara demande si tu es toujours là.')}
           {toggle('multiAccountSafeMode', 'Ralentir les échanges avec Kyara', 'Utile avec plusieurs comptes sur la même connexion.')}

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { UpdaterStatus } from '../shared/types';
+import { isAndroid } from './android-host';
 import { Dialog } from './ui';
 
 function formatBytes(bytes?: number): string {
@@ -90,7 +91,7 @@ export const UpdateOverlay: React.FC<UpdateOverlayProps> = ({
         <p className="sub">
           Version installée : {currentVersion}{availableVersion && `. Nouvelle version : ${availableVersion}`}
         </p>
-        {!isInstalling && (
+        {!isInstalling && !isAndroid() && (
           <label className="check">
             <input type="checkbox" checked={autoInstallUpdates} onChange={(e) => onToggleAutoInstall(e.target.checked)} />
             <span>Installer les mises à jour toutes seules, entre deux passages du pilote</span>
@@ -101,7 +102,7 @@ export const UpdateOverlay: React.FC<UpdateOverlayProps> = ({
         {isReady && (
           <>
             <button type="button" className="btn" onClick={onDismiss}>Plus tard</button>
-            <button type="button" className="btn btn--primary" onClick={onInstallNow}>Installer et redémarrer</button>
+            <button type="button" className="btn btn--primary" onClick={onInstallNow}>{isAndroid() ? 'Installer' : 'Installer et redémarrer'}</button>
           </>
         )}
         {(isBusy || status === 'checking') && (

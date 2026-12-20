@@ -155,8 +155,7 @@ export const App: React.FC = () => {
     };
   }, [dismissedVersion]);
 
-  // The phone app has its own version numbers and its own notes.
-  const news = useReleaseNotes(isAndroid() ? undefined : data?.appVersion);
+  const news = useReleaseNotes(data?.appVersion);
   const away = useAwayReport(data?.accounts);
 
   const theme = data?.config.theme;
@@ -301,7 +300,7 @@ export const App: React.FC = () => {
       activeCount: active,
       soundEnabled,
       onNavigateTab: goToTab,
-      onToggleMiniMode: () => void window.kyaraDesktop.setMiniMode(!data.miniMode),
+      onToggleMiniMode: isAndroid() ? undefined : () => void window.kyaraDesktop.setMiniMode(!data.miniMode),
       onToggleAllActive: () => {
         if (active > 0) void window.kyaraDesktop.pauseAllAccounts();
         else void window.kyaraDesktop.resumeAllAccounts();
@@ -449,10 +448,8 @@ export const App: React.FC = () => {
     ]),
     { label: 'Son des tirages rares', hint: soundEnabled ? 'Oui' : 'Non', run: toggleSound },
     { label: 'Aide', run: () => setShowGuideModal(true) },
-    ...(window.KyaraPalHost ? [
-      { label: 'Échanges entre comptes', run: () => window.KyaraPalHost?.openNative('trades') },
-      { label: 'Réglages du téléphone', run: () => window.KyaraPalHost?.openNative('settings') }
-    ] : [{ label: 'Nouveautés', run: news.open }, { label: 'Préférences', run: () => setShowPrefsModal(true) }])
+    { label: 'Nouveautés', run: news.open },
+    { label: 'Préférences', run: () => setShowPrefsModal(true) }
   ];
 
   return (

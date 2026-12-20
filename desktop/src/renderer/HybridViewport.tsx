@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import type { AccountMode, AccountSnapshot, CockpitDrawerBounds, ViewportBounds } from '../shared/types';
+import { isAndroid } from './android-host';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { Switch } from './ui';
 
@@ -59,7 +60,7 @@ export const HybridViewport: React.FC<Props> = ({
   const siteRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const { account, settings } = snapshot;
-  const [toolsWanted, setToolsWanted] = useState(() => localStorage.getItem(TOOLS_KEY) === '1');
+  const [toolsWanted, setToolsWanted] = useState(() => !isAndroid() && localStorage.getItem(TOOLS_KEY) === '1');
   const [justLoggedInId, setJustLoggedInId] = useState<string | null>(snapshot.needsLogin ? account.id : null);
   const metrics = extractAccountMetrics(snapshot);
   const toolsOpen = toolsWanted && !snapshot.needsLogin;

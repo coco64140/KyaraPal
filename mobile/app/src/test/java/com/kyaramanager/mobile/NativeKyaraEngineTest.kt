@@ -180,7 +180,6 @@ class NativeKyaraEngineTest {
             override fun broadcastStorageChanged(accountId: String, area: String, changesJson: String) {}
             override fun openKyaraUrl(accountId: String, url: String?) {}
             override fun openExternalUrl(url: String) {}
-            override fun openCockpitTab(accountId: String) {}
             override fun notifyUser(title: String, message: String, idPrefix: String) {}
             override fun onStateDirty() {}
         })

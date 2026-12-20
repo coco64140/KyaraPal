@@ -45,7 +45,7 @@ export const MobileTransferModal: React.FC<MobileTransferModalProps> = ({ onBuil
   return (
     <Dialog title="Transfert vers le téléphone" onClose={onClose}>
       <div className="modal__body scroll">
-        <p>Dans Kyara Mobile, ouvre Réglages puis Scanner un QR code, et vise cet écran.</p>
+        <p>Sur le téléphone, ouvre les réglages de KyaraPal, touche Scanner un QR code et vise cet écran.</p>
 
         <div className="qr">
           <div className="qr__box">

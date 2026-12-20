@@ -28,6 +28,7 @@ class MobileUpdateCoordinator(
 
     fun checkForUpdates(silent: Boolean = false) {
         lastCheckAtMs = System.currentTimeMillis()
+        if (!silent) uiState.value = uiState.value.copy(checkingUpdate = true)
         scope.launch {
             val info = updateChecker.checkForUpdate()
             if (info.hasUpdate && info.latestVersion != store.getPrefs().lastNotifiedUpdateVersion) {
@@ -35,12 +36,7 @@ class MobileUpdateCoordinator(
                 KyaraNotificationHelper.notifyUpdateAvailable(appContext, info)
             }
             mainHandler.post {
-                val msg = if (!info.hasUpdate && !silent) "KyaraPal Mobile est à jour (v${BuildConfig.VERSION_NAME})." else uiState.value.statusBanner
-                uiState.value = uiState.value.copy(
-                    updateInfo = info,
-                    dismissedUpdateVersion = if (!silent && info.hasUpdate) null else uiState.value.dismissedUpdateVersion,
-                    statusBanner = msg
-                )
+                uiState.value = uiState.value.copy(updateInfo = info, checkingUpdate = false)
             }
         }
     }
@@ -72,13 +68,5 @@ class MobileUpdateCoordinator(
                 }
             }
         }
-    }
-
-    fun dismissPopup() {
-        uiState.value = uiState.value.copy(dismissedUpdateVersion = uiState.value.updateInfo?.latestVersion)
-    }
-
-    fun reopenPopup() {
-        uiState.value = uiState.value.copy(dismissedUpdateVersion = null)
     }
 }

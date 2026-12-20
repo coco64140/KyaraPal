@@ -1,4 +1,5 @@
 import React from 'react';
+import { isAndroid } from './android-host';
 import { Dialog } from './ui';
 
 /** Short guide using the same words as the interface. */
@@ -31,14 +32,16 @@ export const QuickGuideModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
           Dans Général, Simulation note ce que le pilote ferait, sans rien vendre ni acheter.
         </p>
       </section>
-      <section>
-        <h2>Raccourcis</h2>
-        <dl className="facts">
-          <dt>Rechercher un compte, une carte ou une action</dt><dd>Ctrl K</dd>
-          <dt>Changer d'écran, dans l'ordre du menu</dt><dd>Ctrl 1, Ctrl 2…</dd>
-          <dt>Fenêtre compacte</dt><dd>Ctrl M</dd>
-        </dl>
-      </section>
+      {!isAndroid() && (
+        <section>
+          <h2>Raccourcis</h2>
+          <dl className="facts">
+            <dt>Rechercher un compte, une carte ou une action</dt><dd>Ctrl K</dd>
+            <dt>Changer d'écran, dans l'ordre du menu</dt><dd>Ctrl 1, Ctrl 2…</dd>
+            <dt>Fenêtre compacte</dt><dd>Ctrl M</dd>
+          </dl>
+        </section>
+      )}
     </div>
   </Dialog>
 );

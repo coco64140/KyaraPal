@@ -58,6 +58,15 @@
   .asks tbody :is(th, td) { padding: 4px 0; border: 0; text-align: left; white-space: normal; }
   .asks .sub { white-space: normal; }
 
+  /* Le site ou ses outils : pas la place pour les deux. */
+  .site { height: 52px; padding: 0 12px; }
+  .site .select { min-width: 0; }
+  .site__pilot { margin-right: 4px; font-size: 0; }
+  .site__help { flex-wrap: wrap; }
+  .site__help .grow { flex-basis: 100%; }
+  .site__tools { width: 100%; border-left: 0; }
+  .site__host:has(+ .site__tools) { display: none; }
+
   .welcome { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 20px; align-content: start; }
   .welcome__cards { display: none; }
   .welcome h1 { font-size: 28px; }

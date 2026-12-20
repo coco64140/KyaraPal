@@ -1,170 +1,130 @@
 package com.kyaramanager.mobile.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import android.graphics.Color
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.view.MotionEvent
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.kyaramanager.mobile.KyaraApp
 import com.kyaramanager.mobile.KyaraRuntime
-import com.kyaramanager.mobile.MobileTab
-import com.kyaramanager.mobile.service.KyaraNotificationHelper
-import com.kyaramanager.mobile.ui.components.AnimatedAuroraBackdrop
-import com.kyaramanager.mobile.ui.components.ExpressiveMotion
-import com.kyaramanager.mobile.ui.components.LiquidGlassSurface
-import com.kyaramanager.mobile.ui.components.MultiAccountWarningDialog
-import com.kyaramanager.mobile.ui.components.UpdateModalDialog
-import com.kyaramanager.mobile.ui.screens.ActivityScreen
-import com.kyaramanager.mobile.ui.screens.CockpitScreen
-import com.kyaramanager.mobile.ui.screens.KyaraLiveScreen
-import com.kyaramanager.mobile.ui.screens.SettingsScreen
-import com.kyaramanager.mobile.ui.theme.KyaraObsidianTheme
-import com.kyaramanager.mobile.webview.AccountWebViewPool
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
+/** Shows the desktop screens (assets/shell), with the Kyara site and its tools laid over the room they leave. */
 class MainActivity : ComponentActivity() {
     private val runtime: KyaraRuntime
         get() = (application as KyaraApp).runtime
 
-    private val requestNotifPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        runtime.refreshState()
+    private lateinit var root: FrameLayout
+    private lateinit var shell: WebView
+    private lateinit var siteFrame: FrameLayout
+    private lateinit var toolsFrame: FrameLayout
+    private var tools: Pair<String, WebView>? = null
+
+    private val requestNotifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { runtime.refreshState() }
+    private val scanQr = registerForActivityResult(ScanContract()) { result ->
+        result.contents?.takeIf { it.isNotBlank() }?.let { runtime.importTransferCode(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
         super.onCreate(savedInstanceState)
+        root = FrameLayout(this)
+        siteFrame = FrameLayout(this)
+        toolsFrame = FrameLayout(this)
+        shell = runtime.shellView()
+        // The shell outlives the activity (the Telegram bot runs in it): only lend it this context while shown.
+        runtime.attachShellTo(this)
+        (shell.parent as? ViewGroup)?.removeView(shell)
+        for (view in listOf(shell, siteFrame, toolsFrame)) {
+            root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        paintBars(runtime.store.getPrefs().lightTheme)
+        setContentView(root)
+        runtime.webViewPool.attachHostContainer(this, siteFrame)
+        runtime.onScanTransfer = {
+            scanQr.launch(
+                ScanOptions()
+                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    .setPrompt("Vise le QR code affiché par KyaraPal sur le PC")
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(true)
+            )
+        }
+        onBackPressedDispatcher.addCallback(this) {
+            if (runtime.siteBounds.value != null && runtime.webViewPool.goBack(runtime.store.getPrefs().selectedAccountId)) return@addCallback
+            shell.evaluateJavascript("Boolean(window.__kpBack&&window.__kpBack())") { handled -> if (handled != "true") moveTaskToBack(true) }
+        }
+        lifecycleScope.launch { runtime.siteBounds.collect { place(siteFrame, it) } }
+        lifecycleScope.launch {
+            runtime.toolsBounds.collect { wanted ->
+                if (wanted != null) showTools(wanted.first)
+                place(toolsFrame, wanted?.second)
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { runtime.uiState.map { it.prefs.lightTheme }.distinctUntilChanged().collect { paintBars(runtime.store.getPrefs().lightTheme) } }
+                runtime.uiState.map { it.statusBanner }.distinctUntilChanged().collect { text ->
+                    if (text.isNullOrBlank()) return@collect
+                    Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
+                    runtime.clearStatusBanner()
+                }
+            }
+        }
         requestNotificationPermissionIfNeeded()
-        handleIntentExtra(intent)
-
-        setContent {
-            val uiState by runtime.uiState.collectAsState()
-            val lightTheme = uiState.prefs.lightTheme
-            LaunchedEffect(lightTheme) {
-                enableEdgeToEdge(
-                    statusBarStyle = if (lightTheme) {
-                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    },
-                    navigationBarStyle = if (lightTheme) {
-                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    }
-                )
-            }
-            KyaraObsidianTheme(
-                dynamicColor = uiState.prefs.dynamicColor,
-                lightTheme = lightTheme
-            ) {
-                KyaraMobileRoot(
-                    runtime = runtime,
-                    onAttachHostFrame = { frame ->
-                        runtime.webViewPool.attachHostContainer(this@MainActivity, frame)
-                    },
-                    onRequestBatteryExemption = {
-                        runCatching {
-                            startActivity(KyaraNotificationHelper.buildIgnoreBatteryIntent(this@MainActivity))
-                        }
-                    },
-                    onOpenAppSettings = {
-                        runCatching {
-                            startActivity(KyaraNotificationHelper.buildAppDetailsIntent(this@MainActivity))
-                        }
-                    },
-                    onOpenExternalUrl = { url ->
-                        runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
-                    }
-                )
-            }
-        }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIntentExtra(intent)
+    /** Puts a frame where the shell left room for it. Hidden, it keeps its size so the page is not laid out again. */
+    private fun place(frame: FrameLayout, bounds: Rect?) {
+        if (bounds != null) {
+            frame.layoutParams = FrameLayout.LayoutParams(bounds.width(), bounds.height()).apply { leftMargin = bounds.left; topMargin = bounds.top }
+        }
+        frame.translationX = if (bounds != null) 0f else OFFSCREEN
+        frame.descendantFocusability = if (bounds != null) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
     }
 
-    private fun handleIntentExtra(intent: Intent?) {
-        if (intent?.getBooleanExtra(KyaraNotificationHelper.EXTRA_OPEN_UPDATE_DIALOG, false) == true) {
-            runtime.reopenUpdatePopup()
-        }
+    private fun showTools(accountId: String) {
+        if (tools?.first == accountId) return
+        closeTools()
+        val view = runtime.webViewPool.createCockpitWebView(this, accountId)
+        toolsFrame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        tools = accountId to view
+    }
+
+    private fun closeTools() {
+        tools?.let { (id, view) -> runtime.webViewPool.releaseCockpitWebView(id, view) }
+        tools = null
+    }
+
+    /** Same backgrounds as desktop/src/renderer/styles/base.css. */
+    private fun paintBars(isLight: Boolean) {
+        root.setBackgroundColor(if (isLight) 0xFFFCFAFA.toInt() else 0xFF191516.toInt())
+        val style = if (isLight) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     override fun onStart() {
@@ -183,320 +143,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        closeTools()
+        runtime.onScanTransfer = null
         runtime.webViewPool.detachHostContainer()
+        root.removeView(shell)
+        runtime.attachShellTo(null)
         super.onDestroy()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-}
-
-@Composable
-private fun KyaraMobileRoot(
-    runtime: KyaraRuntime,
-    onAttachHostFrame: (FrameLayout) -> Unit,
-    onRequestBatteryExemption: () -> Unit,
-    onOpenAppSettings: () -> Unit,
-    onOpenExternalUrl: (String) -> Unit
-) {
-    val state by runtime.uiState.collectAsState()
-    var showMultiAccountDialog by remember { mutableStateOf(false) }
-    var liveViewportBounds by remember { mutableStateOf<IntRect?>(null) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val density = LocalDensity.current
-    val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    // The desktop screens, kept alive across tabs. Opening the site or a phone setting leaves them as they were.
-    val shellView = remember { runtime.shellView() }
-    // The shell outlives the activity (the Telegram bot runs in it): only lend it this context while shown.
-    DisposableEffect(shellView) {
-        runtime.attachShellTo(context)
-        onDispose {
-            (shellView.parent as? ViewGroup)?.removeView(shellView)
-            runtime.attachShellTo(null)
-        }
-    }
-    LaunchedEffect(state) { shellView.evaluateJavascript("window.__kpPush&&window.__kpPush()", null) }
-
-    val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { scanResult ->
-        val contents = scanResult?.contents
-        if (!contents.isNullOrBlank()) {
-            runtime.importTransferCode(contents)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
-    LaunchedEffect(state.statusBanner) {
-        val msg = state.statusBanner
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
-            runtime.clearStatusBanner()
-        }
+    private companion object {
+        const val OFFSCREEN = -10_000f
     }
-
-    BackHandler(enabled = state.activeTab != MobileTab.DASHBOARD) {
-        if (state.activeTab == MobileTab.KYARA_LIVE) {
-            if (!runtime.webViewPool.goBack(state.selectedAccountId)) {
-                runtime.setActiveTab(MobileTab.DASHBOARD)
-            }
-        } else {
-            runtime.setActiveTab(MobileTab.DASHBOARD)
-        }
-    }
-
-    val showLiveWebView = state.activeTab == MobileTab.KYARA_LIVE && !showMultiAccountDialog && liveViewportBounds != null
-    val hostModifier = if (showLiveWebView) {
-        val b = liveViewportBounds!!
-        with(density) {
-            Modifier
-                .offset { IntOffset(b.left, b.top) }
-                .size((b.right - b.left).coerceAtLeast(1).toDp(), (b.bottom - b.top).coerceAtLeast(1).toDp())
-        }
-    } else {
-        Modifier
-            .fillMaxSize()
-            .offset((-10000).dp, (-10000).dp)
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedAuroraBackdrop(
-            enabled = state.prefs.dynamicBackground && state.activeTab != MobileTab.KYARA_LIVE,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                snackbarHost = {
-                    SnackbarHost(snackbarHostState) { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            shape = RoundedCornerShape(14.dp),
-                            containerColor = cs.inverseSurface,
-                            contentColor = cs.inverseOnSurface
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                ) {
-                    if (state.activeTab == MobileTab.KYARA_LIVE) {
-                        KyaraLiveScreen(
-                            state = state,
-                            onSelectAccount = { runtime.selectAccount(it) },
-                            onBack = { runtime.webViewPool.goBack(state.selectedAccountId) },
-                            onReload = { runtime.webViewPool.reload(state.selectedAccountId) },
-                            onHome = { runtime.webViewPool.loadUrl(state.selectedAccountId, AccountWebViewPool.KYARA_HOME_URL) },
-                            onViewportBoundsChanged = { liveViewportBounds = it }
-                        )
-                    } else {
-                        AnimatedContent(
-                            targetState = state.activeTab,
-                            transitionSpec = {
-                                (fadeIn(tween(190)) + scaleIn(initialScale = 0.965f, animationSpec = tween(220)))
-                                    .togetherWith(fadeOut(tween(130)))
-                                    .using(SizeTransform(clip = false))
-                            },
-                            label = "mobileTabExpressive"
-                        ) { tab ->
-                            when (tab) {
-                                MobileTab.DASHBOARD -> AndroidView(
-                                    factory = {
-                                        (shellView.parent as? ViewGroup)?.removeView(shellView)
-                                        shellView
-                                    },
-                                    modifier = Modifier.fillMaxSize().navigationBarsPadding()
-                                )
-
-                                MobileTab.COCKPIT -> CockpitScreen(
-                                    state = state,
-                                    pool = runtime.webViewPool,
-                                    readSettings = { runtime.readAccountSettings(it) },
-                                    onSelectAccount = { runtime.selectAccount(it) },
-                                    onPatchSettings = { id, patch -> runtime.patchAccountSettings(id, patch) },
-                                    onRunCommand = { id, cmd, label, onDone -> runtime.runCockpitAction(id, cmd, label, onDone) }
-                                )
-
-                                MobileTab.ACTIVITY -> ActivityScreen(
-                                    state = state,
-                                    onSelectSection = { runtime.setActivitySection(it) },
-                                    onUpdateAutoTradeConfig = { runtime.updateAutoTradeConfig(it) },
-                                    onRunAutoTrades = { runtime.runAutoTradesNow() }
-                                )
-
-                                MobileTab.SETTINGS -> SettingsScreen(
-                                    state = state,
-                                    onUpdatePrefs = { runtime.updatePrefs(it) },
-                                    onRequestBatteryExemption = onRequestBatteryExemption,
-                                    onOpenAppSettings = onOpenAppSettings,
-                                    onSaveDiscord = { runtime.saveDiscordConfig(it) },
-                                    onTestDiscord = { cfg, cb -> runtime.sendDiscordTest(cfg, cb) },
-                                    onScanTransferQr = {
-                                        val opts = ScanOptions().apply {
-                                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                            setPrompt("Scanne le QR code dans Kyara Desktop → Réglages")
-                                            setBeepEnabled(false)
-                                            setOrientationLocked(true)
-                                        }
-                                        qrLauncher.launch(opts)
-                                    },
-                                    onImportTransferCode = { code -> runtime.importTransferCode(code) },
-                                    onImportJson = { raw -> runtime.importExtensionJson(state.selectedAccountId, raw) },
-                                    onExportJson = { runtime.exportExtensionJson(state.selectedAccountId) },
-                                    onCheckUpdates = { runtime.checkForUpdates(silent = false) },
-                                    onInstallUpdate = { runtime.downloadAndInstallUpdate() },
-                                    onOpenUrl = onOpenExternalUrl
-                                )
-
-                                MobileTab.KYARA_LIVE -> Unit
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (state.activeTab != MobileTab.DASHBOARD) FloatingExpressiveNavBar(
-                activeTab = state.activeTab,
-                onSelectTab = { tab ->
-                    if (tab == MobileTab.ACTIVITY) {
-                        runtime.setActiveTab(MobileTab.ACTIVITY, activitySection = 1)
-                    } else {
-                        runtime.setActiveTab(tab)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            )
-        }
-
-        // Render active WebView ABOVE Scaffold in Z-order during Kyara Live so touch, scroll & keyboard work directly.
-        AndroidView(
-            factory = { ctx ->
-                PassThroughWebHostLayout(ctx).apply {
-                    interactive = showLiveWebView
-                    descendantFocusability = if (showLiveWebView) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    onAttachHostFrame(this)
-                }
-            },
-            update = { host ->
-                host.interactive = showLiveWebView
-                host.descendantFocusability = if (showLiveWebView) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            },
-            modifier = hostModifier
-        )
-
-        if (showMultiAccountDialog) {
-            MultiAccountWarningDialog(
-                defaultAccountName = "Compte ${state.snapshots.size + 1}",
-                multiProfileSupported = state.multiProfileSupported,
-                onDismiss = { showMultiAccountDialog = false },
-                onConfirm = { name ->
-                    showMultiAccountDialog = false
-                    runtime.addAccount(name)
-                }
-            )
-        }
-
-        val upd = state.updateInfo
-        if (upd?.hasUpdate == true && (state.dismissedUpdateVersion != upd.latestVersion || state.downloadProgress != null)) {
-            UpdateModalDialog(
-                info = upd,
-                downloadProgress = state.downloadProgress,
-                onInstallClick = { runtime.downloadAndInstallUpdate() },
-                onDismiss = { runtime.dismissUpdatePopup() }
-            )
-        }
-    }
-}
-
-@Composable
-private fun FloatingExpressiveNavBar(
-    activeTab: MobileTab,
-    onSelectTab: (MobileTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val cs = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
-    val items = listOf(
-        Triple(MobileTab.DASHBOARD, "Accueil", Icons.Rounded.Home),
-        Triple(MobileTab.ACTIVITY, "Échanges", Icons.Rounded.SwapHoriz),
-        Triple(MobileTab.COCKPIT, "Cockpit", Icons.Rounded.Tune),
-        Triple(MobileTab.SETTINGS, "Réglages", Icons.Rounded.Settings)
-    )
-    LiquidGlassSurface(
-        shape = RoundedCornerShape(28.dp),
-        tintAlpha = 0.84f,
-        borderAccent = cs.primary,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { (tab, label, icon) ->
-                val isSelected = activeTab == tab
-                val scale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.06f else 0.96f,
-                    animationSpec = ExpressiveMotion.spatialFloat,
-                    label = "navPillScale"
-                )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(if (isSelected) cs.primaryContainer.copy(alpha = 0.88f) else Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            if (!isSelected || tab == MobileTab.ACTIVITY) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectTab(tab)
-                            }
-                        }
-                        .padding(vertical = 8.dp)
-                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = if (isSelected) cs.primary else cs.onSurfaceVariant,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Text(
-                        text = label,
-                        color = if (isSelected) cs.primary else cs.onSurfaceVariant,
-                        fontSize = 11.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-private class PassThroughWebHostLayout(context: android.content.Context) : FrameLayout(context) {
-    @Volatile
-    var interactive: Boolean = false
-
-    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean =
-        if (interactive) super.dispatchTouchEvent(ev) else false
-
-    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean =
-        if (interactive) super.onInterceptTouchEvent(ev) else false
 }

@@ -1,6 +1,8 @@
-import type { AccountMode, CatalogPayload, DesktopConfig, DesktopStatePayload, KyaraAccount, StoredData, TelegramStatus } from '../shared/types';
+import type { AccountMode, AutoTradeConfig, AutoTradeStatus, CatalogPayload, DesktopConfig, DesktopStatePayload, DiscordConfig, KyaraAccount, PhoneConfig, StoredData, TelegramStatus, UpdaterStatus, ViewportBounds } from '../shared/types';
 import { buildAccountSnapshot, SNAPSHOT_KEYS, type ViewMeta } from '../shared/snapshot';
+import { TRANSFER_BUSY, transferCard, transferChakra } from '../main/chakra-transfer';
 import { TelegramRemote } from '../main/telegram';
+import type { CardGoal, CardGoalResult } from '../../../src/lib/analytics/card-goal';
 import type { CardPrices, SaleQuote } from '../../../src/types/messages';
 import cardBackUrl from '../../resources/card-back.jpg';
 
@@ -18,12 +20,27 @@ export interface AndroidHost {
   autoTradeEnabled(): boolean;
   setAutoTrade(enabled: boolean): void;
   resumeAll(): void;
-  openSite(id: string, url: string): void;
+  /** Loads a Kyara page in the account's site. */
+  navigate(id: string, url: string): void;
+  /** Where the site and its tools go, as [left, top, width, height] in pixels. 'null' hides them. */
+  setSiteBounds(boundsJson: string): void;
+  setToolsBounds(id: string, boundsJson: string): void;
   reload(id: string): void;
   openExternal(url: string): void;
-  setTheme(theme: string): void;
-  /** Phone-only screens: 'settings' or 'trades'. */
-  openNative(screen: string): void;
+  updateConfig(patchJson: string): void;
+  /** Replies { ok, message }. */
+  testDiscord(reqId: string, configJson: string): void;
+  /** Replies with the AutoTradeStatus once the run is over. */
+  runTrades(reqId: string): void;
+  recordGift(fromId: string, toId: string, amount: number): void;
+  checkUpdates(): void;
+  installUpdate(): void;
+  scanTransfer(): void;
+  /** A transfer code from the PC, or the text exported by the extension. Returns { ok, message }. */
+  importConfig(id: string, text: string): string;
+  copyConfig(id: string): void;
+  /** Android's own pages: 'battery' or 'app'. */
+  openSystemSettings(page: string): void;
   /** The app's private files the shell may keep (only telegram.json). Empty text removes it. */
   loadText(name: string): string;
   saveText(name: string, text: string): void;
@@ -43,6 +60,11 @@ interface HostState {
   selectedAccountId: string | null;
   theme: 'dark' | 'light';
   accounts: Array<{ account: KyaraAccount; raw: StoredData; meta: ViewMeta; busy: boolean }>;
+  discord: DiscordConfig;
+  autoTrade: AutoTradeConfig;
+  autoTradeStatus: AutoTradeStatus;
+  updater: UpdaterStatus;
+  phone: PhoneConfig;
 }
 
 declare global {
@@ -53,26 +75,47 @@ declare global {
     __kpReply?: (reqId: string, resultJson: string, error: string) => void;
     /** A price alert crossed: sent to Telegram too. */
     __kpAlert?: (text: string) => void;
+    /** A page or a notification asks for an account's site. */
+    __kpOpenSite?: (accountId: string) => void;
+    /** The phone's back button. False when there is nothing left to close. */
+    __kpBack?: () => boolean;
   }
 }
 
 const parse = <T>(json: string): T => JSON.parse(json || 'null') as T;
 const unavailable = { ok: false, message: "Disponible seulement dans l'appli PC." };
 
+/** The site is shown while the shell says so: a mode kept from another device must not open it by itself. */
+const withSite = (account: KyaraAccount, openSiteId: string | null): KyaraAccount =>
+  account.id === openSiteId ? { ...account, mode: 'hybrid' } : account.mode === 'hybrid' ? { ...account, mode: 'silent' } : account;
+
+/** CSS pixels to the app's. */
+const toPixels = (b: ViewportBounds | null): string =>
+  JSON.stringify(b && [b.x, b.y, b.width, b.height].map((n) => Math.round(n * window.devicePixelRatio)));
+
 /** Builds the state the shell expects from what the app stored for each account. */
-export function toDesktopState(host: HostState, now = Date.now(), telegram: TelegramStatus = { state: 'off', botName: null, link: null, qrSvg: null, error: null }): DesktopStatePayload {
+export function toDesktopState(
+  host: HostState,
+  now = Date.now(),
+  telegram: TelegramStatus = { state: 'off', botName: null, link: null, qrSvg: null, error: null },
+  openSiteId: string | null = null
+): DesktopStatePayload {
   const config: DesktopConfig = {
     preventSleep: false,
     minimizeToTray: false,
     autoInstallUpdates: false,
     selectedAccountId: host.selectedAccountId,
-    theme: host.theme
+    theme: host.theme,
+    discord: host.discord,
+    autoTrade: host.autoTrade,
+    phone: host.phone
   };
   return {
     appVersion: host.appVersion,
-    accounts: host.accounts.map((a) => buildAccountSnapshot(a.account, a.raw || {}, a.meta, { busy: a.busy, pilotIssue: null }, now)),
+    accounts: host.accounts.map((a) => buildAccountSnapshot(withSite(a.account, openSiteId), a.raw || {}, a.meta, { busy: a.busy, pilotIssue: null }, now)),
     config,
-    updater: { status: 'idle', currentVersion: host.appVersion },
+    updater: host.updater,
+    autoTradeStatus: host.autoTradeStatus,
     sharedHub: { hits: 0, misses: 0, entries: 0, sisterListingsTracked: 0, selfUndercutPrevented: 0 },
     telegram
   };
@@ -83,9 +126,12 @@ export function installAndroidHost(host: AndroidHost): void {
   document.documentElement.dataset.platform = 'android';
   const keys = JSON.stringify(SNAPSHOT_KEYS);
   let telegram: TelegramRemote | null = null;
-  const read = (): DesktopStatePayload => toDesktopState(parse<HostState>(host.state(keys)), Date.now(), telegram?.getStatus());
+  let openSiteId: string | null = null;
+  const read = (): DesktopStatePayload => toDesktopState(parse<HostState>(host.state(keys)), Date.now(), telegram?.getStatus(), openSiteId);
   document.documentElement.dataset.theme = read().config.theme === 'light' ? 'light' : 'dark';
   const listeners = new Set<(payload: DesktopStatePayload) => void>();
+  const updaterListeners = new Set<(status: UpdaterStatus) => void>();
+  let lastUpdater = '';
   const pending = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let timer = 0;
   // Several changes arrive together while a cycle runs: one read for all of them.
@@ -95,6 +141,9 @@ export function installAndroidHost(host: AndroidHost): void {
       timer = 0;
       const state = read();
       listeners.forEach((cb) => cb(state));
+      const updater = JSON.stringify(state.updater);
+      if (updater !== lastUpdater) updaterListeners.forEach((cb) => cb(state.updater));
+      lastUpdater = updater;
       void telegram?.sync();
     }, 150);
   };
@@ -110,6 +159,18 @@ export function installAndroidHost(host: AndroidHost): void {
     changed();
     return Promise.resolve(value);
   };
+  /** Null closes the site. */
+  const showSite = (id: string | null) => {
+    openSiteId = id;
+    changed();
+  };
+  window.__kpOpenSite = showSite;
+  window.__kpBack = () => {
+    if (document.querySelector('.modal-backdrop, .menu')) document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    else if (openSiteId) showSite(null);
+    else return false;
+    return true;
+  };
   const ask = <T>(send: (reqId: string) => void): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       const reqId = `kp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -117,9 +178,15 @@ export function installAndroidHost(host: AndroidHost): void {
       send(reqId);
     });
   const sendCommand = (accountId: string, command: Record<string, unknown>) =>
-    ask<{ ok?: boolean; error?: string; bargains?: never[]; scannedListings?: number; quote?: SaleQuote; prices?: Record<number, CardPrices> } | null>((reqId) => host.command(reqId, accountId, JSON.stringify(command)));
+    ask<{ ok?: boolean; error?: string; tradeId?: unknown; goal?: CardGoal; result?: CardGoalResult; bargains?: never[]; scannedListings?: number; quote?: SaleQuote; prices?: Record<number, CardPrices> } | null>((reqId) => host.command(reqId, accountId, JSON.stringify(command)));
   const priceHistory = (characterId: number, days = 30) =>
     parse<{ available: boolean; points: Array<{ at: number; median7d: number | null; lowestFixed: number | null; sales7d: number | null }>; alert: null }>(host.priceHistory(characterId, days));
+  const catalogItems = () => parse<CatalogPayload>(host.catalog())?.items || [];
+  const quotaLeft = () => {
+    const status = read().autoTradeStatus;
+    return Math.max(0, (status?.quotaLimit48h ?? 0) - (status?.quotaUsed48h ?? 0));
+  };
+  let isSending = false;
   const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
   telegram = new TelegramRemote({
@@ -148,7 +215,7 @@ export function installAndroidHost(host: AndroidHost): void {
       return new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json' } });
     },
     getAccounts: () => read().accounts,
-    getCatalog: () => parse<CatalogPayload>(host.catalog())?.items || [],
+    getCatalog: catalogItems,
     getPrice: (characterId) => {
       const last = priceHistory(characterId).points.at(-1);
       return last ? { median: last.median7d, lowest: last.lowestFixed } : null;
@@ -181,6 +248,37 @@ export function installAndroidHost(host: AndroidHost): void {
     patchSettings: (accountId, patch) => host.patch(accountId, JSON.stringify(patch)),
     pauseAll: () => host.pauseAll(),
     resumeAll: () => host.resumeAll(),
+    cardGoal: {
+      read: async (accountId, characterId, budget) => {
+        const res = await sendCommand(accountId, { type: 'km:cmd:card-goal', characterId, budget });
+        if (!res?.ok || !res.goal) throw new Error(res?.error || "Kyara n'a pas répondu.");
+        return res.goal;
+      },
+      run: async (accountId, characterId, budget, route, packId) => {
+        const res = await sendCommand(accountId, { type: 'km:cmd:card-goal-run', characterId, budget, route, packId });
+        if (!res?.ok || !res.result) throw new Error(res?.error || "l'action n'a pas abouti.");
+        return res.result;
+      }
+    },
+    chakraTransfer: {
+      quotaLeft,
+      cardFor: (toAccountId) => transferCard(read().accounts, catalogItems(), toAccountId),
+      send: async (fromId, toId, amount) => {
+        if (isSending || read().autoTradeStatus?.running) return { ok: false, error: TRANSFER_BUSY };
+        isSending = true;
+        try {
+          return await transferChakra({
+            getSnapshots: () => read().accounts,
+            getCatalog: catalogItems,
+            quotaLeft,
+            sendCommand: (accountId, command) => sendCommand(accountId, command).catch((err: Error) => ({ ok: false, error: err.message })),
+            onSent: () => host.recordGift(fromId, toId, amount)
+          }, fromId, toId, amount);
+        } finally {
+          isSending = false;
+        }
+      }
+    },
     isAutoTradeOn: () => host.autoTradeEnabled(),
     setAutoTrade: (isOn) => host.setAutoTrade(isOn),
     onStatus: changed
@@ -191,20 +289,21 @@ export function installAndroidHost(host: AndroidHost): void {
   window.kyaraDesktop = {
     getState: () => Promise.resolve(read()),
     getCatalog: () => Promise.resolve(parse<CatalogPayload>(host.catalog()) || { updatedAt: 0, items: [] }),
-    runAutoTrades: () => Promise.resolve({
-      running: false, lastRunAt: null, lastMessage: unavailable.message, quotaUsed48h: 0, quotaLimit48h: 0,
-      pendingSwaps: 0, pendingGifts: 0, deferredByQuota: 0, completedTotal: 0
-    }),
-    createAccount: (name: string) => done(parse<KyaraAccount>(host.create(name))),
+    runAutoTrades: () => ask<AutoTradeStatus>((reqId) => host.runTrades(reqId)),
+    createAccount: (name: string, mode?: AccountMode) => {
+      const account = parse<KyaraAccount>(host.create(name));
+      if (mode === 'hybrid') openSiteId = account.id;
+      return done(account);
+    },
     updateAccount: (id: string, patch: { name?: string; mode?: AccountMode }) => {
-      // The site has its own screen on the phone: "show the site" opens it instead of changing the account.
-      if (patch.mode === 'hybrid') {
-        host.openSite(id, '');
-        return Promise.resolve(null);
-      }
-      return done(parse<KyaraAccount | null>(host.update(id, JSON.stringify(patch))));
+      if (patch.mode === 'hybrid') openSiteId = id;
+      else if (patch.mode && openSiteId === id) openSiteId = null;
+      // The app itself only knows whether the pilot may run.
+      const stored = patch.mode === 'hybrid' ? { ...patch, mode: 'silent' } : patch;
+      return done(parse<KyaraAccount | null>(host.update(id, JSON.stringify(stored))));
     },
     deleteAccount: (id: string) => {
+      if (openSiteId === id) openSiteId = null;
       host.remove(id);
       return done(true);
     },
@@ -213,10 +312,8 @@ export function installAndroidHost(host: AndroidHost): void {
       return done(undefined);
     },
     updateConfig: (patch) => {
-      if (patch.theme) {
-        host.setTheme(patch.theme);
-        document.documentElement.dataset.theme = patch.theme;
-      }
+      host.updateConfig(JSON.stringify(patch));
+      if (patch.theme) document.documentElement.dataset.theme = patch.theme;
       changed();
       return Promise.resolve(read().config);
     },
@@ -226,7 +323,7 @@ export function installAndroidHost(host: AndroidHost): void {
     },
     sendAccountCommand: (accountId: string, command: Record<string, unknown>) => sendCommand(accountId, command),
     navigateAccount: (accountId: string, url: string) => {
-      host.openSite(accountId, url);
+      host.navigate(accountId, url);
       return Promise.resolve();
     },
     reloadAccount: (accountId: string) => {
@@ -241,22 +338,34 @@ export function installAndroidHost(host: AndroidHost): void {
       host.resumeAll();
       return done(undefined);
     },
-    setViewportBounds: () => Promise.resolve(),
-    setCockpitDrawer: () => Promise.resolve(),
-    checkUpdates: () => Promise.resolve(read().updater),
-    installUpdateNow: () => Promise.resolve(false),
+    setViewportBounds: (bounds) => {
+      host.setSiteBounds(toPixels(bounds));
+      return Promise.resolve();
+    },
+    setCockpitDrawer: (drawer) => {
+      host.setToolsBounds(drawer?.accountId ?? '', toPixels(drawer?.bounds ?? null));
+      return Promise.resolve();
+    },
+    checkUpdates: () => {
+      host.checkUpdates();
+      return done(read().updater);
+    },
+    installUpdateNow: () => {
+      host.installUpdate();
+      return done(true);
+    },
     openExternal: (url: string) => {
       host.openExternal(url);
       return Promise.resolve();
     },
-    testDiscordWebhook: () => Promise.resolve(unavailable),
+    testDiscordWebhook: (config) => ask((reqId) => host.testDiscord(reqId, JSON.stringify(config ?? {}))),
     connectTelegram: (token: string) => telegram.connect(token).finally(changed),
     disconnectTelegram: () => {
       telegram.disconnect();
       return done(undefined);
     },
     setMiniMode: () => Promise.resolve(false),
-    importExtensionConfig: () => Promise.resolve(unavailable),
+    importExtensionConfig: (accountId, text) => done(parse<{ ok: boolean; message: string }>(host.importConfig(accountId, text))),
     exportBackup: () => Promise.resolve(unavailable),
     importBackup: () => Promise.resolve(unavailable),
     getPriceHistory: (characterId: number, days?: number) => Promise.resolve(priceHistory(characterId, days)),
@@ -266,7 +375,10 @@ export function installAndroidHost(host: AndroidHost): void {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
-    onUpdaterChanged: () => () => {}
+    onUpdaterChanged: (cb) => {
+      updaterListeners.add(cb);
+      return () => updaterListeners.delete(cb);
+    }
   };
 }
 

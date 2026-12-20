@@ -43,7 +43,8 @@ export interface BuildCommandItemsParams {
   activeCount: number;
   soundEnabled: boolean;
   onNavigateTab: (tab: MainTab) => void;
-  onToggleMiniMode: () => void;
+  /** Missing in the Android app. */
+  onToggleMiniMode?: () => void;
   onToggleAllActive: () => void;
   onRunAutoTrades: () => void;
   onOpenPreferences: () => void;
@@ -127,15 +128,15 @@ export function buildCommandItems(params: BuildCommandItemsParams): CommandItem[
       keywords: 'stats rentabilite ventes recyclage chakra',
       run: () => params.onNavigateTab('activity')
     },
-    {
+    ...(params.onToggleMiniMode ? [{
       id: 'act-mini',
-      group: 'Actions',
+      group: 'Actions' as PaletteGroup,
       title: 'Fenêtre compacte',
       subtitle: 'Reste au-dessus pendant que tu joues',
       shortcut: 'Ctrl M',
       keywords: 'widget compact fenetre mini pip',
       run: params.onToggleMiniMode
-    },
+    }] : []),
     {
       id: 'act-sound',
       group: 'Actions',

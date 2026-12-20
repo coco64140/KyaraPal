@@ -1,11 +1,13 @@
 package com.kyaramanager.mobile
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.webkit.CookieManager
 import com.kyaramanager.mobile.core.AccountMode
 import com.kyaramanager.mobile.core.AccountSnapshot
 import com.kyaramanager.mobile.core.AccountStore
@@ -14,6 +16,7 @@ import com.kyaramanager.mobile.core.DiscordConfig
 import com.kyaramanager.mobile.core.DiscordDropNotifier
 import com.kyaramanager.mobile.core.ExtensionMigrationResult
 import com.kyaramanager.mobile.core.MobileAutoTradeConfig
+import com.kyaramanager.mobile.core.MobileAutoTradeStatus
 import com.kyaramanager.mobile.core.MobilePrefs
 import com.kyaramanager.mobile.core.MobileTransferCodec
 import com.kyaramanager.mobile.core.MobileTransferImportResult
@@ -90,22 +93,30 @@ class KyaraRuntime(private val appContext: Context) {
     fun shellView(): WebView = shell ?: ShellBridge.createWebView(shellContext) { wv ->
         ShellBridge(
             runtime = this,
-            onOpenSite = { id, url ->
-                selectAccount(id)
-                if (url.isNotBlank()) webViewPool.loadUrl(id, url)
-                setActiveTab(MobileTab.KYARA_LIVE)
-            },
-            onOpenNative = { screen ->
-                when (screen) {
-                    "trades" -> setActiveTab(MobileTab.ACTIVITY, 1)
-                    "cockpit" -> setActiveTab(MobileTab.COCKPIT)
-                    else -> setActiveTab(MobileTab.SETTINGS)
-                }
-            },
-            onOpenExternal = { url -> runCatching { appContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            onOpenExternal = { url -> startScreen(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
             evaluate = { js -> wv.evaluateJavascript(js, null) }
         )
     }.also { shell = it }
+
+    /** Where the shell leaves room for the selected account's site, in pixels. Null while it is closed or under a dialog. */
+    private val _siteBounds = MutableStateFlow<Rect?>(null)
+    val siteBounds: StateFlow<Rect?> = _siteBounds.asStateFlow()
+    /** Same for the tools beside the site, with their account. */
+    val toolsBounds = MutableStateFlow<Pair<String, Rect>?>(null)
+    /** Set by the activity, which owns the camera screen. */
+    var onScanTransfer: (() -> Unit)? = null
+
+    fun setSiteBounds(bounds: Rect?) {
+        webViewPool.setVisibleAccount(store.getPrefs().selectedAccountId, liveInteractive = bounds != null)
+        _siteBounds.value = bounds
+    }
+
+    fun startScreen(intent: Intent) {
+        runCatching { appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    fun openBatterySettings() = startScreen(KyaraNotificationHelper.buildIgnoreBatteryIntent(appContext))
+    fun openAppSettings() = startScreen(KyaraNotificationHelper.buildAppDetailsIntent(appContext))
 
     fun attachShellTo(context: Context?) {
         shellContext.baseContext = context ?: appContext
@@ -116,6 +127,7 @@ class KyaraRuntime(private val appContext: Context) {
     init {
         // The Telegram bot lives in the shell: it must run even when no screen was opened.
         mainHandler.post { shellView() }
+        scope.launch { _uiState.collect { evalShell("window.__kpPush&&window.__kpPush()") } }
         store.addStorageListener { accountId, area, changes ->
             val prices = if (area == "local") (changes["kmPriceCache"]?.second as? JSONObject)?.optJSONObject("entries") else null
             if (prices != null && priceHistory != null) scope.launch {
@@ -182,21 +194,10 @@ class KyaraRuntime(private val appContext: Context) {
             override fun openKyaraUrl(accountId: String, url: String?) {
                 selectAccount(accountId)
                 if (!url.isNullOrBlank()) webViewPool.loadUrl(accountId, url)
-                setActiveTab(MobileTab.KYARA_LIVE)
+                evalShell("window.__kpOpenSite&&window.__kpOpenSite(${JSONObject.quote(accountId)})")
             }
 
-            override fun openExternalUrl(url: String) {
-                runCatching {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    appContext.startActivity(intent)
-                }
-            }
-
-            override fun openCockpitTab(accountId: String) {
-                selectAccount(accountId)
-                setActiveTab(MobileTab.COCKPIT)
-            }
+            override fun openExternalUrl(url: String) = startScreen(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
             override fun notifyUser(title: String, message: String, idPrefix: String) {
                 if (ChromeBridge.shouldShowMobileNotification(idPrefix, store.getPrefs())) {
@@ -247,35 +248,10 @@ class KyaraRuntime(private val appContext: Context) {
         if (inForeground && store.getPrefs().autoCheckUpdates) maybeAutoCheckUpdates()
     }
 
-    fun setActiveTab(tab: MobileTab, activitySection: Int? = null) {
-        val currentAcc = store.getPrefs().selectedAccountId
-        webViewPool.setVisibleAccount(currentAcc, liveInteractive = tab == MobileTab.KYARA_LIVE)
-        _uiState.value = _uiState.value.copy(
-            activeTab = tab,
-            activitySection = activitySection ?: _uiState.value.activitySection
-        )
-    }
-
-    fun setActivitySection(section: Int) {
-        _uiState.value = _uiState.value.copy(activitySection = section.coerceIn(0, 2))
-    }
-
     fun selectAccount(accountId: String) {
         if (store.getAccount(accountId) == null) return
         store.updatePrefs { it.copy(selectedAccountId = accountId) }
-        val isLive = _uiState.value.activeTab == MobileTab.KYARA_LIVE
-        webViewPool.setVisibleAccount(accountId, liveInteractive = isLive)
-        refreshState()
-    }
-
-    fun addAccount(name: String, mode: AccountMode = AccountMode.SILENT) {
-        val created = store.createAccount(name, mode)
-        webViewPool.setVisibleAccount(created.id, liveInteractive = false)
-        refreshState()
-    }
-
-    fun renameAccount(accountId: String, newName: String) {
-        store.updateAccount(accountId, name = newName)
+        webViewPool.setVisibleAccount(accountId, liveInteractive = _siteBounds.value != null)
         refreshState()
     }
 
@@ -293,14 +269,6 @@ class KyaraRuntime(private val appContext: Context) {
             webViewPool.destroyAccount(accountId)
             refreshState()
         }
-    }
-
-    fun resetAccountSession(accountId: String) {
-        mainHandler.post {
-            CookieManager.getInstance().flush()
-            webViewPool.loadUrl(accountId, AccountWebViewPool.KYARA_HOME_URL)
-        }
-        setActiveTab(MobileTab.KYARA_LIVE)
     }
 
     fun setAccountMasterEnabled(accountId: String, enabled: Boolean) {
@@ -355,23 +323,6 @@ class KyaraRuntime(private val appContext: Context) {
         refreshState()
     }
 
-    fun runCockpitAction(accountId: String, commandType: String, label: String, onDone: (Boolean, String) -> Unit) {
-        bridge.sendToAccountRole(accountId, "kyara", JSONObject().put("type", commandType), 90_000L)
-            .whenComplete { resStr, err ->
-                mainHandler.post {
-                    if (err != null) {
-                        onDone(false, "$label : ${err.message ?: "échec"}")
-                    } else {
-                        val obj = runCatching { if (!resStr.isNullOrBlank()) JSONObject(resStr) else null }.getOrNull()
-                        val ok = obj?.optBoolean("ok", true) ?: true
-                        val errMsg = obj?.optString("error")?.takeIf { it.isNotBlank() }
-                        val msg = errMsg ?: if (ok) "$label terminé." else "$label : aucune action disponible."
-                        onDone(ok, msg)
-                    }
-                }
-            }
-    }
-
     fun syncAllAccounts() {
         store.getAccounts().forEachIndexed { idx, acc ->
             val delayMs = idx * 6_000L
@@ -415,7 +366,11 @@ class KyaraRuntime(private val appContext: Context) {
         return res
     }
 
-    fun exportExtensionJson(accountId: String): String = store.exportAccountMigrationJson(accountId)
+    fun copyExtensionJson(accountId: String) {
+        val clip = ClipData.newPlainText("KyaraPal", store.exportAccountMigrationJson(accountId))
+        appContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        _uiState.value = _uiState.value.copy(statusBanner = "Configuration copiée.")
+    }
 
     fun importTransferCode(rawCode: String): MobileTransferImportResult {
         return when (val step = transferAssembler.accept(rawCode)) {
@@ -451,10 +406,12 @@ class KyaraRuntime(private val appContext: Context) {
         refreshState()
     }
 
-    fun runAutoTradesNow() {
+    fun runAutoTradesNow(onDone: (MobileAutoTradeStatus) -> Unit) {
         scope.launch {
             autoTrader.runCycle(manual = true)
             refreshStateImmediate()
+            // Read again: the status of the run itself still says "running".
+            onDone(autoTrader.getStatus())
         }
     }
 
@@ -471,13 +428,7 @@ class KyaraRuntime(private val appContext: Context) {
     }
 
     fun maybeAutoCheckUpdates() = updater.maybeCheckPeriodic()
-    fun dismissUpdatePopup() = updater.dismissPopup()
-    fun reopenUpdatePopup() = updater.reopenPopup()
     fun checkForUpdates(silent: Boolean = false) = updater.checkForUpdates(silent)
-
-    fun showStatusBanner(message: String) {
-        _uiState.value = _uiState.value.copy(statusBanner = message)
-    }
 
     fun clearStatusBanner() {
         _uiState.value = _uiState.value.copy(statusBanner = null)
@@ -513,24 +464,13 @@ class KyaraRuntime(private val appContext: Context) {
                 activeLoops = if (bridge.isGamesRunActive(acc.id)) 1 else 0
             )
         }
-        val pulls = accounts.flatMap { acc -> store.readPulls(acc.id, acc.name) }
-            .sortedByDescending { it.pulledAt }
-        val journal = accounts.flatMap { acc -> store.readJournal(acc.id, acc.name) }
-            .sortedByDescending { it.at }
-            .take(150)
-
         _uiState.value = _uiState.value.copy(
             selectedAccountId = prefs.selectedAccountId,
             snapshots = snapshots,
-            pulls = pulls,
-            journal = journal,
-            discordConfig = store.getDiscordConfig(),
             prefs = prefs,
-            autoTradeConfig = autoTradeStore.getConfig(),
             autoTradeStatus = autoTrader.getStatus(),
             ignoringBatteryOptimizations = KyaraNotificationHelper.isIgnoringBatteryOptimizations(appContext),
             hasNotificationPermission = KyaraNotificationHelper.hasNotificationPermission(appContext),
-            multiProfileSupported = webViewPool.isMultiProfileSupported,
             settingsRevision = _uiState.value.settingsRevision + 1
         )
     }

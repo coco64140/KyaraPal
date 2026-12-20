@@ -194,12 +194,12 @@ export interface TelegramDeps {
   /** Card exchanges between the player's own accounts. */
   isAutoTradeOn: () => boolean;
   setAutoTrade: (isOn: boolean) => void;
-  /** One card got for the least chakra: on the market or by boosters. Missing where it cannot be (Android). */
+  /** One card got for the least chakra: on the market or by boosters. */
   cardGoal?: {
     read: (accountId: string, characterId: number, budget: number) => Promise<CardGoal>;
     run: (accountId: string, characterId: number, budget: number, route: 'market' | 'packs', packId?: string) => Promise<CardGoalResult>;
   };
-  /** Chakra sent between the player's accounts. Missing where it cannot be (Android). */
+  /** Chakra sent between the player's accounts. */
   chakraTransfer?: {
     quotaLeft: () => number;
     /** What the receiver hands over in return. */

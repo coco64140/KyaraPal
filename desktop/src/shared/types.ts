@@ -194,6 +194,21 @@ export interface DesktopConfig {
   theme?: 'dark' | 'light';
   discord?: DiscordConfig;
   autoTrade?: AutoTradeConfig;
+  /** Only in the Android app. */
+  phone?: PhoneConfig;
+}
+
+/** What the Android app sets on top of the shared preferences (MobilePrefs in mobile/.../core/Models.kt). */
+export interface PhoneConfig {
+  backgroundServiceEnabled: boolean;
+  batteryEcoMode: boolean;
+  keepWakeLock: boolean;
+  localDropAlerts: boolean;
+  localMarketAlerts: boolean;
+  quickJsEngine: boolean;
+  /** Read only: Android lets the app run in the background. */
+  readonly isBatteryFree: boolean;
+  readonly canNotify: boolean;
 }
 
 export interface UpdaterStatus {

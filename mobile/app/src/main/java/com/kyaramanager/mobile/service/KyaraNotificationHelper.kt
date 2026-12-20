@@ -27,7 +27,6 @@ object KyaraNotificationHelper {
     const val CHANNEL_UPDATES_ID = "kyara_app_updates"
     const val FG_NOTIFICATION_ID = 1001
     const val UPDATE_NOTIFICATION_ID = 1002
-    const val EXTRA_OPEN_UPDATE_DIALOG = "open_update_dialog"
 
     const val ACTION_SYNC_ALL = "com.kyaramanager.mobile.action.SYNC_ALL"
     const val ACTION_TOGGLE_PAUSE = "com.kyaramanager.mobile.action.TOGGLE_PAUSE"
@@ -148,7 +147,6 @@ object KyaraNotificationHelper {
         ensureChannels(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         val intent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_OPEN_UPDATE_DIALOG, true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val openIntent = PendingIntent.getActivity(
             context,

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus, CatalogCard, TradeHistoryRecord } from '../shared/types';
 import { DEFAULT_AUTO_TRADE_CONFIG, normalizeAutoTradeConfig } from './accounts';
+import { TRANSFER_BUSY, transferCard, transferChakra, type TransferResult } from './chakra-transfer';
 import type { BridgeReply } from './chrome-bridge';
 import {
   DEFAULT_SAFE_GIFT_LIMIT_48H,
@@ -19,8 +20,6 @@ import {
 const AUTO_TRADE_INTERVAL_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_HISTORY_ENTRIES = 300;
-/** The cheapest rarities are given first in return for chakra. */
-const TRANSFER_RARITY = 'CURELM';
 
 export interface AutoTraderDeps {
   baseDir: string;
@@ -292,56 +291,23 @@ export class AutoTraderService {
     return Math.max(0, limit - computeRollingGiftUsage48h(this.ledger, undefined, now));
   }
 
-  /** The receiver's commonest free duplicate: what it hands over in return for the chakra. */
   transferCard(toAccountId: string): CatalogCard | null {
-    const snap = this.deps.getSnapshots().find((a) => a.account.id === toAccountId);
-    if (!snap) return null;
-    const pinned = new Set(snap.pinnedCards.map(Number));
-    const counts = snap.ownedCounts || {};
-    return this.deps.getCatalog()
-      .filter((c) => (counts[Number(c.id)] ?? 0) > 1 && !pinned.has(Number(c.id)))
-      .sort((a, b) => TRANSFER_RARITY.indexOf(a.rarity) - TRANSFER_RARITY.indexOf(b.rarity))[0] ?? null;
+    return transferCard(this.deps.getSnapshots(), this.deps.getCatalog(), toAccountId);
   }
 
-  /**
-   * Sends `amount` ◆ from one account to another. Kyara has no plain chakra gift: the receiver offers one of its
-   * spare duplicates for `amount` ◆ and the payer accepts. It counts in the 48 h gift cap like a gift.
-   */
-  async transferChakra(fromAccountId: string, toAccountId: string, amount: number): Promise<{ ok: boolean; error?: string; cardName?: string }> {
-    if (this.running) return { ok: false, error: 'Des échanges entre comptes sont en cours, réessaie dans une minute.' };
-    const snaps = this.deps.getSnapshots();
-    const from = snaps.find((a) => a.account.id === fromAccountId);
-    const to = snaps.find((a) => a.account.id === toAccountId);
-    if (!from || !to || from === to) return { ok: false, error: 'Compte introuvable.' };
-    if (!Number.isInteger(amount) || amount < 1) return { ok: false, error: 'Montant invalide.' };
-    const toUserId = to.dashboard?.me?.id;
-    if (from.needsLogin || to.needsLogin || typeof toUserId !== 'string' || !toUserId) return { ok: false, error: 'Les deux comptes doivent être connectés.' };
-    if (amount > this.chakraQuotaLeft()) return { ok: false, error: `Plafond Kyara de 48 h atteint : ${this.chakraQuotaLeft()} ◆ envoyables pour le moment.` };
-    if (amount > Number(from.dashboard?.me?.chakra ?? 0)) return { ok: false, error: `${from.account.name} n'a pas assez de chakra.` };
-    const card = this.transferCard(toAccountId);
-    if (!card) return { ok: false, error: `${to.account.name} n'a aucun doublon libre à donner en échange.` };
-
+  async transferChakra(fromAccountId: string, toAccountId: string, amount: number): Promise<TransferResult> {
+    if (this.running) return { ok: false, error: TRANSFER_BUSY };
     this.running = true;
     try {
-      const label = `${amount} ◆ ${from.account.name} → ${to.account.name} (contre ${card.name})`;
-      const created = await this.deps.sendCommand(toAccountId, {
-        type: 'km:cmd:trade-create',
-        toUserId: from.dashboard?.me?.id,
-        give: { cards: [{ characterId: Number(card.id), qty: 1 }], chakra: 0 },
-        want: { cards: [], chakra: amount },
-        label
-      });
-      if (!created?.ok || !created?.tradeId) return { ok: false, error: created?.error || 'Échange non créé.' };
-      const accepted = await this.deps.sendCommand(fromAccountId, { type: 'km:cmd:trade-accept', tradeId: created.tradeId, label });
-      if (!accepted?.ok) {
-        await this.deps.sendCommand(toAccountId, { type: 'km:cmd:trade-cancel', tradeId: created.tradeId }).catch(() => {});
-        return { ok: false, error: accepted?.error || 'Échange non accepté.' };
-      }
-      // shortcut: the whole amount is counted in the cap, the card given back is not deducted.
-      this.ledger.push({ fromAccountId, toAccountId, netGiftValue: amount, ts: Date.now() });
-      this.saveLedger();
-      this.deps.onStateChanged();
-      return { ok: true, cardName: card.name };
+      return await transferChakra({
+        ...this.deps,
+        quotaLeft: () => this.chakraQuotaLeft(),
+        onSent: () => {
+          this.ledger.push({ fromAccountId, toAccountId, netGiftValue: amount, ts: Date.now() });
+          this.saveLedger();
+          this.deps.onStateChanged();
+        }
+      }, fromAccountId, toAccountId, amount);
     } finally {
       this.running = false;
     }

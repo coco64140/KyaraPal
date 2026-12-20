@@ -1,11 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
-import { Bell, Images, LayoutDashboard, ListChecks, MessageCircle, Sparkles, Sunrise, Target } from 'lucide-react';
+import { Bell, Images, LayoutDashboard, ListChecks, MessageCircle, Smartphone, Sparkles, Sunrise, Target } from 'lucide-react';
 
 export interface ReleaseNote {
   version: string;
   headline: string;
   /** What is new, then what it changes for the player. Plain words, no internals. */
-  added: Array<{ icon: LucideIcon; title: string; what: string; change: string }>;
+  added: Array<{ icon: LucideIcon; title: string; what: string; change: string; onlyOnPhone?: true }>;
   fixed?: string[];
   /** Offers the new interface from the window itself. */
   offersNewUi?: boolean;
@@ -18,6 +18,13 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     headline: 'Un Telegram qui travaille pour toi, et une nouvelle interface',
     offersNewUi: true,
     added: [
+      {
+        icon: Smartphone,
+        title: 'Les mêmes écrans que sur PC',
+        onlyOnPhone: true,
+        what: 'Préférences, échanges entre comptes, Discord, mises à jour et site Kyara reprennent les écrans du PC.',
+        change: "Tu retrouves tout au même endroit sur les deux. Les réglages propres au téléphone sont dans Préférences, et tes comptes ne changent pas."
+      },
       {
         icon: ListChecks,
         title: 'Telegram : une seule décision au lieu de dix',

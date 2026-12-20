@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.KyaraPalMobile" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/obsidian_bg</item>
-        <item name="android:statusBarColor">@color/obsidian_bg</item>
-        <item name="android:navigationBarColor">@color/obsidian_bg</item>
+        <item name="android:windowBackground">@color/shell_bg</item>
+        <item name="android:statusBarColor">@color/shell_bg</item>
+        <item name="android:navigationBarColor">@color/shell_bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <color name="obsidian_bg">#0B0A0F</color>
+    <color name="shell_bg">#191516</color>
 </resources>

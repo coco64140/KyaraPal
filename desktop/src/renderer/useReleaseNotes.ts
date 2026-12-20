@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isAndroid } from './android-host';
 import { notesSince, type ReleaseNote } from './release-notes';
 import { VISIT_KEY } from './useAwayReport';
 
@@ -18,7 +19,8 @@ export function useReleaseNotes(version: string | undefined): { notes: ReleaseNo
   const [seen, setSeen] = useState(readSeen);
   const [isReopened, setIsReopened] = useState(false);
   const notes = useMemo(
-    () => (version ? notesSince(version, isReopened ? '' : seen ?? version) : []),
+    () => (version ? notesSince(version, isReopened ? '' : seen ?? version) : [])
+      .map((n) => ({ ...n, added: n.added.filter((a) => !a.onlyOnPhone || isAndroid()) })),
     [version, seen, isReopened]
   );
   const close = () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Row } from '../AccountSettings';
 import { isAndroid } from '../android-host';
 import { ApprovalRules } from '../ApprovalsPanel';
+import { phoneActions, phoneSwitches } from '../phone-settings';
 import { BackupForm, ExtensionImport } from '../PreferencesModal';
 import { telegramHint } from '../TelegramModal';
 import { Seg, Switch } from '../ui';
@@ -12,6 +13,7 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
   const { data, selected } = app;
   const { config, accounts, telegram, updater } = data;
   const isPhoneApp = isAndroid();
+  const [battery, system, ...transfers] = phoneActions(config, selected.account.id);
   const button = (label: string, text: string, run: () => void, hint?: string) => (
     <Row label={label} hint={hint}><button type="button" className="btn" aria-label={`${label} : ${text}`} onClick={run}>{text}</button></Row>
   );
@@ -40,11 +42,11 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
               {button('Fenêtre compacte', 'Ouvrir', app.openMini, 'Ou Ctrl M, à tout moment.')}
             </>
           )}
-          {window.KyaraPalHost && button('Échanges entre comptes', 'Ouvrir', () => window.KyaraPalHost?.openNative('trades'))}
-          {window.KyaraPalHost && button('Réglages du téléphone', 'Ouvrir', () => window.KyaraPalHost?.openNative('settings'))}
+          {phoneSwitches(config).map(([label, hint, on, onToggle]) => <React.Fragment key={label}>{toggle(label, on, onToggle, hint)}</React.Fragment>)}
+          {[battery, system].map((row) => row && <React.Fragment key={row[0]}>{button(row[0], row[1], row[3], row[2])}</React.Fragment>)}
           {button('Aide', 'Ouvrir', app.openGuide)}
-          {!isPhoneApp && button('Nouveautés', 'Lire', app.openNews, 'Ce que la dernière mise à jour a changé.')}
-          {!isPhoneApp && button(`Version ${data.appVersion}`, 'Vérifier', app.checkUpdates, updater.message || 'Les mises à jour sont vérifiées automatiquement.')}
+          {button('Nouveautés', 'Lire', app.openNews, 'Ce que la dernière mise à jour a changé.')}
+          {button(`Version ${data.appVersion}`, 'Vérifier', app.checkUpdates, updater.message || 'Les mises à jour sont vérifiées automatiquement.')}
         </section>
 
         <div className="nx-stack">
@@ -55,27 +57,27 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
             </div>
             <ApprovalRules snap={selected} onPatch={(patch) => app.patch(selected.account.id, patch)} />
           </section>
-          {!isPhoneApp && (
-            <section className="nx-panel nx-lines">
-              <h2>Me prévenir</h2>
-              {button('Telegram', telegram.state === 'off' ? 'Relier' : 'Gérer', app.openTelegram, telegramHint(telegram))}
-              {button('Discord', config.discord?.enabled ? 'Gérer' : 'Relier', app.openDiscord, config.discord?.enabled ? 'Actif : tes tirages rares sont publiés.' : 'Publie tes tirages rares dans un salon.')}
-            </section>
-          )}
+          <section className="nx-panel nx-lines">
+            <h2>Me prévenir</h2>
+            {button('Telegram', telegram.state === 'off' ? 'Relier' : 'Gérer', app.openTelegram, telegramHint(telegram))}
+            {button('Discord', config.discord?.enabled ? 'Gérer' : 'Relier', app.openDiscord, config.discord?.enabled ? 'Actif : tes tirages rares sont publiés.' : 'Publie tes tirages rares dans un salon.')}
+          </section>
         </div>
       </div>
 
-      {!isPhoneApp && (
-        <section className="nx-panel nx-lines">
-          <h2>Sauvegarde et transfert</h2>
-          <BackupForm onExportBackup={(password) => window.kyaraDesktop.exportBackup(password)} onImportBackup={(password) => window.kyaraDesktop.importBackup(password)} />
-          {button('Transfert vers le téléphone', 'Afficher le QR code', app.openTransfer, 'Copie comptes, réglages, favoris et envies.')}
-          <ExtensionImport
-            accounts={accounts} selectedAccountId={selected.account.id}
-            onImportExtensionConfig={(accountId, rawJson) => window.kyaraDesktop.importExtensionConfig(accountId, rawJson)}
-          />
-        </section>
-      )}
+      <section className="nx-panel nx-lines">
+        <h2>Sauvegarde et transfert</h2>
+        {isPhoneApp ? transfers.map(([label, text, hint, run]) => <React.Fragment key={label}>{button(label, text, run, hint)}</React.Fragment>) : (
+          <>
+            <BackupForm onExportBackup={(password) => window.kyaraDesktop.exportBackup(password)} onImportBackup={(password) => window.kyaraDesktop.importBackup(password)} />
+            {button('Transfert vers le téléphone', 'Afficher le QR code', app.openTransfer, 'Copie comptes, réglages, favoris et envies.')}
+          </>
+        )}
+        <ExtensionImport
+          accounts={accounts} selectedAccountId={selected.account.id}
+          onImportExtensionConfig={(accountId, rawJson) => window.kyaraDesktop.importExtensionConfig(accountId, rawJson)}
+        />
+      </section>
     </>
   );
 };

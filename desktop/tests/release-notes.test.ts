@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import pkg from '../package.json';
 import { notesSince, RELEASE_NOTES, type ReleaseNote } from '../src/renderer/release-notes';
@@ -8,6 +9,11 @@ describe('release notes', () => {
   it('exist for the version about to be published, first in the list', () => {
     expect(RELEASE_NOTES[0].version, 'Write the notes of this version in src/renderer/release-notes.ts').toBe(pkg.version);
     expect(RELEASE_NOTES[0].added.length + (RELEASE_NOTES[0].fixed?.length ?? 0)).toBeGreaterThan(0);
+  });
+
+  it('exist for the Android version too', () => {
+    const gradle = readFileSync(new URL('../../mobile/app/build.gradle.kts', import.meta.url), 'utf8');
+    expect(RELEASE_NOTES.map((n) => n.version)).toContain(/versionName = "([^"]+)"/.exec(gradle)?.[1]);
   });
 
   it('cover every version skipped since the last look, and nothing beyond the installed one', () => {

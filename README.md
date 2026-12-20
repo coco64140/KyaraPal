@@ -121,14 +121,14 @@ For local extension development in Chrome 116+: open `chrome://extensions`, enab
 
 - **Extension (`v*`)**: CI checks/tests, packages `kyara-manager-cws.zip`, publishes GitHub Release, and uploads to the Chrome Web Store.
 - **Desktop (`desktop-v*`)**: builds macOS (`arm64` / `x64`) & Windows (`x64`) installers and updates rolling `desktop-latest` for auto-updates.
-- **Mobile (`mobile-v*`)**: builds & permanently signs `Kyara-Manager-Mobile-X.Y.Z.apk`, runs JUnit tests, publishes `mobile-vX.Y.Z`, and updates rolling `mobile-latest` for in-app 1-tap updates.
+- **Mobile (`mobile-v*`)**: `./gradlew testDebugUnitTest assembleRelease` on the PC that holds the signing key, then publish the APK to `mobile-vX.Y.Z` and the rolling `mobile-latest`, which the in-app updater reads. The workflow only publishes by hand, and only once the `ANDROID_KEYSTORE_*` secrets hold that same key.
 - Technical reliability notes (FR): [docs/RELIABILITY.md](docs/RELIABILITY.md).
 
 ## Architecture
 
 - `src/background/`, `src/content/`, `src/lib/analytics/`, `src/sidepanel/`: core Chrome MV3 automation engine and React UI shared across all 3 platforms.
 - `desktop/src/`: Electron multi-account coordinator, Shared Market Hub, Discord notifier, OS auto-updater, and Obsidian Desktop UI.
-- `mobile/`: Native Kotlin + Jetpack Compose Android host, isolated `MULTI_PROFILE` WebView pool, Chrome bridge, Foreground Service, and APK self-updater.
+- `mobile/`: Native Kotlin Android host showing the Desktop screens, isolated `MULTI_PROFILE` WebView pool, Chrome bridge, Foreground Service, and APK self-updater.
 - `discord-relay/`: optional free Cloudflare Worker relay for community `#drop` channels ([`discord-relay/README.md`](discord-relay/README.md)).
 - `tests/`, `desktop/tests/`, `mobile/app/src/test/`: Vitest and JUnit4 test suites.
 

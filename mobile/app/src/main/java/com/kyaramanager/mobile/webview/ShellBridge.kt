@@ -2,6 +2,7 @@ package com.kyaramanager.mobile.webview
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -15,9 +16,15 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.kyaramanager.mobile.BuildConfig
 import com.kyaramanager.mobile.KyaraRuntime
+import com.kyaramanager.mobile.MobileUiState
 import com.kyaramanager.mobile.core.AccountMode
 import com.kyaramanager.mobile.core.CardPicture
+import com.kyaramanager.mobile.core.DiscordConfig
+import com.kyaramanager.mobile.core.ExtensionMigration
+import com.kyaramanager.mobile.core.MobileGiftLedgerEntry
+import com.kyaramanager.mobile.core.MobileTransferCodec
 import com.kyaramanager.mobile.core.SecretBox
+import com.kyaramanager.mobile.core.toJson
 import android.util.Base64
 import java.io.File
 import java.net.HttpURLConnection
@@ -32,8 +39,6 @@ import org.json.JSONObject
  */
 class ShellBridge(
     private val runtime: KyaraRuntime,
-    private val onOpenSite: (accountId: String, url: String) -> Unit,
-    private val onOpenNative: (screen: String) -> Unit,
     private val onOpenExternal: (url: String) -> Unit,
     private val evaluate: (js: String) -> Unit
 ) {
@@ -58,13 +63,156 @@ class ShellBridge(
                     .put("busy", runtime.bridge.isGamesRunActive(acc.id))
             )
         }
+        val ui = runtime.uiState.value
         return JSONObject()
             .put("appVersion", BuildConfig.VERSION_NAME)
             .put("selectedAccountId", prefs.selectedAccountId)
             .put("theme", if (prefs.lightTheme) "light" else "dark")
             .put("accounts", accounts)
+            .put("discord", ExtensionMigration.discordToJson(store.getDiscordConfig()))
+            .put("autoTrade", runtime.autoTradeStore.getConfig().toJson())
+            .put("autoTradeStatus", ui.autoTradeStatus.toJson())
+            .put("updater", updaterJson(ui))
+            .put(
+                "phone",
+                JSONObject()
+                    .put("backgroundServiceEnabled", prefs.backgroundServiceEnabled)
+                    .put("batteryEcoMode", prefs.batteryEcoMode)
+                    .put("keepWakeLock", prefs.keepWakeLock)
+                    .put("localDropAlerts", prefs.localDropAlerts)
+                    .put("localMarketAlerts", prefs.localMarketAlerts)
+                    .put("quickJsEngine", prefs.quickJsEngine)
+                    .put("isBatteryFree", ui.ignoringBatteryOptimizations)
+                    .put("canNotify", ui.hasNotificationPermission)
+            )
             .toString()
     }
+
+    /** An UpdaterStatus of desktop/src/shared/types.ts. */
+    private fun updaterJson(ui: MobileUiState): JSONObject {
+        val info = ui.updateInfo?.takeIf { it.hasUpdate }
+        val out = JSONObject().put("currentVersion", BuildConfig.VERSION_NAME)
+        if (info != null) out.put("availableVersion", info.latestVersion).put("releaseUrl", info.releaseNotesUrl ?: info.downloadUrl)
+        return when {
+            ui.downloadProgress != null -> out.put("status", "downloading").put("progressPct", ui.downloadProgress)
+                .put("message", "Android te demandera ensuite de confirmer l'installation.")
+            ui.checkingUpdate -> out.put("status", "checking")
+            info != null -> out.put("status", "waiting")
+                .put("message", "KyaraPal la télécharge, puis Android te demande de confirmer. Tes comptes et tes réglages restent.")
+            else -> out.put("status", "idle")
+        }
+    }
+
+    /** Same patch as km:desktop:update-config, plus the settings only a phone has. */
+    @JavascriptInterface
+    fun updateConfig(patchJson: String) {
+        val patch = runCatching { JSONObject(patchJson) }.getOrNull() ?: return
+        main.post {
+            if (patch.has("theme")) runtime.updatePrefs { it.copy(lightTheme = patch.optString("theme") == "light") }
+            patch.optJSONObject("discord")?.let { runtime.saveDiscordConfig(mergeDiscord(it)) }
+            patch.optJSONObject("autoTrade")?.let { t ->
+                runtime.updateAutoTradeConfig { cur ->
+                    cur.copy(
+                        enabled = t.optBoolean("enabled", cur.enabled),
+                        allowGifts = t.optBoolean("allowGifts", cur.allowGifts),
+                        protectSisterDuplicates = t.optBoolean("protectSisterDuplicates", cur.protectSisterDuplicates),
+                        priorityAccountId = when {
+                            !t.has("priorityAccountId") -> cur.priorityAccountId
+                            t.isNull("priorityAccountId") -> null
+                            else -> t.optString("priorityAccountId")
+                        },
+                        safeGiftLimit48h = t.optInt("safeGiftLimit48h", cur.safeGiftLimit48h),
+                        minCounterChakra = t.optInt("minCounterChakra", cur.minCounterChakra),
+                        maxTradesPerCycle = t.optInt("maxTradesPerCycle", cur.maxTradesPerCycle),
+                        rarities = t.optJSONArray("rarities")?.let { r -> List(r.length()) { i -> r.optString(i) } } ?: cur.rarities
+                    )
+                }
+            }
+            patch.optJSONObject("phone")?.let { p ->
+                runtime.updatePrefs {
+                    it.copy(
+                        backgroundServiceEnabled = p.optBoolean("backgroundServiceEnabled", it.backgroundServiceEnabled),
+                        batteryEcoMode = p.optBoolean("batteryEcoMode", it.batteryEcoMode),
+                        keepWakeLock = p.optBoolean("keepWakeLock", it.keepWakeLock),
+                        localDropAlerts = p.optBoolean("localDropAlerts", it.localDropAlerts),
+                        localMarketAlerts = p.optBoolean("localMarketAlerts", it.localMarketAlerts),
+                        quickJsEngine = p.optBoolean("quickJsEngine", it.quickJsEngine)
+                    )
+                }
+            }
+        }
+    }
+
+    private fun mergeDiscord(patch: JSONObject): DiscordConfig {
+        val merged = ExtensionMigration.discordToJson(store.getDiscordConfig())
+        patch.keys().forEach { merged.put(it, patch.get(it)) }
+        return ExtensionMigration.discordFromJson(merged)
+    }
+
+    private fun outcome(ok: Boolean, message: String) = JSONObject().put("ok", ok).put("message", message).toString()
+
+    @JavascriptInterface
+    fun testDiscord(reqId: String, configJson: String) {
+        val patch = runCatching { JSONObject(configJson) }.getOrDefault(JSONObject())
+        runtime.sendDiscordTest(mergeDiscord(patch)) { ok, message -> reply(reqId, outcome(ok, message), null) }
+    }
+
+    /** Replies with the status once the run is over. */
+    @JavascriptInterface
+    fun runTrades(reqId: String) = runtime.runAutoTradesNow { reply(reqId, it.toJson().toString(), null) }
+
+    /** Chakra sent from one account to another counts in Kyara's 48 h gift cap. */
+    @JavascriptInterface
+    fun recordGift(fromId: String, toId: String, amount: Int) {
+        runtime.autoTradeStore.appendGiftLedger(MobileGiftLedgerEntry(fromId, toId, amount, System.currentTimeMillis()))
+        runtime.refreshState()
+    }
+
+    @JavascriptInterface
+    fun checkUpdates() = main.post { runtime.checkForUpdates() }.let {}
+
+    @JavascriptInterface
+    fun installUpdate() = main.post { runtime.downloadAndInstallUpdate() }.let {}
+
+    /** Opens the camera on the QR code shown by the PC. */
+    @JavascriptInterface
+    fun scanTransfer() = main.post { runtime.onScanTransfer?.invoke() }.let {}
+
+    /** A transfer code from the PC, or the text exported by the extension. */
+    @JavascriptInterface
+    fun importConfig(id: String, text: String): String {
+        if (text.trim().startsWith(MobileTransferCodec.PREFIX)) {
+            val res = runtime.importTransferCode(text.trim())
+            return when {
+                res.needsMoreChunks -> outcome(true, "Partie ${res.chunkIndex} sur ${res.chunkTotal} reçue. Colle la suivante.")
+                res.ok -> outcome(true, "Récupéré : ${res.accountsImported} compte(s), ${res.pinnedCount} favoris, ${res.wishlistCount} envies.")
+                else -> outcome(false, res.error ?: "Import impossible.")
+            }
+        }
+        val res = runtime.importExtensionJson(id, text)
+        return if (res.ok) outcome(true, "Récupéré : réglages, ${res.pinnedCount} cartes protégées, ${res.wishlistCount} envies.")
+        else outcome(false, res.error ?: "Import impossible.")
+    }
+
+    /** The text importConfig reads back. */
+    @JavascriptInterface
+    fun copyConfig(id: String) = main.post { runtime.copyExtensionJson(id) }.let {}
+
+    /** Android's own pages: 'battery' or 'app'. */
+    @JavascriptInterface
+    fun openSystemSettings(page: String) = main.post { if (page == "battery") runtime.openBatterySettings() else runtime.openAppSettings() }.let {}
+
+    /** [left, top, width, height] in pixels; anything else hides the view. */
+    private fun rect(boundsJson: String): Rect? = runCatching {
+        val b = JSONArray(boundsJson)
+        Rect(b.getInt(0), b.getInt(1), b.getInt(0) + b.getInt(2), b.getInt(1) + b.getInt(3))
+    }.getOrNull()
+
+    @JavascriptInterface
+    fun setSiteBounds(boundsJson: String) = main.post { runtime.setSiteBounds(rect(boundsJson)) }.let {}
+
+    @JavascriptInterface
+    fun setToolsBounds(id: String, boundsJson: String) = main.post { runtime.toolsBounds.value = rect(boundsJson)?.let { id to it } }.let {}
 
     /** The most recent card list any account fetched. */
     @JavascriptInterface
@@ -82,7 +230,9 @@ class ShellBridge(
     fun command(reqId: String, accountId: String, commandJson: String) {
         val message = runCatching { JSONObject(commandJson) }.getOrNull()
         if (message == null || store.getAccount(accountId) == null) return reply(reqId, null, "Commande invalide.")
-        runtime.bridge.sendToAccountRole(accountId, "kyara", message, 90_000L).whenComplete { res, err ->
+        // A card goal opens boosters until the card comes out.
+        val timeoutMs = if (message.optString("type") == "km:cmd:card-goal-run") 30 * 60_000L else 90_000L
+        runtime.bridge.sendToAccountRole(accountId, "kyara", message, timeoutMs).whenComplete { res, err ->
             reply(reqId, res, err?.let { it.cause?.message ?: it.message ?: "Échec." })
         }
     }
@@ -132,7 +282,9 @@ class ShellBridge(
     }.let {}
 
     @JavascriptInterface
-    fun openSite(id: String, url: String) = main.post { onOpenSite(id, url) }.let {}
+    fun navigate(id: String, url: String) {
+        if (url.startsWith("https://kyara.games/")) main.post { runtime.webViewPool.loadUrl(id, url) }
+    }
 
     @JavascriptInterface
     fun reload(id: String) = main.post { runtime.webViewPool.reload(id) }.let {}
@@ -141,12 +293,6 @@ class ShellBridge(
     fun openExternal(url: String) {
         if (url.startsWith("https://") || url.startsWith("http://")) main.post { onOpenExternal(url) }
     }
-
-    @JavascriptInterface
-    fun openNative(screen: String) = main.post { onOpenNative(screen) }.let {}
-
-    @JavascriptInterface
-    fun setTheme(theme: String) = main.post { runtime.updatePrefs { it.copy(lightTheme = theme == "light") } }.let {}
 
     /** Files the shell may keep: only the Telegram link, in the app's private storage. */
     private fun savedFile(name: String): File? = if (name == "telegram.json") File(store.rootDir, name) else null
@@ -250,7 +396,7 @@ class ShellBridge(
             wv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             CockpitWebViewHelper.configureCommonSettings(wv)
             wv.settings.setSupportMultipleWindows(false)
-            wv.setBackgroundColor(0xFF0B0A0F.toInt())
+            wv.setBackgroundColor(0xFF191516.toInt())
             wv.addJavascriptInterface(makeBridge(wv), "KyaraPalHost")
             wv.webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(msg: ConsoleMessage): Boolean {

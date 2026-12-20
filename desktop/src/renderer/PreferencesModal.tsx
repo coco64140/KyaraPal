@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import type { AccountSnapshot, DesktopConfig, TelegramStatus, UpdaterStatus } from '../shared/types';
+import { isAndroid } from './android-host';
+import { phoneActions, phoneSwitches } from './phone-settings';
 import { telegramHint } from './TelegramModal';
 import { Dialog, Switch } from './ui';
 
@@ -99,8 +101,12 @@ export const ExtensionImport: React.FC<{
   return (
     <div className="pref pref--block">
       <div>
-        Importer depuis l'extension Chrome
-        <div className="sub">Dans l'extension, clique sur « Exporter ma config » puis colle le texte ici.</div>
+        {isAndroid() ? 'Importer un code' : "Importer depuis l'extension Chrome"}
+        <div className="sub">
+          {isAndroid()
+            ? "Colle le code de transfert du PC, la configuration d'un autre téléphone ou celle de l'extension."
+            : "Dans l'extension, clique sur « Exporter ma config » puis colle le texte ici."}
+        </div>
       </div>
       {accounts.length >= 2 && (
         <select className="select" value={targetAccountId} onChange={(e) => setTargetAccountId(e.target.value)} aria-label="Compte qui reçoit l'import">
@@ -110,7 +116,7 @@ export const ExtensionImport: React.FC<{
       <textarea
         className="input"
         rows={2}
-        aria-label="Configuration exportée par l'extension"
+        aria-label={isAndroid() ? 'Code à importer' : "Configuration exportée par l'extension"}
         placeholder='{"format":"km-extension-migration-v1",...}'
         value={rawJson}
         onChange={(e) => setRawJson(e.target.value)}
@@ -144,7 +150,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   onCheckUpdates,
   onClose
 }) => {
-  const switches: Array<[string, string, boolean, (next: boolean) => void]> = [
+  const isPhone = isAndroid();
+  const switches: Array<[string, string, boolean, (next: boolean) => void]> = isPhone ? phoneSwitches(config) : [
     ["Empêcher la mise en veille", "Le pilote continue quand l'écran s'éteint.", Boolean(config.preventSleep), onTogglePreventSleep],
     ["Lancer au démarrage du PC", "KyaraPal s'ouvre en arrière-plan avec ta session.", Boolean(config.launchAtLogin), onToggleLaunchAtLogin],
     ['Alléger les comptes cachés', 'Les comptes non affichés tournent sans charger le site, avec bien moins de mémoire.', config.lightBackgroundViews !== false, onToggleLightBackground]
@@ -178,15 +185,24 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
           <button type="button" className="btn" onClick={onOpenDiscord}>Configurer</button>
         </div>
 
-        <div className="pref">
-          <div className="grow">
-            Transfert vers le téléphone
-            <div className="sub">Copie comptes, réglages, favoris et envies avec un QR code.</div>
+        {isPhone ? phoneActions(config, config.selectedAccountId || '').map(([label, text, hint, run]) => (
+          <div key={label} className="pref">
+            <div className="grow">{label}<div className="sub">{hint}</div></div>
+            <button type="button" className="btn" aria-label={`${label} : ${text}`} onClick={run}>{text}</button>
           </div>
-          <button type="button" className="btn" onClick={onOpenMobileTransfer}>Afficher le QR code</button>
-        </div>
+        )) : (
+          <>
+            <div className="pref">
+              <div className="grow">
+                Transfert vers le téléphone
+                <div className="sub">Copie comptes, réglages, favoris et envies avec un QR code.</div>
+              </div>
+              <button type="button" className="btn" onClick={onOpenMobileTransfer}>Afficher le QR code</button>
+            </div>
 
-        <BackupForm onExportBackup={onExportBackup} onImportBackup={onImportBackup} />
+            <BackupForm onExportBackup={onExportBackup} onImportBackup={onImportBackup} />
+          </>
+        )}
         <ExtensionImport accounts={accounts} selectedAccountId={config.selectedAccountId} onImportExtensionConfig={onImportExtensionConfig} />
 
         <div className="pref">

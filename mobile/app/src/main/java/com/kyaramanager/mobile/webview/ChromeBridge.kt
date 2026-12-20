@@ -25,7 +25,6 @@ interface BridgeWebViewHooks {
     fun broadcastStorageChanged(accountId: String, area: String, changesJson: String)
     fun openKyaraUrl(accountId: String, url: String?)
     fun openExternalUrl(url: String)
-    fun openCockpitTab(accountId: String)
     fun notifyUser(title: String, message: String, idPrefix: String = "km")
     fun onStateDirty()
 }
@@ -208,10 +207,6 @@ class ChromeBridge(
             }
             "km:open-kyara-tab" -> {
                 h.openKyaraUrl(accountId, message.optString("url").takeIf { it.isNotBlank() })
-                CompletableFuture.completedFuture("""{"ok":true}""")
-            }
-            "km:open-cockpit" -> {
-                h.openCockpitTab(accountId)
                 CompletableFuture.completedFuture("""{"ok":true}""")
             }
             "km:cmd:run-games-farm" -> {

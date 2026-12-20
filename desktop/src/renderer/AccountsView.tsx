@@ -7,7 +7,7 @@ import { AccountDetail, ActionButton } from './AccountDetail';
 import type { SettingsSection } from './AccountSettings';
 import { AwaySummary } from './AwaySummary';
 import type { AwayReport } from './away-report';
-import { attentionItems } from './attention';
+import { attentionItems, type AttentionItem } from './attention';
 import type { InspectableCard } from './CardSheet';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from './dashboard-metrics';
 import { buildEconomyReport } from './economy-analytics';
@@ -86,6 +86,21 @@ const AccountRow: React.FC<{
   );
 };
 
+/** The one thing that clears an alert. */
+export const AttentionButton: React.FC<Pick<AccountsViewProps, 'onConnect' | 'onRun' | 'onOpenJournal' | 'onOpenGoals' | 'onPatchSettings'> & { item: AttentionItem }> = ({
+  item, onConnect, onRun, onOpenJournal, onOpenGoals, onPatchSettings
+}) => (
+  item.action === 'connect'
+    ? <button type="button" className="btn" onClick={() => onConnect(item.accountId)}>Se connecter</button>
+    : item.action === 'retry'
+    ? <ActionButton label="Réessayer" action="cycle" onRun={(action) => onRun(item.accountId, action)} />
+    : item.action === 'journal'
+    ? <button type="button" className="btn" onClick={onOpenJournal}>Voir le journal</button>
+    : item.action === 'goal'
+    ? <button type="button" className="btn" onClick={() => onOpenGoals(item.accountId)}>Voir l'objectif</button>
+    : <button type="button" className="btn" onClick={() => onPatchSettings(item.accountId, { masterEnabled: true })}>Lancer le pilote</button>
+);
+
 /** One line per account, the selected account's pilot on the right. */
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const { accounts, selected, onInspectCard } = props;
@@ -126,15 +141,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               <div key={a.accountId} className="notice">
                 <CircleAlert size={18} aria-hidden="true" />
                 <span className="grow"><b>{a.title}</b><span className="sub detail__sub">{a.detail}</span></span>
-                {a.action === 'connect'
-                  ? <button type="button" className="btn" onClick={() => props.onConnect(a.accountId)}>Se connecter</button>
-                  : a.action === 'retry'
-                  ? <ActionButton label="Réessayer" action="cycle" onRun={(action) => props.onRun(a.accountId, action)} />
-                  : a.action === 'journal'
-                  ? <button type="button" className="btn" onClick={props.onOpenJournal}>Voir le journal</button>
-                  : a.action === 'goal'
-                  ? <button type="button" className="btn" onClick={() => props.onOpenGoals(a.accountId)}>Voir l'objectif</button>
-                  : <button type="button" className="btn" onClick={() => props.onPatchSettings(a.accountId, { masterEnabled: true })}>Lancer le pilote</button>}
+                <AttentionButton item={a} {...props} />
               </div>
             ))}
           </section>

@@ -13,7 +13,7 @@ interface CollectionDetailPaneProps {
   onInspectCard: (card: InspectableCard) => void;
 }
 
-function ownersLabel(card: AggregatedCollectionCard, isMulti: boolean): string {
+export function ownersLabel(card: AggregatedCollectionCard, isMulti: boolean): string {
   if (card.ownedBy.length === 0) return 'Manquante';
   if (!isMulti) return card.ownedBy[0].spare > 0 ? `${card.ownedBy[0].spare + 1} exemplaires` : 'Possédée';
   return card.ownedBy.map((o) => (o.spare > 0 ? `${o.accountName} (${o.spare + 1})` : o.accountName)).join(', ');

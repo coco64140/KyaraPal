@@ -45,6 +45,11 @@ import { buildCommandItems, CommandPalette } from './CommandPalette';
 import type { CommandResponse } from '../../../src/types/messages';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
 import { isAndroid } from './android-host';
+import { saveUi, storedUi, type UiChoice } from './ui-choice';
+import { listTodo } from './next/HomeScreen';
+import { NextScreens } from './next/NextScreens';
+import { PAGE_OF_TAB, type NextApp, type NextPage } from './next/parts';
+import { PAGES, Sidebar } from './next/Sidebar';
 
 const RELEASES_FALLBACK_URL = 'https://github.com/coco64140/KyaraPal/releases/tag/desktop-latest';
 
@@ -107,6 +112,17 @@ export const App: React.FC = () => {
   const [inspectedCard, setInspectedCard] = useState<InspectableCard | null>(null);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => isSoundEnabled());
+  const [ui, setUi] = useState<UiChoice>(() => storedUi() ?? 'classic');
+  const [isUiOffered, setIsUiOffered] = useState(() => storedUi() === null);
+  const [page, setPage] = useState<NextPage>('home');
+  const [pilotSection, setPilotSection] = useState<SettingsSection>('boosters');
+  const isNew = ui === 'new';
+
+  const chooseUi = useCallback((next: UiChoice) => {
+    saveUi(next);
+    setUi(next);
+    setIsUiOffered(false);
+  }, []);
 
   useEffect(() => {
     const api = window.kyaraDesktop;
@@ -223,7 +239,20 @@ export const App: React.FC = () => {
     }
     setSettingsSection(null);
     setActiveTab(tab);
+    setPage(PAGE_OF_TAB[tab]);
   }, [selected]);
+
+  /** Same in the new interface, which has its own screens. */
+  const goToPage = useCallback((next: NextPage) => {
+    goToTab(MAIN_TABS.find(([tab]) => PAGE_OF_TAB[tab] === next)?.[0] ?? 'accounts');
+    setPage(next);
+  }, [goToTab]);
+
+  const openAccountPage = useCallback((id: string, section?: SettingsSection) => {
+    goToPage('account');
+    void window.kyaraDesktop.selectAccount(id);
+    if (section) setPilotSection(section);
+  }, [goToPage]);
 
   useEffect(() => {
     if (!data) return;
@@ -236,14 +265,17 @@ export const App: React.FC = () => {
       } else if (key === 'm') {
         e.preventDefault();
         void window.kyaraDesktop?.setMiniMode(!data.miniMode);
-      } else if (!data.miniMode && MAIN_TABS[Number(key) - 1]) {
+      } else if (!data.miniMode && isNew && PAGES[Number(key) - 1]) {
+        e.preventDefault();
+        goToPage(PAGES[Number(key) - 1][0]);
+      } else if (!data.miniMode && !isNew && MAIN_TABS[Number(key) - 1]) {
         e.preventDefault();
         goToTab(MAIN_TABS[Number(key) - 1][0]);
       }
     };
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [data, goToTab]);
+  }, [data, goToTab, goToPage, isNew]);
 
   const openAccountLogin = useCallback((id: string) => {
     setSettingsSection(null);
@@ -271,7 +303,7 @@ export const App: React.FC = () => {
         else void window.kyaraDesktop.resumeAllAccounts();
       },
       onRunAutoTrades: () => void window.kyaraDesktop.runAutoTrades(),
-      onOpenPreferences: () => setShowPrefsModal(true),
+      onOpenPreferences: () => (isNew ? goToPage('settings') : setShowPrefsModal(true)),
       onOpenDiscord: () => setShowDiscordModal(true),
       onOpenLot: () => setShowLotModal(true),
       onAddAccount: () => setShowAddModal(true),
@@ -283,6 +315,7 @@ export const App: React.FC = () => {
       onToggleSound: toggleSound,
       onConnectAccount: openAccountLogin,
       onOpenAccountSettings: (id) => {
+        if (isNew) return openAccountPage(id, 'boosters');
         goToTab('accounts');
         void window.kyaraDesktop.selectAccount(id);
         setSettingsSection('boosters');
@@ -291,7 +324,7 @@ export const App: React.FC = () => {
       onInspectCard: (card) => setInspectedCard(card),
       onOpenAdvent: selected ? () => openAdvent(selected.account.id) : undefined
     });
-  }, [data, rareGallery, soundEnabled, selected, toggleSound, openAccountLogin, openAdvent, goToTab]);
+  }, [data, rareGallery, soundEnabled, selected, toggleSound, openAccountLogin, openAdvent, goToTab, goToPage, openAccountPage, isNew]);
 
   if (!data) {
     return <p className="loading">Chargement de KyaraPal…</p>;
@@ -348,7 +381,57 @@ export const App: React.FC = () => {
   }
 
   const isSiteOpen = Boolean(selected && selected.account.mode !== 'silent');
+  const toggleAll = () => void (activeCount > 0 ? window.kyaraDesktop.pauseAllAccounts() : window.kyaraDesktop.resumeAllAccounts());
+  const openUpdates = () => {
+    setDismissedVersion(null);
+    setUpdateModalOpen(true);
+  };
+  const decide: NextApp['decide'] = (row, decision) => sendCardCommand(row.accountId, {
+    type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
+  });
+  const nextApp: NextApp | null = isNew && selected && !isFirstTimeOnboarding ? {
+    data,
+    selected,
+    section: pilotSection,
+    away: away.report,
+    isSoundOn: soundEnabled,
+    goTo: goToPage,
+    openAccount: openAccountPage,
+    setSection: setPilotSection,
+    select: (id) => void window.kyaraDesktop.selectAccount(id),
+    connect: openAccountLogin,
+    addAccount: () => setShowAddModal(true),
+    rename: setRenamingAcc,
+    remove: setDeletingAcc,
+    patch: patchSettings,
+    refresh: (id) => void window.kyaraDesktop.sendAccountCommand(id, { type: 'km:cmd:refresh' }),
+    run: runAction,
+    decide,
+    toggleAll,
+    closeAway: away.close,
+    inspect: setInspectedCard,
+    openAdvent,
+    openLot: () => setShowLotModal(true),
+    openSearch: () => setShowCommandPalette(true),
+    openTelegram: () => setShowTelegramModal(true),
+    openDiscord: () => setShowDiscordModal(true),
+    openGuide: () => setShowGuideModal(true),
+    openTransfer: () => setShowMobileTransferModal(true),
+    openMini: () => void window.kyaraDesktop.setMiniMode(true),
+    openUpdates,
+    checkUpdates: () => {
+      openUpdates();
+      void window.kyaraDesktop.checkUpdates();
+    },
+    toggleSound,
+    updateConfig: (patch) => void window.kyaraDesktop.updateConfig(patch),
+    loadCatalog,
+    runAutoTrades: () => void window.kyaraDesktop.runAutoTrades(),
+    setUi: chooseUi
+  } : null;
+
   const menuItems: MenuItem[] = [
+    { label: 'Interface', hint: isNew ? 'Nouvelle' : 'Classique', run: () => chooseUi(isNew ? 'classic' : 'new') },
     {
       label: 'Thème',
       hint: theme === 'light' ? 'Clair' : 'Sombre',
@@ -368,7 +451,8 @@ export const App: React.FC = () => {
   return (
     <CardImages value={cardImages}>
     <div className="shell">
-      {!isFirstTimeOnboarding && (
+      {nextApp && <Sidebar app={nextApp} page={page} todoCount={listTodo(data.accounts).count} />}
+      {!isFirstTimeOnboarding && !nextApp && (
         <Rail
           activeTab={activeTab}
           pendingApprovals={listApprovals(data.accounts).pending.length}
@@ -378,21 +462,25 @@ export const App: React.FC = () => {
         />
       )}
       <div className="shell__page">
-      {(!isSiteOpen || isFirstTimeOnboarding) && <Topbar
+      {(isFirstTimeOnboarding || (!isSiteOpen && !nextApp)) && <Topbar
         title={MAIN_TABS.find(([id]) => id === activeTab)![1]}
         accountsCount={data.accounts.length}
         activeCount={activeCount}
         isOnboarding={isFirstTimeOnboarding}
         updater={updater}
-        onToggleAll={() => void (activeCount > 0 ? window.kyaraDesktop.pauseAllAccounts() : window.kyaraDesktop.resumeAllAccounts())}
+        onToggleAll={toggleAll}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
         onMenuOpenChange={setMenuOpen}
-        onClickUpdater={() => {
-          setDismissedVersion(null);
-          setUpdateModalOpen(true);
-        }}
+        onClickUpdater={openUpdates}
         menuItems={menuItems}
       />}
+      {isUiOffered && !isFirstTimeOnboarding && !isSiteOpen && (
+        <div className="notice offer">
+          <span className="grow"><b>Une nouvelle interface est prête.</b> Mêmes comptes, mêmes réglages, et tu reviens à celle-ci quand tu veux.</span>
+          <button type="button" className="btn" onClick={() => chooseUi('classic')}>Garder celle-ci</button>
+          <button type="button" className="btn btn--primary" onClick={() => chooseUi('new')}>Essayer</button>
+        </div>
+      )}
 
       <main id="main-panel" className="shell__main">
         {selected && isSiteOpen ? (
@@ -413,6 +501,8 @@ export const App: React.FC = () => {
           />
         ) : isFirstTimeOnboarding || !selected ? (
           <OnboardingHero onConnectFirstAccount={() => void handleConnectFirstAccount()} />
+        ) : nextApp ? (
+          <NextScreens app={nextApp} page={page} />
         ) : activeTab === 'accounts' && settingsSection ? (
           <AccountSettings
             accounts={data.accounts}
@@ -480,9 +570,7 @@ export const App: React.FC = () => {
             telegram={data.telegram}
             onOpenTelegram={() => setShowTelegramModal(true)}
             onPatch={patchSettings}
-            onDecide={(row, decision) => sendCardCommand(row.accountId, {
-              type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision
-            })}
+            onDecide={decide}
             onInspectCard={setInspectedCard}
           />
         ) : activeTab === 'goals' ? (

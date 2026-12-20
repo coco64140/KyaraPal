@@ -9,12 +9,12 @@ import { Amount, CardCell, chakra, num, plural, RARITY_NAMES, Seg, Switch } from
 
 type DealFilter = 'ALL' | 'open' | 'sold';
 
-const STATUS: Record<DealStatus, string> = { waiting: 'À vendre', listed: 'En vente', sold: 'Vendue', dropped: 'Plus suivie' };
-const day = (ts: number) => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+export const STATUS: Record<DealStatus, string> = { waiting: 'À vendre', listed: 'En vente', sold: 'Vendue', dropped: 'Plus suivie' };
+export const day = (ts: number) => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 const signed = (n: number) => `${n > 0 ? '+' : ''}${chakra(n)}`;
 const tone = (n: number) => (n < 0 ? 'err' : n > 0 ? 'ok' : undefined);
 
-const Gain: React.FC<{ row: DealRow }> = ({ row }) => {
+export const Gain: React.FC<{ row: DealRow }> = ({ row }) => {
   if (row.isLone) return row.status === 'sold' ? <>{chakra(row.gain)}<span className="sub">reçu, carte cédée</span></> : <span className="mut">Aucun rachat</span>;
   if (row.status === 'dropped') return <span className="mut">Inconnu</span>;
   if (row.status === 'sold') return <strong className={tone(row.gain)}>{signed(row.gain)}</strong>;

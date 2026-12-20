@@ -15,7 +15,7 @@ import { Dialog, RARITY_NAMES, Switch } from './ui';
 
 export type SettingsSection = 'boosters' | 'sell' | 'recycle' | 'buy' | 'games' | 'general';
 
-const SECTIONS: Array<[SettingsSection, string, string]> = [
+export const SECTIONS: Array<[SettingsSection, string, string]> = [
   ['boosters', 'Boosters', 'Ouvre tes boosters gratuits dès qu\'ils sont prêts.'],
   ['sell', 'Vente', 'Met tes doublons en vente sur le marché et gère les annonces.'],
   ['recycle', 'Recyclage', 'Échange contre du chakra les doublons qui ne valent pas une annonce.'],
@@ -48,7 +48,7 @@ const GAMES: Array<[KyaraGameId, string]> = [
   ['plus-aime', 'Plus aimé']
 ];
 
-const Row: React.FC<{ label: string; hint?: string; children: React.ReactNode }> = ({ label, hint, children }) => (
+export const Row: React.FC<{ label: string; hint?: string; children: React.ReactNode }> = ({ label, hint, children }) => (
   <div className="opt">
     <div className="opt__text">
       {label}
@@ -133,37 +133,18 @@ const BoosterPicker: React.FC<{ s: KyaraSettings; packs: BoosterPack[]; onPatch:
   );
 };
 
-interface AccountSettingsProps {
-  accounts: AccountSnapshot[];
+interface SettingsSectionBodyProps {
   snap: AccountSnapshot;
   section: SettingsSection;
-  modalOpen: boolean;
-  onSection: (section: SettingsSection) => void;
-  onSelect: (id: string) => void;
   onPatch: (patch: Partial<KyaraSettings>) => void;
   onRun: (action: AccountAction) => Promise<string>;
   onOpenGoals: () => void;
-  onClose: () => void;
 }
 
-/** Every setting of one account, one theme at a time. Each change is saved at once. */
-export const AccountSettings: React.FC<AccountSettingsProps> = ({
-  accounts, snap, section, modalOpen, onSection, onSelect, onPatch, onRun, onOpenGoals, onClose
-}) => {
+/** The options of one theme. Each change is saved at once. */
+export const SettingsSectionBody: React.FC<SettingsSectionBodyProps> = ({ snap, section, onPatch, onRun, onOpenGoals }) => {
   const s = normalizeSettings(snap.settings);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [, title, intro] = SECTIONS.find(([id]) => id === section)!;
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || modalOpen || confirmReset) return;
-      const el = document.activeElement;
-      if (el instanceof HTMLInputElement && el.type === 'number') el.blur();
-      else onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, confirmReset, onClose]);
 
   const toggle = (key: keyof KyaraSettings, label: string, hint?: string) => (
     <Row label={label} hint={hint}>
@@ -193,6 +174,211 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
   );
 
   return (
+    <>
+      {section === 'boosters' && (
+        <>
+          {toggle('autoBoosterEnabled', 'Ouvrir les boosters automatiquement')}
+          <BoosterPicker s={s} packs={choosablePacks(snap.dashboard?.boosters as BoosterRecommendations | undefined)} onPatch={onPatch} />
+          {toggle('autoOpenUseBonusPacks', 'Utiliser aussi les boosters bonus', 'Éteint, ils restent de côté pour les sorties spéciales.')}
+          <ActionButton label="Ouvrir un booster maintenant" action="boosters" onRun={onRun} />
+        </>
+      )}
+
+      {section === 'sell' && (
+        <>
+          {toggle('autoSellEnabled', 'Vendre les doublons automatiquement')}
+          <Row label="Raretés à vendre">
+            <Rarities
+              label="Raretés à vendre" allowed="CUREML" value={s.autoSellRarities || []}
+              onChange={(next) => onPatch({ autoSellRarities: next })}
+            />
+          </Row>
+          {select('autoSellMode', 'Vitesse de vente', [
+            ['adaptive', 'Automatique'], ['fast', 'Rapide'], ['normal', 'Normale'], ['patient', 'Patiente']
+          ], {
+            adaptive: 'Vend vite les cartes bon marché et attend un bon prix pour les chères.',
+            fast: 'Aligne les prix au plus bas pour libérer les annonces.',
+            normal: 'Utilise la méthode de prix choisie dans Plus d\'options.',
+            patient: 'Attend le meilleur prix, quitte à vendre moins souvent.'
+          }[s.autoSellMode])}
+          {toggle('autoSellCrashProtection', 'Ne pas brader quand les prix chutent', 'Garde un prix minimum si une carte perd plus de 30 % de sa valeur.')}
+          {toggle('speculateHoldSurging', 'Garder les cartes dont le prix monte')}
+          <ActionButton label="Vendre maintenant" action="sell" onRun={onRun} />
+          {more(
+            <>
+              {number('autoSellMaxListings', 'Annonces en même temps', 1, 30, 'max.')}
+              {select('autoSellDurationHours', "Durée d'une annonce", [[12, '12 heures'], [24, '24 heures'], [48, '48 heures']], 'Allongée d\'elle-même pour les cartes qui se vendent rarement, pour payer moins de frais.')}
+              {select('autoSellStrategy', 'Méthode de prix', [
+                ['recent20_median', 'Prix médian des 20 dernières offres'],
+                ['recent20_avg', 'Prix moyen des 20 dernières offres'],
+                ['flash', 'Juste sous le prix le plus bas'],
+                ['quick', 'Un peu sous la concurrence'],
+                ['balanced', 'Prix médian sur 7 jours'],
+                ['max', 'Le plus haut possible']
+              ])}
+              {number('autoSellCheapBelow', 'Carte bon marché en dessous de', 2, 500, '◆', 'En vitesse automatique, elle est vendue au plus vite.')}
+              {number('autoSellPremiumAbove', 'Carte chère au-dessus de', 3, 5000, '◆', 'En vitesse automatique, elle attend un meilleur prix.')}
+              {toggle('autoSellVelocityFirst', 'Commencer par les cartes qui partent vite')}
+              {toggle('autoSellRecycleExpired', 'Recycler les cartes qui ne se vendent pas')}
+            </>
+          )}
+        </>
+      )}
+
+      {section === 'recycle' && (
+        <>
+          {toggle('autoRecycleEnabled', 'Recycler automatiquement')}
+          <Row label="Raretés à recycler" hint="Les légendaires et mythiques ne sont jamais recyclées.">
+            <Rarities
+              label="Raretés à recycler" allowed="CURE" value={s.autoRecycleRarities}
+              onChange={(next) => onPatch({ autoRecycleRarities: next })}
+            />
+          </Row>
+          {number('autoRecycleKeepCopies', 'Exemplaires à garder', 1, 10, 'par carte', 'Ni vendus, ni recyclés.')}
+          {toggle('autoSellTurboLiquidity', 'Recycler ce qui rapporte trop peu à la vente', 'Évite de bloquer une annonce pour quelques chakras.')}
+          <ActionButton label="Recycler maintenant" action="recycle" onRun={onRun} />
+          {more(
+            <>
+              {number('autoSellTurboMaxNetProfit', 'Trop peu, c\'est un gain en plus de', 1, 20, '◆ max.', 'Écart entre vendre et recycler, pour les communes et peu communes.')}
+              <p className="config__note">Recycler directement si la vente rapporte moins de (0 pour ne pas limiter) :</p>
+              {RARITY_NAMES.filter(([id]) => 'CURE'.includes(id)).map(([id, name]) => (
+                <Row key={id} label={name}>
+                  <NumberField
+                    label={`Seuil de recyclage, ${name}`} value={s.autoRecycleMaxNetByRarity?.[id] ?? 0} min={0} max={5000} unit="◆"
+                    disabled={!s.autoRecycleRarities.includes(id)}
+                    onSave={(n) => onPatch({ autoRecycleMaxNetByRarity: { ...s.autoRecycleMaxNetByRarity, [id]: n } })}
+                  />
+                </Row>
+              ))}
+            </>
+          )}
+        </>
+      )}
+
+      {section === 'buy' && (
+        <>
+          {number('autoMarketReserveChakra', 'Chakra à ne jamais dépenser', 0, 50000, '◆', 'Le pilote arrête d\'acheter quand ton solde atteint ce montant.')}
+          {s.goal && (
+            <div className="notice notice--info">
+              <span className="grow">Objectif en cours : {goalLabel(s.goal)}. Les autres achats automatiques reprendront à la fin.</span>
+              <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
+            </div>
+          )}
+          {(!s.goal || s.goal.kind === 'chakra') && (
+            <>
+              {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
+              {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}
+              {s.tradingEnabled && number('tradingMaxStake', STAKE_LABEL, 1, 50_000, '◆')}
+              {s.tradingEnabled && number('tradingMinRate', RATE_LABEL, 1, 500, '%')}
+              {s.tradingEnabled && number('tradingDailyMax', DAILY_MAX_LABEL, 1, 100_000, '◆')}
+            </>
+          )}
+          {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
+          {!s.goal && toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
+          {!s.goal && toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}
+          {!s.goal && s.renaissanceFocusEnabled && (
+            <Row label="Raretés à compléter pour la renaissance" hint="Les objectifs par rareté se règlent avec l'objectif du compte, une fois la renaissance choisie.">
+              <Rarities
+                label="Raretés à compléter pour la renaissance" allowed="CUREML" value={s.renaissanceTargetRarities || []}
+                onChange={(next) => next.length > 0 && onPatch({ renaissanceTargetRarities: next })}
+              />
+            </Row>
+          )}
+          <ActionButton label="Chercher des offres maintenant" action="buy" onRun={onRun} />
+          {more(
+            <>
+              {number('autoMarketMinProfit', 'Gain minimum par échange', 1, 500, '◆')}
+              {number('autoMarketMinMarginPct', 'Marge minimum par échange', 5, 80, '%')}
+            </>
+          )}
+        </>
+      )}
+
+      {section === 'games' && (
+        <>
+          {toggle('autoGamesEnabled', 'Jouer à la salle de jeux', 'Joue les parties du jour pour gagner des tickets.')}
+          {select('autoGamesTargetGame', 'Jeu à jouer', GAMES)}
+          {toggle('autoGamesDailyEnabled', 'Jouer la Main du Jour')}
+          {toggle('autoClaimMissionsEnabled', 'Récupérer les récompenses de mission')}
+          {isAdventSeason() && toggle('autoClaimAdventEnabled', "Ouvrir le calendrier de l'Avent")}
+          <ActionButton label="Jouer maintenant" action="games" onRun={onRun} />
+          {more(
+            <>
+              {toggle('autoGamesSolverOverlay', 'Afficher les réponses quand je joue moi-même')}
+              {toggle('autoGamesDedicatedTab', 'Jouer dans une page à part', 'Laisse ta page Kyara libre pendant les parties.')}
+            </>
+          )}
+        </>
+      )}
+
+      {section === 'general' && (
+        <>
+          {toggle('dryRun', 'Simulation', "Le pilote note ce qu'il ferait dans l'activité, sans rien vendre, acheter ni recycler.")}
+          {toggle('notificationsEnabled', 'Notifications Windows', 'Ventes, bonnes affaires et tirages rares.')}
+          {s.notificationsEnabled && select('notifyMinRarity', 'Me prévenir des tirages à partir de', RARITY_NAMES)}
+          {toggle('antiAfkEnabled', 'Rester connecté', 'Répond à ta place quand Kyara demande si tu es toujours là.')}
+          {toggle('multiAccountSafeMode', 'Ralentir les échanges avec Kyara', 'Utile avec plusieurs comptes sur la même connexion.')}
+          {number('loopIntervalSec', 'Temps entre deux vérifications', 30, 3600, 'secondes')}
+          {select('language', 'Langue des outils sur la page Kyara', [['fr', 'Français'], ['en', 'English'], ['es', 'Español']])}
+          <div className="config__act">
+            <button type="button" className="btn" onClick={() => setConfirmReset(true)}>Remettre les réglages de départ</button>
+          </div>
+        </>
+      )}
+
+      {confirmReset && (
+        <Dialog title="Remettre les réglages de départ ?" onClose={() => setConfirmReset(false)}>
+          <p>Tous les réglages de {snap.account.name} reviennent à leur valeur de départ. Le pilote et la simulation ne changent pas.</p>
+          <div className="modal__foot">
+            <button type="button" className="btn" onClick={() => setConfirmReset(false)}>Annuler</button>
+            <button
+              type="button" className="btn btn--primary"
+              onClick={() => {
+                // Resetting options must never start the pilot nor turn a simulation into real sales.
+                onPatch({ ...DEFAULT_SETTINGS, ...SAFETY_DEFAULTS, masterEnabled: s.masterEnabled, dryRun: s.dryRun });
+                setConfirmReset(false);
+              }}
+            >
+              Remettre à zéro
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+};
+
+interface AccountSettingsProps {
+  accounts: AccountSnapshot[];
+  snap: AccountSnapshot;
+  section: SettingsSection;
+  modalOpen: boolean;
+  onSection: (section: SettingsSection) => void;
+  onSelect: (id: string) => void;
+  onPatch: (patch: Partial<KyaraSettings>) => void;
+  onRun: (action: AccountAction) => Promise<string>;
+  onOpenGoals: () => void;
+  onClose: () => void;
+}
+
+/** Every setting of one account, one theme at a time. */
+export const AccountSettings: React.FC<AccountSettingsProps> = ({
+  accounts, snap, section, modalOpen, onSection, onSelect, onPatch, onRun, onOpenGoals, onClose
+}) => {
+  const [, title, intro] = SECTIONS.find(([id]) => id === section)!;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || modalOpen || document.querySelector('.modal')) return;
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement && el.type === 'number') el.blur();
+      else onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, onClose]);
+
+  return (
     <div className="view view--config">
       <nav className="config__nav" aria-label="Thèmes des réglages">
         <button type="button" className="config__back" onClick={onClose}>
@@ -220,177 +406,9 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
           <h2 className="config__title">{title}</h2>
           <p className="config__intro">{intro}</p>
 
-          {section === 'boosters' && (
-            <>
-              {toggle('autoBoosterEnabled', 'Ouvrir les boosters automatiquement')}
-              <BoosterPicker s={s} packs={choosablePacks(snap.dashboard?.boosters as BoosterRecommendations | undefined)} onPatch={onPatch} />
-              {toggle('autoOpenUseBonusPacks', 'Utiliser aussi les boosters bonus', 'Éteint, ils restent de côté pour les sorties spéciales.')}
-              <ActionButton label="Ouvrir un booster maintenant" action="boosters" onRun={onRun} />
-            </>
-          )}
-
-          {section === 'sell' && (
-            <>
-              {toggle('autoSellEnabled', 'Vendre les doublons automatiquement')}
-              <Row label="Raretés à vendre">
-                <Rarities
-                  label="Raretés à vendre" allowed="CUREML" value={s.autoSellRarities || []}
-                  onChange={(next) => onPatch({ autoSellRarities: next })}
-                />
-              </Row>
-              {select('autoSellMode', 'Vitesse de vente', [
-                ['adaptive', 'Automatique'], ['fast', 'Rapide'], ['normal', 'Normale'], ['patient', 'Patiente']
-              ], {
-                adaptive: 'Vend vite les cartes bon marché et attend un bon prix pour les chères.',
-                fast: 'Aligne les prix au plus bas pour libérer les annonces.',
-                normal: 'Utilise la méthode de prix choisie dans Plus d\'options.',
-                patient: 'Attend le meilleur prix, quitte à vendre moins souvent.'
-              }[s.autoSellMode])}
-              {toggle('autoSellCrashProtection', 'Ne pas brader quand les prix chutent', 'Garde un prix minimum si une carte perd plus de 30 % de sa valeur.')}
-              {toggle('speculateHoldSurging', 'Garder les cartes dont le prix monte')}
-              <ActionButton label="Vendre maintenant" action="sell" onRun={onRun} />
-              {more(
-                <>
-                  {number('autoSellMaxListings', 'Annonces en même temps', 1, 30, 'max.')}
-                  {select('autoSellDurationHours', "Durée d'une annonce", [[12, '12 heures'], [24, '24 heures'], [48, '48 heures']], 'Allongée d\'elle-même pour les cartes qui se vendent rarement, pour payer moins de frais.')}
-                  {select('autoSellStrategy', 'Méthode de prix', [
-                    ['recent20_median', 'Prix médian des 20 dernières offres'],
-                    ['recent20_avg', 'Prix moyen des 20 dernières offres'],
-                    ['flash', 'Juste sous le prix le plus bas'],
-                    ['quick', 'Un peu sous la concurrence'],
-                    ['balanced', 'Prix médian sur 7 jours'],
-                    ['max', 'Le plus haut possible']
-                  ])}
-                  {number('autoSellCheapBelow', 'Carte bon marché en dessous de', 2, 500, '◆', 'En vitesse automatique, elle est vendue au plus vite.')}
-                  {number('autoSellPremiumAbove', 'Carte chère au-dessus de', 3, 5000, '◆', 'En vitesse automatique, elle attend un meilleur prix.')}
-                  {toggle('autoSellVelocityFirst', 'Commencer par les cartes qui partent vite')}
-                  {toggle('autoSellRecycleExpired', 'Recycler les cartes qui ne se vendent pas')}
-                </>
-              )}
-            </>
-          )}
-
-          {section === 'recycle' && (
-            <>
-              {toggle('autoRecycleEnabled', 'Recycler automatiquement')}
-              <Row label="Raretés à recycler" hint="Les légendaires et mythiques ne sont jamais recyclées.">
-                <Rarities
-                  label="Raretés à recycler" allowed="CURE" value={s.autoRecycleRarities}
-                  onChange={(next) => onPatch({ autoRecycleRarities: next })}
-                />
-              </Row>
-              {number('autoRecycleKeepCopies', 'Exemplaires à garder', 1, 10, 'par carte', 'Ni vendus, ni recyclés.')}
-              {toggle('autoSellTurboLiquidity', 'Recycler ce qui rapporte trop peu à la vente', 'Évite de bloquer une annonce pour quelques chakras.')}
-              <ActionButton label="Recycler maintenant" action="recycle" onRun={onRun} />
-              {more(
-                <>
-                  {number('autoSellTurboMaxNetProfit', 'Trop peu, c\'est un gain en plus de', 1, 20, '◆ max.', 'Écart entre vendre et recycler, pour les communes et peu communes.')}
-                  <p className="config__note">Recycler directement si la vente rapporte moins de (0 pour ne pas limiter) :</p>
-                  {RARITY_NAMES.filter(([id]) => 'CURE'.includes(id)).map(([id, name]) => (
-                    <Row key={id} label={name}>
-                      <NumberField
-                        label={`Seuil de recyclage, ${name}`} value={s.autoRecycleMaxNetByRarity?.[id] ?? 0} min={0} max={5000} unit="◆"
-                        disabled={!s.autoRecycleRarities.includes(id)}
-                        onSave={(n) => onPatch({ autoRecycleMaxNetByRarity: { ...s.autoRecycleMaxNetByRarity, [id]: n } })}
-                      />
-                    </Row>
-                  ))}
-                </>
-              )}
-            </>
-          )}
-
-          {section === 'buy' && (
-            <>
-              {number('autoMarketReserveChakra', 'Chakra à ne jamais dépenser', 0, 50000, '◆', 'Le pilote arrête d\'acheter quand ton solde atteint ce montant.')}
-              {s.goal && (
-                <div className="notice notice--info">
-                  <span className="grow">Objectif en cours : {goalLabel(s.goal)}. Les autres achats automatiques reprendront à la fin.</span>
-                  <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
-                </div>
-              )}
-              {(!s.goal || s.goal.kind === 'chakra') && (
-                <>
-                  {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
-                  {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}
-                  {s.tradingEnabled && number('tradingMaxStake', STAKE_LABEL, 1, 50_000, '◆')}
-                  {s.tradingEnabled && number('tradingMinRate', RATE_LABEL, 1, 500, '%')}
-                  {s.tradingEnabled && number('tradingDailyMax', DAILY_MAX_LABEL, 1, 100_000, '◆')}
-                </>
-              )}
-              {!s.goal && toggle('wishlistAutoBuyEnabled', 'Acheter les cartes de mes envies', 'Seulement celles où tu as autorisé l\'achat, dans leur budget.')}
-              {!s.goal && toggle('autoBuyMissingEnabled', 'Acheter les cartes qui me manquent', 'Quand une carte absente de ton album est à bon prix.')}
-              {!s.goal && toggle('renaissanceFocusEnabled', 'Préparer la renaissance', 'Achète et ouvre en priorité ce qu\'il faut pour ta prochaine renaissance.')}
-              {!s.goal && s.renaissanceFocusEnabled && (
-                <Row label="Raretés à compléter pour la renaissance" hint="Les objectifs par rareté se règlent dans l'écran Objectifs, une fois la renaissance choisie.">
-                  <Rarities
-                    label="Raretés à compléter pour la renaissance" allowed="CUREML" value={s.renaissanceTargetRarities || []}
-                    onChange={(next) => next.length > 0 && onPatch({ renaissanceTargetRarities: next })}
-                  />
-                </Row>
-              )}
-              <ActionButton label="Chercher des offres maintenant" action="buy" onRun={onRun} />
-              {more(
-                <>
-                  {number('autoMarketMinProfit', 'Gain minimum par échange', 1, 500, '◆')}
-                  {number('autoMarketMinMarginPct', 'Marge minimum par échange', 5, 80, '%')}
-                </>
-              )}
-            </>
-          )}
-
-          {section === 'games' && (
-            <>
-              {toggle('autoGamesEnabled', 'Jouer à la salle de jeux', 'Joue les parties du jour pour gagner des tickets.')}
-              {select('autoGamesTargetGame', 'Jeu à jouer', GAMES)}
-              {toggle('autoGamesDailyEnabled', 'Jouer la Main du Jour')}
-              {toggle('autoClaimMissionsEnabled', 'Récupérer les récompenses de mission')}
-              {isAdventSeason() && toggle('autoClaimAdventEnabled', "Ouvrir le calendrier de l'Avent")}
-              <ActionButton label="Jouer maintenant" action="games" onRun={onRun} />
-              {more(
-                <>
-                  {toggle('autoGamesSolverOverlay', 'Afficher les réponses quand je joue moi-même')}
-                  {toggle('autoGamesDedicatedTab', 'Jouer dans une page à part', 'Laisse ta page Kyara libre pendant les parties.')}
-                </>
-              )}
-            </>
-          )}
-
-          {section === 'general' && (
-            <>
-              {toggle('dryRun', 'Simulation', "Le pilote note ce qu'il ferait dans l'activité, sans rien vendre, acheter ni recycler.")}
-              {toggle('notificationsEnabled', 'Notifications Windows', 'Ventes, bonnes affaires et tirages rares.')}
-              {s.notificationsEnabled && select('notifyMinRarity', 'Me prévenir des tirages à partir de', RARITY_NAMES)}
-              {toggle('antiAfkEnabled', 'Rester connecté', 'Répond à ta place quand Kyara demande si tu es toujours là.')}
-              {toggle('multiAccountSafeMode', 'Ralentir les échanges avec Kyara', 'Utile avec plusieurs comptes sur la même connexion.')}
-              {number('loopIntervalSec', 'Temps entre deux vérifications', 30, 3600, 'secondes')}
-              {select('language', 'Langue des outils sur la page Kyara', [['fr', 'Français'], ['en', 'English'], ['es', 'Español']])}
-              <div className="config__act">
-                <button type="button" className="btn" onClick={() => setConfirmReset(true)}>Remettre les réglages de départ</button>
-              </div>
-            </>
-          )}
+          <SettingsSectionBody snap={snap} section={section} onPatch={onPatch} onRun={onRun} onOpenGoals={onOpenGoals} />
         </div>
       </div>
-
-      {confirmReset && (
-        <Dialog title="Remettre les réglages de départ ?" onClose={() => setConfirmReset(false)}>
-          <p>Tous les réglages de {snap.account.name} reviennent à leur valeur de départ. Le pilote et la simulation ne changent pas.</p>
-          <div className="modal__foot">
-            <button type="button" className="btn" onClick={() => setConfirmReset(false)}>Annuler</button>
-            <button
-              type="button" className="btn btn--primary"
-              onClick={() => {
-                // Resetting options must never start the pilot nor turn a simulation into real sales.
-                onPatch({ ...DEFAULT_SETTINGS, ...SAFETY_DEFAULTS, masterEnabled: s.masterEnabled, dryRun: s.dryRun });
-                setConfirmReset(false);
-              }}
-            >
-              Remettre à zéro
-            </button>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 };

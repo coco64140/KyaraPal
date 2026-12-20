@@ -20,7 +20,7 @@ interface GoalsPanelProps {
   onInspectCard: (card: InspectableCard) => void;
 }
 
-const Progress: React.FC<{ value: number; label: string }> = ({ value, label }) => (
+export const Progress: React.FC<{ value: number; label: string }> = ({ value, label }) => (
   <span className="prog prog--big" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}>
     <i className={value >= 100 ? 'is-done' : 'is-goal'} style={{ width: `${Math.min(100, value)}%` }} />
   </span>

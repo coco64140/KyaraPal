@@ -137,6 +137,13 @@ export const Menu: React.FC<{ label: string; text?: string; items: MenuItem[]; o
   );
 };
 
+/** A card's picture. Without one, or when it cannot be loaded, `fallback` stands in. */
+export const CardPicture: React.FC<{ src?: string | null; fallback: React.ReactNode; isLazy?: boolean }> = ({ src, fallback, isLazy = true }) => {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!src || broken === src) return <>{fallback}</>;
+  return <img src={src} alt="" draggable={false} loading={isLazy ? 'lazy' : undefined} decoding="async" onError={() => setBroken(src)} />;
+};
+
 export const CardTile: React.FC<{
   name: string;
   rarity: string;
@@ -149,7 +156,7 @@ export const CardTile: React.FC<{
   const body = (
     <>
       <span className="card__art">
-        {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <span className="card__letter">{rarity}</span>}
+        <CardPicture src={image} fallback={<span className="card__letter">{rarity}</span>} />
       </span>
       <span className="card__name cut">{name}</span>
       <span className="sub cut">{sub}</span>
@@ -165,10 +172,9 @@ export const CardImages = createContext<ReadonlyMap<number, string>>(new Map());
 /** Small picture of a card named in a list; its rarity stands in while the picture is unknown. */
 export const CardThumb: React.FC<{ characterId?: number; rarity: string; image?: string | null }> = ({ characterId, rarity, image }) => {
   const known = useContext(CardImages).get(Number(characterId));
-  const src = image || known;
   return (
     <span className="thumb" data-rarity={rarity} aria-hidden="true">
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : rarity}
+      <CardPicture src={image || known} fallback={rarity} />
     </span>
   );
 };

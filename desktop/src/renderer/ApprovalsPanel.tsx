@@ -21,13 +21,40 @@ interface ApprovalsPanelProps {
   onInspectCard: (card: InspectableCard) => void;
 }
 
+/** What makes the pilot ask first, for one account. */
+export const ApprovalRules: React.FC<{ snap: AccountSnapshot; onPatch: (patch: Partial<KyaraSettings>) => void }> = ({ snap, onPatch }) => {
+  const s = normalizeSettings(snap.settings);
+  return (
+    <>
+      <section>
+        <h2>Me demander avant de vendre</h2>
+        <Rarities label="Me demander avant de vendre" allowed="CUREML" value={s.askBeforeSellRarities!} onChange={(next) => onPatch({ askBeforeSellRarities: next })} />
+        <p className="sub">Sauf pour le trading : l'allumer vaut accord pour ses ventes.</p>
+      </section>
+      <section>
+        <h2>Me demander avant de recycler</h2>
+        <Rarities label="Me demander avant de recycler" allowed="CURE" value={s.askBeforeRecycleRarities!} onChange={(next) => onPatch({ askBeforeRecycleRarities: next })} />
+      </section>
+      <section>
+        <div className="opt"><h2>Me demander avant d'acheter à plus de</h2>
+        <NumberField label="Me demander avant d'acheter à plus de" value={s.askBeforeBuyAbove!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch({ askBeforeBuyAbove: n })} /></div>
+        <p className="sub">0 pour ne jamais demander.</p>
+      </section>
+      <section>
+        <div className="opt"><h2>Achats du pilote, maximum par jour</h2>
+        <NumberField label="Achats du pilote, maximum par jour" value={s.dailyBuyBudget!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch({ dailyBuyBudget: n })} /></div>
+        <p className="sub">0 pour ne pas limiter. Dépensé aujourd'hui : {chakra(spentToday(snap))}.</p>
+      </section>
+    </>
+  );
+};
+
 /** What the pilot waits for, the answers still in force, and the rules that make it ask. */
 export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, telegram, onOpenTelegram, onSelect, onPatch, onDecide, onInspectCard }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { pending, decided } = listApprovals(accounts);
   const isMulti = accounts.length >= 2;
-  const s = normalizeSettings(snap.settings);
   const hasRules = accounts.some(({ settings }) => {
     const a = normalizeSettings(settings);
     return a.askBeforeSellRarities!.length > 0 || a.askBeforeRecycleRarities!.length > 0 || a.askBeforeBuyAbove! > 0;
@@ -120,25 +147,7 @@ export const ApprovalsPanel: React.FC<ApprovalsPanelProps> = ({ accounts, snap, 
             {accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}
           </select>
         )}
-        <section>
-          <h2>Me demander avant de vendre</h2>
-          <Rarities label="Me demander avant de vendre" allowed="CUREML" value={s.askBeforeSellRarities!} onChange={(next) => onPatch(snap.account.id, { askBeforeSellRarities: next })} />
-          <p className="sub">Sauf pour le trading : tu choisis de l'allumer dans l'écran Trading.</p>
-        </section>
-        <section>
-          <h2>Me demander avant de recycler</h2>
-          <Rarities label="Me demander avant de recycler" allowed="CURE" value={s.askBeforeRecycleRarities!} onChange={(next) => onPatch(snap.account.id, { askBeforeRecycleRarities: next })} />
-        </section>
-        <section>
-          <div className="opt"><h2>Me demander avant d'acheter à plus de</h2>
-          <NumberField label="Me demander avant d'acheter à plus de" value={s.askBeforeBuyAbove!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { askBeforeBuyAbove: n })} /></div>
-          <p className="sub">0 pour ne jamais demander.</p>
-        </section>
-        <section>
-          <div className="opt"><h2>Achats du pilote, maximum par jour</h2>
-          <NumberField label="Achats du pilote, maximum par jour" value={s.dailyBuyBudget!} min={0} max={9_999_999} unit="◆" onSave={(n) => onPatch(snap.account.id, { dailyBuyBudget: n })} /></div>
-          <p className="sub">0 pour ne pas limiter. Dépensé aujourd'hui : {chakra(spentToday(snap))}.</p>
-        </section>
+        <ApprovalRules snap={snap} onPatch={(patch) => onPatch(snap.account.id, patch)} />
         <section>
           <h2>Ce que vaut ta réponse</h2>
           <p>Une vente ou un recyclage accepté part au prochain passage du pilote. Pendant 7 jours, il peut baisser le prix ou remettre la carte en vente sans redemander.</p>

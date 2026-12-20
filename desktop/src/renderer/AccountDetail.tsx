@@ -29,6 +29,44 @@ export function isAdventSeason(now = Date.now()): boolean {
   return now < Date.UTC(2026, 11, 31, 23, 0, 0) && new Date(now).getUTCMonth() === 11;
 }
 
+export interface PilotTheme {
+  id: SettingsSection;
+  label: string;
+  /** What it is doing right now. */
+  now: string;
+  on?: boolean;
+  /** Setting behind its switch, when one switch is enough to stop it. */
+  key?: keyof KyaraSettings;
+  warn?: boolean;
+  isRunning: boolean;
+}
+
+/** What the pilot can do on an account, in the order of the settings. */
+export function pilotThemes(snap: AccountSnapshot, countdown: string | null): PilotTheme[] {
+  const s = normalizeSettings(snap.settings);
+  const m = extractAccountMetrics(snap);
+  const buys = [s.autoMarketEnabled, s.tradingEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
+
+  const themes: Array<Omit<PilotTheme, 'isRunning'>> = [
+    { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine', warn: !countdown },
+    {
+      id: 'sell', label: 'Vente', key: 'autoSellEnabled', on: s.autoSellEnabled,
+      now: `${plural(m.listingsUsed, 'annonce')} en cours, ${num(m.sellableCount)} à vendre`
+    },
+    {
+      id: 'recycle', label: 'Recyclage', key: 'autoRecycleEnabled', on: s.autoRecycleEnabled,
+      now: m.recyclableCount > 0 ? `${plural(m.recyclableCount, 'carte')} à recycler` : 'Rien à recycler'
+    },
+    { id: 'buy', label: 'Achats', now: s.goal ? `Objectif : ${goalLabel(s.goal)}` : buys > 0 ? `${plural(buys, 'achat automatique', 'achats automatiques')}, garde ${chakra(s.autoMarketReserveChakra)}` : 'Aucun achat automatique' },
+    {
+      id: 'games', label: 'Jeux et récompenses', key: 'autoGamesEnabled', on: s.autoGamesEnabled,
+      now: snap.gamesTabOpen ? 'Partie en cours' : `${m.ticketsToday} tickets sur ${m.ticketsDayCap} aujourd'hui`
+    },
+    { id: 'general', label: 'Général', now: 'Simulation, notifications, rythme' }
+  ];
+  return themes.map((t) => ({ ...t, isRunning: s.masterEnabled && Boolean(t.on || (t.id === 'buy' && (buys > 0 || s.goal))) }));
+}
+
 /** Runs one action now and tells what it changed, right below the button. */
 export const ActionButton: React.FC<{
   label: string;
@@ -63,25 +101,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
   const countdown = useLiveCountdown(m.nextFreeAt) || m.nextFreeLabel;
   const ref = { id: account.id, name: account.name };
   const neverConnected = snap.needsLogin && !m.synced;
-  const buys = [s.autoMarketEnabled, s.tradingEnabled, s.wishlistAutoBuyEnabled, s.autoBuyMissingEnabled, s.renaissanceFocusEnabled].filter(Boolean).length;
-
-  const themes: Array<{ id: SettingsSection; label: string; now: string; on?: boolean; key?: keyof KyaraSettings; warn?: boolean }> = [
-    { id: 'boosters', label: 'Boosters', key: 'autoBoosterEnabled', on: s.autoBoosterEnabled, now: countdown ? `Prochain gratuit : ${countdown}` : 'Réserve pleine', warn: !countdown },
-    {
-      id: 'sell', label: 'Vente', key: 'autoSellEnabled', on: s.autoSellEnabled,
-      now: `${plural(m.listingsUsed, 'annonce')} en cours, ${num(m.sellableCount)} à vendre`
-    },
-    {
-      id: 'recycle', label: 'Recyclage', key: 'autoRecycleEnabled', on: s.autoRecycleEnabled,
-      now: m.recyclableCount > 0 ? `${plural(m.recyclableCount, 'carte')} à recycler` : 'Rien à recycler'
-    },
-    { id: 'buy', label: 'Achats', now: s.goal ? `Objectif : ${goalLabel(s.goal)}` : buys > 0 ? `${plural(buys, 'achat automatique', 'achats automatiques')}, garde ${chakra(s.autoMarketReserveChakra)}` : 'Aucun achat automatique' },
-    {
-      id: 'games', label: 'Jeux et récompenses', key: 'autoGamesEnabled', on: s.autoGamesEnabled,
-      now: snap.gamesTabOpen ? 'Partie en cours' : `${m.ticketsToday} tickets sur ${m.ticketsDayCap} aujourd'hui`
-    },
-    { id: 'general', label: 'Général', now: 'Simulation, notifications, rythme' }
-  ];
+  const themes = pilotThemes(snap, countdown);
 
   return (
     <aside className="detail scroll" aria-label={`Compte ${account.name}`}>
@@ -136,7 +156,7 @@ export const AccountDetail: React.FC<AccountDetailProps> = ({ snap, onConnect, o
                 return (
                 <div key={t.id} className="theme">
                   <button type="button" className="theme__open" aria-label={`Régler : ${t.label}`} onClick={() => onOpenSettings(t.id)}>
-                    <Icon size={18} aria-hidden="true" className={`theme__icon ${s.masterEnabled && (t.on || (t.id === 'buy' && (buys > 0 || s.goal))) ? 'is-on' : ''}`} />
+                    <Icon size={18} aria-hidden="true" className={`theme__icon ${t.isRunning ? 'is-on' : ''}`} />
                     <span className="grow">
                       {t.label}
                       <span className={`sub cut ${t.warn && t.on ? 'warn' : ''}`}>{t.key && !t.on ? 'Éteint' : t.now}</span>

@@ -3,7 +3,7 @@ import type { AccountSnapshot, SharedHubStats, StoredBestPull } from '../shared/
 import type { JournalItem } from '../../../src/types/journal';
 import { classifyActivityHighlight, type ActivityHighlight } from './activity-highlights';
 import type { InspectableCard } from './CardSheet';
-import { buildEconomyReport } from './economy-analytics';
+import { buildEconomyReport, type EconomyReport } from './economy-analytics';
 import { Amount, CardTile, chakra, clock, earned, num, pct, plural, Seg, toInspectable } from './ui';
 
 export type ActivityView = 'journal' | 'cards';
@@ -22,7 +22,7 @@ const RARITY_RANK: Record<string, number> = { M: 6, L: 5, E: 4, R: 3, U: 2, C: 1
 const RARITY_WORDS = /([Mm]ythiques?|[Ll]égendaires?|[ÉéE]piques?|\b[CUREML]×\d+)/;
 
 /** Colours only the rarity words of a journal line; the rest stays neutral. */
-const Message: React.FC<{ text: string }> = ({ text }) => (
+export const Message: React.FC<{ text: string }> = ({ text }) => (
   <>
     {text.split(RARITY_WORDS).map((part, i) =>
       i % 2 === 0 ? part : (
@@ -61,7 +61,7 @@ const Journal: React.FC<{ accounts: AccountSnapshot[]; accountId: string; filter
   );
 };
 
-const PulledCards: React.FC<{
+export const PulledCards: React.FC<{
   accounts: AccountSnapshot[];
   accountId: string;
   rarity: RarityFilter;
@@ -100,6 +100,52 @@ const PulledCards: React.FC<{
         );
       })}
     </div>
+  );
+};
+
+/** Everything earned and done since the beginning, then account by account. */
+export const LifetimeFacts: React.FC<{ accounts: AccountSnapshot[]; report: EconomyReport; sharedHub?: SharedHubStats }> = ({ accounts, report, sharedHub }) => {
+  const isMulti = accounts.length >= 2;
+  return (
+    <>
+      <section>
+        <h2>Depuis le début</h2>
+        <dl className="facts">
+          <dt>Gagné</dt><dd>{earned(report.totalGenerated, report.totalSpent)}</dd>
+          <dt>Ventes</dt><dd>{chakra(report.totalSalesChakra)}</dd>
+          <dt>Recyclage</dt><dd>{chakra(report.totalRecycleChakra)}</dd>
+          <dt>Achats de cartes</dt><dd>{chakra(-report.totalSpent)}</dd>
+          <dt>Cartes vendues</dt><dd>{num(report.totalCardsSold)}</dd>
+          <dt>Cartes recyclées</dt><dd>{num(report.totalCardsRecycled)}</dd>
+          <dt>Boosters ouverts</dt><dd>{num(report.totalBoostersOpened)}</dd>
+          <dt>Mythiques tirées</dt><dd>{num(report.totalMythics)}</dd>
+          <dt>Légendaires tirées</dt><dd>{num(report.totalLegendaries)}</dd>
+          <dt>Album{isMulti && ', en moyenne'}</dt><dd>{pct(report.avgAlbumPct)}</dd>
+          {report.bestRenaissancePct > 0 && <><dt>Renaissance</dt><dd>{pct(report.bestRenaissancePct)}</dd></>}
+        </dl>
+      </section>
+      {isMulti && (
+        <section>
+          <h2>Gains par compte</h2>
+          <dl className="facts">
+            {report.perAccount.map((row) => (
+              <React.Fragment key={row.accountId}>
+                <dt className="cut">{row.accountName}</dt>
+                <dd title={`Ventes ${num(row.salesChakra)}, recyclage ${num(row.recycleChakra)}, ${num(row.boostersOpened)} boosters`}>
+                  {earned(row.totalGenerated, row.spent)}
+                </dd>
+              </React.Fragment>
+            ))}
+          </dl>
+          {sharedHub && (
+            <p className="sub shared">
+              Entre tes comptes, {plural(sharedHub.hits, 'lecture du marché partagée', 'lectures du marché partagées')} et{' '}
+              {plural(sharedHub.selfUndercutPrevented, 'annonce protégée', 'annonces protégées')} de ta propre concurrence.
+            </p>
+          )}
+        </section>
+      )}
+    </>
   );
 };
 
@@ -165,43 +211,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ accounts, sharedHu
           </div>
           <div className="chart__axis sub"><span>{buckets[0].label}</span><span>{buckets[12].label}</span><span>maintenant</span></div>
         </div>
-        <section>
-          <h2>Depuis le début</h2>
-          <dl className="facts">
-            <dt>Gagné</dt><dd>{earned(report.totalGenerated, report.totalSpent)}</dd>
-            <dt>Ventes</dt><dd>{chakra(report.totalSalesChakra)}</dd>
-            <dt>Recyclage</dt><dd>{chakra(report.totalRecycleChakra)}</dd>
-            <dt>Achats de cartes</dt><dd>{chakra(-report.totalSpent)}</dd>
-            <dt>Cartes vendues</dt><dd>{num(report.totalCardsSold)}</dd>
-            <dt>Cartes recyclées</dt><dd>{num(report.totalCardsRecycled)}</dd>
-            <dt>Boosters ouverts</dt><dd>{num(report.totalBoostersOpened)}</dd>
-            <dt>Mythiques tirées</dt><dd>{num(report.totalMythics)}</dd>
-            <dt>Légendaires tirées</dt><dd>{num(report.totalLegendaries)}</dd>
-            <dt>Album{isMulti && ', en moyenne'}</dt><dd>{pct(report.avgAlbumPct)}</dd>
-            {report.bestRenaissancePct > 0 && <><dt>Renaissance</dt><dd>{pct(report.bestRenaissancePct)}</dd></>}
-          </dl>
-        </section>
-        {isMulti && (
-          <section>
-            <h2>Gains par compte</h2>
-            <dl className="facts">
-              {report.perAccount.map((row) => (
-                <React.Fragment key={row.accountId}>
-                  <dt className="cut">{row.accountName}</dt>
-                  <dd title={`Ventes ${num(row.salesChakra)}, recyclage ${num(row.recycleChakra)}, ${num(row.boostersOpened)} boosters`}>
-                    {earned(row.totalGenerated, row.spent)}
-                  </dd>
-                </React.Fragment>
-              ))}
-            </dl>
-            {sharedHub && (
-              <p className="sub shared">
-                Entre tes comptes, {plural(sharedHub.hits, 'lecture du marché partagée', 'lectures du marché partagées')} et{' '}
-                {plural(sharedHub.selfUndercutPrevented, 'annonce protégée', 'annonces protégées')} de ta propre concurrence.
-              </p>
-            )}
-          </section>
-        )}
+        <LifetimeFacts accounts={accounts} report={report} sharedHub={sharedHub} />
       </aside>
     </div>
   );

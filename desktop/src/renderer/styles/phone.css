@@ -42,6 +42,8 @@
   .opt { flex-wrap: wrap; gap: 8px 16px; }
   .picks { justify-content: flex-start; max-width: none; }
   .notice { flex-wrap: wrap; }
+  .offer { margin: 12px 16px 0; }
+  .offer .grow { flex-basis: 100%; }
   .notice .config__act { max-width: none; }
 
   .log, .log--single { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
@@ -50,6 +52,11 @@
   .deals { display: block; overflow-x: auto; }
   .deals th, .deals td, .deals .sub { white-space: nowrap; }
   .deals th, .deals td { padding-left: 12px; }
+  /* Une demande se lit et se répond sans défiler de côté. */
+  .asks, .asks caption, .asks tbody, .asks tr, .asks :is(th, td) { display: block; width: auto; }
+  .asks tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .asks tbody :is(th, td) { padding: 4px 0; border: 0; text-align: left; white-space: normal; }
+  .asks .sub { white-space: normal; }
 
   .welcome { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 20px; align-content: start; }
   .welcome__cards { display: none; }

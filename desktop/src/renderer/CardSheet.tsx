@@ -5,7 +5,7 @@ import type { ExtensionCommand } from '../../../src/types/messages';
 import type { AccountSnapshot, CatalogCard } from '../shared/types';
 import { cardStateLabel, listCardAccounts, listCardEvents, type CardAccountRow, type CardEvent } from './card-report';
 import { PriceHistoryPanel, type PriceHistoryResult } from './PriceHistoryPanel';
-import { chakra, Dialog, num, RARITY_NAMES } from './ui';
+import { CardPicture, chakra, Dialog, num, RARITY_NAMES } from './ui';
 import { useFoilTilt } from './useGameFeel';
 
 /** What a list knows about a card; the sheet completes the rest. */
@@ -230,7 +230,7 @@ export const CardSheet: React.FC<CardSheetProps> = ({ card: opened, accounts, ga
       <div className="modal__body scroll sheet" data-rarity={card.rarity}>
         <div className="sheet__side">
           <div ref={tilt.ref} className="inspect__art" onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
-            {card.image ? <img src={card.image} alt="" draggable={false} /> : card.rarity}
+            <CardPicture src={card.image} fallback={card.rarity} isLazy={false} />
           </div>
           <p>
             <span className="rarity">{RARITY_NAMES.find(([id]) => id === card.rarity)?.[1] ?? card.rarity}</span>

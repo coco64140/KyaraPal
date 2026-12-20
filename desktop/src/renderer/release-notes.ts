@@ -14,6 +14,24 @@ export interface ReleaseNote {
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.6.1',
+    headline: 'Le bot Telegram te comprend quand tu lui parles normalement',
+    added: [
+      {
+        icon: MessageCircle,
+        title: 'Écris comme tu parles',
+        what: "Le bot comprend des centaines de tournures : « combien j'ai de chakra ? », « quoi de neuf ? », « mets Shinobu en vente », « chope-moi Gojo », « stop jusqu'à demain ».",
+        change: 'Plus besoin de retenir les commandes, et les fautes de frappe passent.'
+      },
+      {
+        icon: ListChecks,
+        title: "S'il ne comprend pas, il propose",
+        what: "Quand une phrase lui échappe, il affiche les écrans les plus proches sous forme de boutons.",
+        change: 'Tu retombes toujours sur tes pattes, en un appui.'
+      }
+    ]
+  },
+  {
     version: '1.6.0',
     headline: "Un accueil en trois versions, à ton goût",
     offersNewUi: true,

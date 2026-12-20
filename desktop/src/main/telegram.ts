@@ -43,6 +43,7 @@ const COMMANDS = [
   { command: 'lancer', label: 'Lancer', description: 'Lancer tous les pilotes' }
 ];
 const BUTTONS = COMMANDS.slice(0, 4);
+const screenLabel = (command: string) => (command === 'aide' ? 'Aide' : COMMANDS.find((c) => c.command === command)?.label || command);
 const HELP = [
   ...BUTTONS.map((c) => `${c.label} : ${c.description}`),
   '',
@@ -50,7 +51,10 @@ const HELP = [
   '- gojo, mythique, ou au-dessus de 1000 : je cherche',
   '- obtiens gojo sous 2000 : le pilote vise cette carte',
   '- vends gojo, ou vends mes doublons épiques',
-  "- pause 2 heures, pause jusqu'à demain",
+  "- pause 2 heures, pause jusqu'à demain, ou reprends",
+  "- combien j'ai de chakra, quoi de neuf, qu'est-ce que j'ai vendu, quoi valider",
+  '',
+  "Écris comme tu parles : je comprends des centaines de tournures, même avec des fautes.",
   '',
   'Je te demande toujours confirmation avant de dépenser ou de vendre.'
 ].join('\n');
@@ -857,7 +861,7 @@ export class TelegramRemote {
     }
     if (message.chat.id !== this.saved.chatId) return;
     const phrase = command.startsWith('/') ? null : parsePhrase(text);
-    if (phrase) return this.obey(phrase, message.date);
+    if (phrase) return this.obey(phrase, message.date, text);
     if (command === '/pause') {
       delete this.saved.nap;
       this.deps.pauseAll();
@@ -899,7 +903,19 @@ export class TelegramRemote {
   }
 
   /** An order in plain words. Whatever spends or sells opens the usual confirmation. */
-  private async obey(phrase: Phrase, sentAt: number): Promise<void> {
+  private async obey(phrase: Phrase, sentAt: number, raw = ''): Promise<void> {
+    // A card named like a phrase ("Point", "Ma Chao") stays a search.
+    const isCardName = this.deps.getCatalog().some((c) => simplify(c.name) === simplify(raw));
+    if (isCardName && (phrase.kind === 'command' || phrase.kind === 'unknown')) return this.searchCard(raw);
+    if (phrase.kind === 'unknown' && findCards(this.deps.getCatalog(), this.deps.getAccounts(), raw).length) return this.searchCard(raw);
+    if (phrase.kind === 'command') return this.openScreen(phrase.command, sentAt);
+    if (phrase.kind === 'search') return this.searchCard(phrase.query);
+    if (phrase.kind === 'unknown') {
+      return this.reply({
+        text: "Je n'ai pas bien compris. Tu voulais peut-être :",
+        buttons: [phrase.suggestions.map((command) => ({ text: screenLabel(command), callback_data: `A:${command}` }))]
+      });
+    }
     const accounts = this.deps.getAccounts();
     if (phrase.kind === 'home') return this.view('e', 'Accueil : quel compte ?', (id) => this.showState(id));
     if (phrase.kind === 'stop-goal') return this.view('Z', "Arrêter l'objectif de quel compte ?", async (id) => { await this.stopGoal(id); });
@@ -937,6 +953,23 @@ export class TelegramRemote {
     if (found.length === 1) return this.askGoal(undefined, found[0], phrase.max || 0);
     const { text, buttons = [] } = matchesReply(found);
     return this.reply({ text, buttons: buttons.map((row, i) => row.map((b) => ({ ...b, callback_data: `Q::${found[i].id}:${phrase.max || 0}` }))) });
+  }
+
+  /** A screen asked for in plain words, or from a suggestion button. */
+  private async openScreen(command: string, sentAt = Math.floor(Date.now() / 1_000)): Promise<void> {
+    if (command === 'aide') {
+      await this.send(HELP);
+      return;
+    }
+    if (command === 'merci') {
+      await this.send('Avec plaisir. Je reste là si tu as besoin.');
+      return;
+    }
+    if (command === 'bonjour') {
+      await this.send(`Salut ! Que veux-tu faire ?\n\n${HELP}`);
+      return;
+    }
+    return this.handle({ update_id: 0, message: { date: sentAt, text: `/${command}`, chat: { id: this.saved.chatId!, type: 'private' } } });
   }
 
   /** Without a price, the market and the boosters are compared first. */
@@ -1490,6 +1523,7 @@ export class TelegramRemote {
     if (messageId && messageId === this.saved.home?.messageId && !['e', 'G', 'd'].includes(choice)) delete this.saved.home;
     if (choice === 'f' || choice === 'F') return this.settleDigest(choice === 'f', args[0]);
     if (choice === 'L' || choice === 'N' || choice === 'U') return this.settleHabit(choice, args.slice(0, 3).join(':'), Number(args[3]) || 0, messageId);
+    if (choice === 'A') return this.openScreen(args[0]);
     if (choice === 'D') return this.offerSpares(args[0], args[1] || '', messageId);
     if (choice === 'm') return this.sellSpares(args[0], messageId);
     if (choice === 'Z') return this.stopGoal(args[0], messageId);

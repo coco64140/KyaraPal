@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { desktopState, fakeUser, startLoggedIn, type KyaraPalRun } from './harness';
+import { desktopState, fakeUser, isShell, startLoggedIn, type KyaraPalRun } from './harness';
+
+test.describe.configure({ mode: 'serial' });
 
 let run: KyaraPalRun;
 test.afterAll(async () => { await run?.stop(); });
@@ -46,4 +48,23 @@ test("la nouvelle interface se choisit, pilote le même compte et laisse revenir
   await shell.reload();
   await expect(shell.locator('.rail')).toBeVisible();
   await expect(shell.locator('.offer')).toHaveCount(0);
+});
+
+test("les nouveautés s'ouvrent une fois après une mise à jour, jamais à la première installation", async () => {
+  const shell = await run.pageWhere(isShell);
+  const news = shell.getByRole('dialog', { name: /^Nouveautés de KyaraPal/ });
+  await expect(news).toHaveCount(0);
+
+  // A player who comes from a version that had no notes.
+  await shell.evaluate(() => {
+    localStorage.removeItem('kyarapal-news-seen');
+    localStorage.setItem('kyarapal-last-visit', JSON.stringify({ at: Date.now(), accounts: {} }));
+  });
+  await shell.reload();
+  await expect(news).toContainText('Ce que ça change');
+  await news.getByRole('button', { name: "J'ai compris" }).click();
+  await expect(news).toHaveCount(0);
+  await shell.reload();
+  await expect(shell.locator('.rail')).toBeVisible();
+  await expect(news).toHaveCount(0);
 });

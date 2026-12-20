@@ -47,6 +47,7 @@ export interface NextApp {
   openDiscord: () => void;
   openGuide: () => void;
   openTransfer: () => void;
+  openNews: () => void;
   openMini: () => void;
   openUpdates: () => void;
   checkUpdates: () => void;

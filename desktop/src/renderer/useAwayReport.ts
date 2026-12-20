@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSnapshot } from '../shared/types';
 import { buildAwayReport, takeVisit, type AwayReport, type Visit } from './away-report';
 
-const KEY = 'kyarapal-last-visit';
+export const VISIT_KEY = 'kyarapal-last-visit';
 const AWAY_MS = 60 * 60_000;
 const SAVE_MS = 30_000;
 /** Sales made while the app was closed are only found once each account has been read again. */
@@ -10,7 +10,7 @@ const SETTLE_MS = 10 * 60_000;
 
 function readVisit(): Visit | null {
   try {
-    const visit = JSON.parse(localStorage.getItem(KEY) || 'null') as Visit | null;
+    const visit = JSON.parse(localStorage.getItem(VISIT_KEY) || 'null') as Visit | null;
     return visit && Number(visit.at) > 0 && visit.accounts ? visit : null;
   } catch {
     return null;
@@ -29,7 +29,7 @@ export function useAwayReport(accounts: AccountSnapshot[] | undefined): { report
   Object.assign(latest.current, { accounts, visit, isEmpty: report?.isEmpty ?? true });
 
   const close = () => {
-    localStorage.setItem(KEY, JSON.stringify(takeVisit(latest.current.accounts || [])));
+    localStorage.setItem(VISIT_KEY, JSON.stringify(takeVisit(latest.current.accounts || [])));
     latest.current.savedAt = Date.now();
     setVisit(null);
   };

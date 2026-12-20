@@ -25,6 +25,8 @@ import { AgendaPanel } from './AgendaPanel';
 import { GoalsPanel } from './GoalsPanel';
 import { LotModal } from './LotModal';
 import { useAwayReport } from './useAwayReport';
+import { useReleaseNotes } from './useReleaseNotes';
+import { ReleaseNotesModal } from './ReleaseNotesModal';
 import { HybridViewport } from './HybridViewport';
 import { extractAccountMetrics } from './dashboard-metrics';
 import { UpdateOverlay } from './UpdateOverlay';
@@ -153,6 +155,8 @@ export const App: React.FC = () => {
     };
   }, [dismissedVersion]);
 
+  // The phone app has its own version numbers and its own notes.
+  const news = useReleaseNotes(isAndroid() ? undefined : data?.appVersion);
   const away = useAwayReport(data?.accounts);
 
   const theme = data?.config.theme;
@@ -335,7 +339,9 @@ export const App: React.FC = () => {
   const isFirstTimeOnboarding =
     data.accounts.length === 0 ||
     data.accounts.every((a) => a.needsLogin && !extractAccountMetrics(a).synced);
+  const isNewsOpen = news.notes.length > 0 && !isFirstTimeOnboarding && !updateModalOpen && updater.status !== 'installing';
   const anyModalOpen =
+    isNewsOpen ||
     showAddModal ||
     Boolean(renamingAcc) ||
     Boolean(deletingAcc) ||
@@ -417,6 +423,7 @@ export const App: React.FC = () => {
     openDiscord: () => setShowDiscordModal(true),
     openGuide: () => setShowGuideModal(true),
     openTransfer: () => setShowMobileTransferModal(true),
+    openNews: news.open,
     openMini: () => void window.kyaraDesktop.setMiniMode(true),
     openUpdates,
     checkUpdates: () => {
@@ -445,7 +452,7 @@ export const App: React.FC = () => {
     ...(window.KyaraPalHost ? [
       { label: 'Échanges entre comptes', run: () => window.KyaraPalHost?.openNative('trades') },
       { label: 'Réglages du téléphone', run: () => window.KyaraPalHost?.openNative('settings') }
-    ] : [{ label: 'Préférences', run: () => setShowPrefsModal(true) }])
+    ] : [{ label: 'Nouveautés', run: news.open }, { label: 'Préférences', run: () => setShowPrefsModal(true) }])
   ];
 
   return (
@@ -664,6 +671,15 @@ export const App: React.FC = () => {
       )}
       {showLotModal && selected && (
         <LotModal accounts={data.accounts} accountId={selected.account.id} onLoadCatalog={loadCatalog} onClose={() => setShowLotModal(false)} />
+      )}
+      {isNewsOpen && (
+        <ReleaseNotesModal
+          notes={news.notes}
+          pictures={rareGallery.flatMap((c) => c.image || cardImages.get(c.characterId) || []).slice(0, 3)}
+          canTryNewUi={!isNew}
+          onTryNewUi={() => { chooseUi('new'); goToPage('home'); news.close(); }}
+          onClose={news.close}
+        />
       )}
       {showGuideModal && <QuickGuideModal onClose={() => setShowGuideModal(false)} />}
       {showDiscordModal && (

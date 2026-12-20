@@ -43,6 +43,7 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
           {window.KyaraPalHost && button('Échanges entre comptes', 'Ouvrir', () => window.KyaraPalHost?.openNative('trades'))}
           {window.KyaraPalHost && button('Réglages du téléphone', 'Ouvrir', () => window.KyaraPalHost?.openNative('settings'))}
           {button('Aide', 'Ouvrir', app.openGuide)}
+          {!isPhoneApp && button('Nouveautés', 'Lire', app.openNews, 'Ce que la dernière mise à jour a changé.')}
           {!isPhoneApp && button(`Version ${data.appVersion}`, 'Vérifier', app.checkUpdates, updater.message || 'Les mises à jour sont vérifiées automatiquement.')}
         </section>
 

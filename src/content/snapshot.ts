@@ -354,7 +354,7 @@ async function buildDashboardSnapshot({
 
   const primaryIds = Array.from(primarySet);
   const { goal } = state.currentSettings;
-  const goalMissingIds = goal?.kind === 'series' ? missingInSeries(goal.series) ?? [] : [];
+  const goalMissingIds = goal?.kind === 'series' ? missingInSeries(goal.series) ?? [] : goal?.kind === 'card' ? [goal.characterId] : [];
   const priorityMissingIds = [...new Set([...goalMissingIds, ...collectPriorityMissingIds(catalogById, ownedSet, primarySet, 600)])];
   const fallbackDetailIds = buildFallbackDetailIds(bestPullsList, activeListings, ownedSet, wishlistList, catalogById, runtimeCache.collectionPrices);
   const safeExport = <T>(read: () => T): T | undefined => {

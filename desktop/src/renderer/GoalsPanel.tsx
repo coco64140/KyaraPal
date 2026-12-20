@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Rarity } from '../../../src/types/kyara';
-import { normalizeSettings, type Goal, type KyaraSettings } from '../../../src/types/settings';
+import { isSavingGoal, normalizeSettings, type Goal, type KyaraSettings } from '../../../src/types/settings';
 import type { AccountSnapshot, CatalogCard, CatalogPayload } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { ActionButton } from './AccountDetail';
 import type { InspectableCard } from './CardSheet';
 import { NumberField, Rarities } from './AccountSettings';
+import { findCards } from './card-report';
 import { buildGoalReport, etaLabel, goalLabel, type GoalReport } from './goals-report';
 import { CardTile, chakra, num, pct, plural, RARITY_NAMES } from './ui';
 
@@ -33,6 +34,37 @@ const Choice: React.FC<{ title: string; detail: string; onChoose: () => void }> 
   </div>
 );
 
+const MAX_MATCHES = 5;
+
+/** The price first, since each card found is a button that starts the goal. */
+const CardChoice: React.FC<{ snap: AccountSnapshot; catalog: CatalogCard[]; onChoose: (goal: Goal) => void }> = ({ snap, catalog, onChoose }) => {
+  const [query, setQuery] = useState('');
+  const [budget, setBudget] = useState(1_000);
+  const found = useMemo(() => {
+    const owned = new Set((snap.ownedIds || []).map(Number));
+    return query.trim().length < 2 ? [] : findCards(catalog, [], query).filter((c) => !owned.has(Number(c.id)));
+  }, [catalog, query, snap.ownedIds]);
+  return (
+    <section className="goal__group">
+      <h2>Obtenir une carte</h2>
+      <p className="sub">Le pilote l'achète dès qu'elle est en vente à ton prix. Tes boosters gratuits sont ouverts là où elle peut sortir.</p>
+      <div className="opt">
+        <div className="opt__text">Prix maximum</div>
+        <NumberField label="Prix maximum" value={budget} min={1} max={9_999_999} unit="◆" onSave={setBudget} />
+      </div>
+      <input className="input" type="search" aria-label="Nom de la carte" placeholder="Nom de la carte" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {found.slice(0, MAX_MATCHES).map((c) => (
+        <Choice
+          key={c.id} title={c.name} detail={`${RARITY_NAMES.find(([id]) => id === c.rarity)?.[1] ?? c.rarity}, ${c.series}`}
+          onChoose={() => onChoose({ kind: 'card', characterId: Number(c.id), name: c.name, budget })}
+        />
+      ))}
+      {found.length > MAX_MATCHES && <p className="sub">{num(found.length - MAX_MATCHES)} autres cartes : ajoute un mot pour préciser.</p>}
+      {query.trim().length >= 2 && !found.length && <p className="sub" role="status">Aucune carte manquante ne porte ce nom.</p>}
+    </section>
+  );
+};
+
 const ChooseGoal: React.FC<{ snap: AccountSnapshot; catalog: CatalogCard[]; onChoose: (goal: Goal) => void }> = ({ snap, catalog, onChoose }) => {
   const [amount, setAmount] = useState(10_000);
   const d = snap.dashboard;
@@ -55,6 +87,8 @@ const ChooseGoal: React.FC<{ snap: AccountSnapshot; catalog: CatalogCard[]; onCh
       <p className="config__intro">
         Le pilote garde ton chakra pour lui et met en pause les autres achats automatiques. Il ne descend jamais sous ta réserve de {chakra(reserve)}.
       </p>
+
+      <CardChoice snap={snap} catalog={catalog} onChoose={onChoose} />
 
       <section className="goal__group">
         <h2>Finir une série</h2>
@@ -231,7 +265,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect
               {!report.ready ? <p className="sub" role="status">Calcul en cours, dès que le compte est relu…</p> : (
                 <>
                   <Progress value={report.pct} label={goalLabel(report.goal)} />
-                  {report.goal.kind === 'chakra' && <p className="goal__count">{chakra(report.have)} sur {chakra(report.cost)}</p>}
+                  {isSavingGoal(report.goal) && <p className="goal__count">{chakra(report.have)} sur {chakra(report.cost)}</p>}
                   <SeriesGoal report={report} images={images} onInspectCard={onInspectCard} />
                   <RenaissanceGoal report={report} settings={settings} onPatch={save} onRun={onRun} />
                 </>
@@ -252,13 +286,13 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect
                 <p className="sub">
                   {report.done ? 'Les autres achats automatiques restent en pause tant que tu n\'as pas choisi la suite.'
                     : report.days === null ? 'Aucun gain ces dernières 24 heures, impossible d\'estimer.'
-                    : report.days === 0 ? 'Il reste à trouver les cartes en vente au bon prix.'
+                    : report.days === 0 ? 'Il reste à trouver la carte ou les cartes en vente au bon prix.'
                     : 'Au rythme des dernières 24 heures.'}
                 </p>
               </section>
               {!report.done && (
                 <dl className="facts">
-                  <dt>{report.goal.kind === 'chakra' ? 'Somme à atteindre' : 'Coût si tu achètes tout'}</dt><dd>{chakra(report.cost)}</dd>
+                  <dt>{report.goal.kind === 'chakra' ? 'Somme à atteindre' : report.goal.kind === 'card' ? 'Prix maximum' : 'Coût si tu achètes tout'}</dt><dd>{chakra(report.cost)}</dd>
                   <dt>{report.goal.kind === 'chakra' ? 'Tu as' : 'Disponible, hors réserve'}</dt><dd>{chakra(report.have)}</dd>
                   <dt>Il manque</dt><dd>{chakra(report.short)}</dd>
                   <dt>Gain sur 24 heures</dt><dd className={report.perDay > 0 ? 'ok' : undefined}>{chakra(report.perDay)}</dd>
@@ -269,6 +303,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({ accounts, snap, onSelect
                 <p>
                   {report.goal.kind === 'series' ? 'Il achète les cartes manquantes à 10 % au plus au-dessus de leur prix habituel. Celles à plus de 5 000 ◆ ou sans prix connu te sont laissées.'
                     : report.goal.kind === 'renaissance' ? 'Il achète et ouvre en priorité ce qui manque aux raretés cochées.'
+                    : report.goal.kind === 'card' ? `Il achète ${report.goal.name} dès qu'elle est en vente à ${chakra(report.goal.budget)} ou moins, et ouvre les boosters gratuits qui peuvent la donner.`
                     : settings.autoMarketEnabled || settings.tradingEnabled ? 'Il ne dépense plus rien, sauf pour le trading.'
                     : 'Il ne dépense plus rien.'}
                   {report.goal.kind !== 'chakra' && ' Les autres achats automatiques sont en pause.'}

@@ -2,6 +2,7 @@ import type { DashboardInput } from '../../types/kyara';
 import { kyaraApi } from '../api';
 import { errorText } from '../errors';
 import { state } from '../state';
+import { freePackForGoal } from './card-goal';
 import { isMiniGameRoute, runSpaPilotTask } from '../operations';
 import { recordCumulativeMetric, appendJournal, recordBestPulls } from '../journal';
 import { recordMythicOpenings } from '../openings';
@@ -435,6 +436,8 @@ export async function executeAutoOpenBoosters(
   if (boosters.isPityNear && pityPack && state.currentSettings.autoOpenPitySniper !== false) {
     targetPack = pityPack;
   }
+  const goalPackId = await freePackForGoal();
+  targetPack = (goalPackId && boosters.all?.find((p) => p.packId === goalPackId && p.canOpenNow && !p.grantOnly)) || targetPack;
   if (!targetPack?.canOpenNow || (targetPack.packId === 'daily' && openedCount > 0)) {
     return { openedCount, newCardsCount, ...(deferredForGame ? { deferredForGame: true } : {}) };
   }

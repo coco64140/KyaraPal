@@ -20,6 +20,8 @@ export interface BatchBuyRequest {
   ignoreReserve?: boolean;
   /** Bought for a goal: nobody checks the prices, so each card must be near its usual one. */
   goalSeries?: string;
+  /** The one card the player wants, at a price they chose: no limit but that price and the reserve. */
+  goalCard?: string;
 }
 
 export interface BatchBuyResult {
@@ -43,7 +45,7 @@ const FATAL_BUY_ERROR_CODES = new Set([
 
 function clampParams(req: BatchBuyRequest) {
   const qty = Math.max(1, Math.min(150, Math.floor(Number(req.qty) || 1)));
-  const maxUnitPrice = Math.max(1, Math.min(5000, Math.floor(Number(req.maxUnitPrice) || 1)));
+  const maxUnitPrice = Math.max(1, Math.min(req.goalCard ? Infinity : 5000, Math.floor(Number(req.maxUnitPrice) || 1)));
   const rawBudget = Number(req.maxTotalBudget);
   const maxTotalBudget = Number.isFinite(rawBudget) && rawBudget > 0 ? Math.floor(rawBudget) : undefined;
   return { qty, maxUnitPrice, maxTotalBudget };
@@ -317,7 +319,7 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
       currentChakra = Number(res?.user?.chakra ?? currentChakra - freshPrice);
       ownedSet.add(item.characterId); boughtNames.push(item.name);
       boughtCards.push({ characterId: item.characterId, price: freshPrice });
-      if (req.goalSeries) await addSpentToday(freshPrice);
+      if (req.goalSeries || req.goalCard) await addSpentToday(freshPrice);
     } catch (err) {
       failedCount += 1;
       lastErrorMsg = errorText(err);
@@ -332,11 +334,11 @@ export async function executeBatchMissingBuy(req: BatchBuyRequest): Promise<Batc
     stoppedReason = lastErrorMsg;
   }
 
-  if (req.goalSeries && boughtCount === 0) {
+  if ((req.goalSeries || req.goalCard) && boughtCount === 0) {
     return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };
   }
   const prefix = state.currentSettings.dryRun ? '[SIMULATION] ' : '';
-  await appendJournal('buy', `${prefix}${req.goalSeries ? `Objectif « ${req.goalSeries} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`, {
+  await appendJournal('buy', `${prefix}${req.goalSeries || req.goalCard ? `Objectif « ${req.goalSeries || req.goalCard} »` : `Achat par lot [${req.rarity}]`} : ${boughtCount} carte(s) manquante(s) achetée(s) pour ${totalSpent} ◆${stoppedReason ? ` (${stoppedReason})` : ''}`, {
     price: totalSpent, qty: boughtCount, dryRun: state.currentSettings.dryRun, cards: boughtCards
   });
   return { boughtCount, totalSpent, failedCount, remainingChakra: currentChakra, boughtNames, stoppedReason };

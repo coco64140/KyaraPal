@@ -25,7 +25,7 @@ export interface GoalReport {
 }
 
 export const goalLabel = (goal: Goal): string =>
-  goal.kind === 'series' ? `Finir ${goal.series}` : goal.kind === 'renaissance' ? 'Préparer la renaissance' : `Réunir ${chakra(goal.amount)}`;
+  goal.kind === 'series' ? `Finir ${goal.series}` : goal.kind === 'renaissance' ? 'Préparer la renaissance' : goal.kind === 'card' ? `Obtenir ${goal.name}` : `Réunir ${chakra(goal.amount)}`;
 
 export function buildGoalReport(snap: AccountSnapshot, now = Date.now()): GoalReport | null {
   const { goal, autoMarketReserveChakra } = normalizeSettings(snap.settings);
@@ -36,6 +36,8 @@ export function buildGoalReport(snap: AccountSnapshot, now = Date.now()): GoalRe
   const renaissance = goal.kind === 'renaissance' && d?.renaissance?.byRarity ? (d.renaissance as RenaissanceSummary) : undefined;
   const series = goal.kind === 'series' && d?.goalSeries?.series === goal.series ? (d.goalSeries as SeriesProgress) : undefined;
 
+  const have = goal.kind === 'chakra' ? balance : Math.max(0, balance - autoMarketReserveChakra);
+
   let ready = Boolean(d?.me);
   let done = false;
   let pct = 0;
@@ -44,6 +46,10 @@ export function buildGoalReport(snap: AccountSnapshot, now = Date.now()): GoalRe
     cost = goal.amount;
     done = ready && balance >= cost;
     pct = Math.min(100, Math.floor((balance / cost) * 100));
+  } else if (goal.kind === 'card') {
+    cost = goal.budget;
+    done = (snap.ownedIds || []).some((id) => Number(id) === goal.characterId);
+    pct = done ? 100 : Math.min(100, Math.floor((have / cost) * 100));
   } else if (goal.kind === 'series') {
     ready = Boolean(series);
     done = series?.missingCount === 0;
@@ -56,7 +62,6 @@ export function buildGoalReport(snap: AccountSnapshot, now = Date.now()): GoalRe
     cost = renaissance?.estimatedRemainingCost ?? 0;
   }
 
-  const have = goal.kind === 'chakra' ? balance : Math.max(0, balance - autoMarketReserveChakra);
   const short = Math.max(0, cost - have);
   // A resale only earns its margin, so what the card cost is taken off.
   const resaleCost = (snap.deals || []).reduce((sum, deal) => sum + (deal.soldAt && now - deal.soldAt < DAY_MS ? deal.paid : 0), 0);

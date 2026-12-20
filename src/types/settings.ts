@@ -120,7 +120,15 @@ export interface KyaraSettings {
   batchBuyDefaultMaxPrice?: Partial<Record<Rarity, number>>;
 }
 
-export type Goal = { kind: 'series'; series: string } | { kind: 'renaissance' } | { kind: 'chakra'; amount: number };
+export type Goal =
+  | { kind: 'series'; series: string }
+  | { kind: 'renaissance' }
+  | { kind: 'chakra'; amount: number }
+  /** `budget`: the most the player pays for the card. */
+  | { kind: 'card'; characterId: number; name: string; budget: number };
+
+/** Goals the pilot saves for: buying to resell goes on meanwhile, since it earns chakra. */
+export const isSavingGoal = (goal: Goal | null | undefined): boolean => goal?.kind === 'chakra' || goal?.kind === 'card';
 
 const VALID_RARITIES: Rarity[] = ['C', 'U', 'R', 'E', 'L', 'M'];
 const AUTO_RECYCLE_THRESHOLD_RARITIES: Rarity[] = ['C', 'U', 'R', 'E'];
@@ -206,11 +214,15 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
 
 // Public UI keys are canonical; legacy keys remain synchronized for compatibility.
 function normalizeGoal(raw: unknown): Goal | null {
-  const goal = (raw || {}) as { kind?: unknown; series?: unknown; amount?: unknown };
+  const goal = (raw || {}) as { kind?: unknown; series?: unknown; amount?: unknown; characterId?: unknown; name?: unknown; budget?: unknown };
   if (goal.kind === 'renaissance') return { kind: 'renaissance' };
   if (goal.kind === 'series' && typeof goal.series === 'string' && goal.series.trim()) return { kind: 'series', series: goal.series.trim() };
   const amount = Math.floor(Number(goal.amount));
   if (goal.kind === 'chakra' && amount > 0) return { kind: 'chakra', amount };
+  const [characterId, budget] = [Number(goal.characterId), Math.floor(Number(goal.budget))];
+  if (goal.kind === 'card' && Number.isInteger(characterId) && characterId > 0 && budget > 0) {
+    return { kind: 'card', characterId, name: String(goal.name || `Carte #${characterId}`), budget };
+  }
   return null;
 }
 
@@ -221,12 +233,13 @@ function normalizeGoal(raw: unknown): Goal | null {
 export function pilotSettings(raw: Partial<KyaraSettings> = {}): KyaraSettings {
   const s = normalizeSettings(raw);
   if (!s.goal) return s;
-  const flips = s.goal.kind === 'chakra' && s.autoMarketEnabled;
+  const isSaving = isSavingGoal(s.goal);
+  const flips = isSaving && s.autoMarketEnabled;
   return {
     ...s,
     autoMarketEnabled: flips,
     autoBuyFlipEnabled: flips,
-    tradingEnabled: s.goal.kind === 'chakra' && s.tradingEnabled,
+    tradingEnabled: isSaving && s.tradingEnabled,
     autoBuyMissingEnabled: false,
     wishlistAutoBuyEnabled: false,
     renaissanceFocusEnabled: s.goal.kind === 'renaissance'
@@ -241,7 +254,8 @@ export function isMarketBuyEnabled(s: KyaraSettings): boolean {
     s.autoBuyMissingEnabled ||
     s.wishlistAutoBuyEnabled ||
     s.renaissanceFocusEnabled ||
-    s.goal?.kind === 'series'
+    s.goal?.kind === 'series' ||
+    s.goal?.kind === 'card'
   );
 }
 

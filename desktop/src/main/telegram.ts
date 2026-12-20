@@ -5,10 +5,13 @@ import type { CardPrices, ExtensionCommand, SaleQuote } from '../../../src/types
 import { chakra, plural } from '../shared/format';
 import type { AccountSnapshot, CatalogCard, TelegramStatus } from '../shared/types';
 import { listApprovals, requestLabel, type ApprovalRow } from '../renderer/approvals-report';
+import { buildGoalReport, goalLabel } from '../renderer/goals-report';
 import { buildDealsReport } from '../renderer/deals-report';
 import { takeVisit, type Visit } from '../renderer/away-report';
-import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, goalChoices, goalReply, matchesReply, RARITY, salesReply, stateReply, tradingReply, tradingSettingsReply, withdrawalsReply, type Bargains, type Button, type CardPrice, type Reply, type Withdrawal } from './telegram-replies';
+import { bargainsReply, cardReply, findPotential, potentialReply, tag, confirmBargainReply, confirmWithdrawalReply, listWithdrawals, goalChoices, goalReply, goalSpares, listSpares, matchesReply, morningReply, RARITY, salesReply, stateReply, tradingReply, tradingSettingsReply, withdrawalsReply, type Bargains, type Button, type CardPrice, type Reply, type Spare, type Withdrawal } from './telegram-replies';
 import { findCards, hasCriteria, listCardAccounts, parseCardCriteria, simplify, type CardCriteria } from '../renderer/card-report';
+import { advise, digestReply, habitKey, habitPatch, habitReply, habitUndo, noteAnswer, snooze, type Habit } from './telegram-advice';
+import { parsePhrase, type Phrase } from './telegram-phrases';
 import type { Clip } from './opening-film';
 import type { CardGoal, CardGoalResult } from '../../../src/lib/analytics/card-goal';
 
@@ -43,7 +46,13 @@ const BUTTONS = COMMANDS.slice(0, 4);
 const HELP = [
   ...BUTTONS.map((c) => `${c.label} : ${c.description}`),
   '',
-  "Pour chercher, écris simplement le nom d'une carte (gojo), une rareté (mythique) ou un prix (au-dessus de 1000)."
+  "Tu peux aussi m'écrire normalement :",
+  '- gojo, mythique, ou au-dessus de 1000 : je cherche',
+  '- obtiens gojo sous 2000 : le pilote vise cette carte',
+  '- vends gojo, ou vends mes doublons épiques',
+  "- pause 2 heures, pause jusqu'à demain",
+  '',
+  'Je te demande toujours confirmation avant de dépenser ou de vendre.'
 ].join('\n');
 /** Cards listed by a search with criteria, and cards priced live for it. */
 const MAX_FOUND = 15;
@@ -58,6 +67,15 @@ const KEYBOARD = {
   input_field_placeholder: "Nom d'une carte, ou un bouton"
 };
 const DONE = 'Déjà fait.';
+/** From this many requests on, they come in one message with the bot's advice. */
+const DIGEST_MIN = 3;
+/** Telegram's limit for the text under a picture. */
+const MAX_CAPTION = 1_024;
+/** The pinned home is written again at most this often. */
+const HOME_MS = 60_000;
+const MORNING_HOUR = 8;
+/** Copies listed in one go. */
+const MAX_SPARES = 10;
 const refresh = (data: string) => [{ text: 'Actualiser', callback_data: data }];
 const OUTDATED = "Cette demande n'est plus d'actualité.";
 
@@ -66,6 +84,17 @@ interface SentRequest {
   id: string;
   messageId: number;
   text: string;
+  isPhoto?: boolean;
+}
+
+/** The message that holds every request. Its id changes with its text, so an older button never accepts something unseen. */
+interface Digest {
+  id: string;
+  messageId: number;
+  text: string;
+  at: number;
+  /** Amount shown for each request, and whether the bot advised to accept it. */
+  rows: Record<string, { amount: number; isYes: boolean }>;
 }
 
 /** What was already reported about an account, so that each event is told once. */
@@ -75,6 +104,8 @@ interface Watch {
   lastPullAt?: number;
   /** Purchases chosen here whose sale was announced: a new listing at a lower price is not told again. */
   listedDeals?: string[];
+  /** The goal already announced as reached. */
+  goalDone?: string;
 }
 
 /** A mythic the player discovers gesture by gesture: the opening of its booster, or else the card alone. */
@@ -106,12 +137,21 @@ interface Saved {
   visits?: Record<string, Visit>;
   watch?: Record<string, Watch>;
   reveals?: Reveal[];
+  digest?: Digest;
+  /** Requests the player wants to see one by one. */
+  singles?: string[];
+  habits?: Record<string, Habit>;
+  /** The pinned message kept up to date, and the look it reports from. */
+  home?: { messageId: number; accountId: string; text: string; at: number; visit?: Visit };
+  morning?: { day: string; visit?: Visit; isOff?: boolean };
+  /** A pause with an end: only these accounts start again. */
+  nap?: { until: number; accountIds: string[] };
 }
 
 interface Update {
   update_id: number;
   message?: { date: number; text?: string; chat: { id: number; type: string } };
-  callback_query?: { id: string; data?: string; from: { id: number }; message?: { message_id: number } };
+  callback_query?: { id: string; data?: string; from: { id: number }; message?: { message_id: number; photo?: unknown[] } };
 }
 
 interface ApiReply<T> {
@@ -233,6 +273,11 @@ export class TelegramRemote {
   /** The ways offered by the last goal shown, until one is taken. */
   private goalRun: { id: string; accountId: string; card: CatalogCard; at: number; market: number | null; packBudget: number; paid?: string; free?: string } | null = null;
   private sale: { id: string; accountId: string; card: CatalogCard; options: Record<string, { price: number; hours: number }>; at: number } | null = null;
+  /** Spare copies waiting for "Mettre en vente", used once. */
+  private spares: { id: string; accountId: string; rows: Spare[]; at: number } | null = null;
+  private isFollowing = false;
+  /** Messages that show a picture, and the card on it: 0 when unknown. Their text is a caption. */
+  private readonly photos = new Map<number, number>();
   /** The last list of listings shown to be taken back. */
   private withdrawals: { id: string; accountId: string; rows: Withdrawal[]; isDone?: boolean } | null = null;
   private bargains: Bargains | null = null;
@@ -249,6 +294,7 @@ export class TelegramRemote {
   constructor(private readonly deps: TelegramDeps) {
     const saved = deps.readSaved();
     this.saved = saved && typeof saved === 'object' ? (saved as Saved) : {};
+    if (this.saved.home) this.shownVisits[this.saved.home.accountId] = this.saved.home.visit;
   }
 
   async start(): Promise<void> {
@@ -322,6 +368,7 @@ export class TelegramRemote {
     this.isSyncing = true;
     this.needsSync = false;
     try {
+      await this.endNap();
       await this.reportEvents();
       const sent = (this.saved.sent ??= {});
       const { pending, decided } = listApprovals(this.deps.getAccounts());
@@ -332,6 +379,11 @@ export class TelegramRemote {
         await this.close(slot, entry, status === 'accepted' ? 'Accepté sur le PC.' : status === 'refused' ? 'Refusé sur le PC.' : OUTDATED);
       }
       const secrets = new Set((this.saved.reveals || []).filter((r) => Date.now() - r.at < SECRET_MS).map((r) => r.characterId));
+      this.saved.singles = this.saved.singles?.filter((slot) => open.has(slot));
+      const grouped = new Set(await this.syncDigest(pending.filter((row) => {
+        const slot = slotOf(row);
+        return !sent[slot] && !this.answering.has(slot) && !secrets.has(Number(row.characterId)) && !this.saved.singles?.includes(slot);
+      })));
       let isFirst = true;
       // Oldest first, so that the newest request is the last message of the chat.
       for (const row of pending.reverse()) {
@@ -339,21 +391,23 @@ export class TelegramRemote {
         const slot = slotOf(row);
         const entry = sent[slot];
         const text = this.describe(row);
-        if (this.answering.has(slot) || entry?.text === text || (!entry && secrets.has(Number(row.characterId)))) continue;
+        if (grouped.has(slot) || this.answering.has(slot) || entry?.text === text || (!entry && secrets.has(Number(row.characterId)))) continue;
         if (entry) {
           await this.edit(entry, text, row);
         } else {
           if (!isFirst) await sleep(this.deps.sendGapMs ?? 1_100, signal);
           const id = randomText(6);
           // One sound for a whole batch.
-          const message = await this.send(text, { reply_markup: this.buttons(id, row), disable_notification: !isFirst });
+          const message = await this.sendCard(text, Number(row.characterId), { reply_markup: this.buttons(id, row), disable_notification: !isFirst });
           isFirst = false;
           if (signal.aborted) return;
-          sent[slot] = { id, messageId: message.message_id, text };
+          sent[slot] = { id, messageId: message.message_id, text, ...(message.isPhoto ? { isPhoto: true } : {}) };
         }
         this.save();
       }
       await this.sendReveals();
+      await this.sendMorning();
+      await this.refreshHome();
       this.setErrors({ send: null });
     } catch (err) {
       // Tried again after the next poll.
@@ -364,6 +418,190 @@ export class TelegramRemote {
       this.isSyncing = false;
       if (this.needsSync) void this.sync();
     }
+  }
+
+  /** Keeps the single message of the requests in line with them. Returns the requests it holds. */
+  private async syncDigest(rows: ApprovalRow[]): Promise<string[]> {
+    const slots = rows.map(slotOf);
+    if (this.isFollowing) return slots;
+    const old = this.saved.digest;
+    if (!rows.length || (!old && rows.length < DIGEST_MIN)) {
+      if (old) {
+        delete this.saved.digest;
+        this.save();
+        await this.show({ text: "Plus rien à valider ici : ces demandes ont reçu une réponse ou ne sont plus d'actualité." }, old.messageId).catch(() => {});
+      }
+      return [];
+    }
+    const advised = rows.map((row) => ({ row, advice: advise(row, this.deps.getPrice(Number(row.characterId))) }));
+    const id = randomText(6);
+    const reply = digestReply(id, advised, this.deps.getAccounts().length > 1);
+    if (old?.text === reply.text) return slots;
+    const isGrowing = !old || slots.some((slot) => !old.rows[slot]);
+    const digest: Digest = {
+      id, messageId: old?.messageId ?? 0, text: reply.text, at: isGrowing ? Date.now() : old.at,
+      rows: Object.fromEntries(advised.map(({ row, advice }) => [slotOf(row), { amount: row.amount, isYes: advice.isYes }]))
+    };
+    if (isGrowing) {
+      // New requests go to the bottom of the chat, with one sound an hour at most.
+      const isQuiet = old !== undefined && Date.now() - old.at < 60 * 60_000;
+      digest.messageId = (await this.send(reply.text, { reply_markup: { inline_keyboard: reply.buttons }, disable_notification: isQuiet })).message_id;
+      if (old) await this.remove(old.messageId);
+    } else {
+      try {
+        await this.show(reply, old.messageId);
+      } catch (err) {
+        if (!(err instanceof TelegramError) || err.code !== 400) throw err;
+        // Deleted by the player: sent again at the next look.
+        delete this.saved.digest;
+        this.save();
+        return slots;
+      }
+    }
+    this.saved.digest = digest;
+    this.save();
+    return slots;
+  }
+
+  /** f: the advised requests are accepted, the others come one by one. F: all of them do. */
+  private async settleDigest(isFollowed: boolean, id: string): Promise<string | void> {
+    const digest = this.saved.digest;
+    if (!digest || this.isFollowing) return DONE;
+    if (digest.id !== id) return 'La liste vient de changer : relis-la.';
+    if (!isFollowed) {
+      this.saved.singles = [...(this.saved.singles || []), ...Object.keys(digest.rows)];
+      delete this.saved.digest;
+      this.save();
+      await this.remove(digest.messageId);
+      void this.sync();
+      return;
+    }
+    this.isFollowing = true;
+    // May take a while: the other messages must not wait for it.
+    void this.follow(digest).catch((err) => console.warn('[KyaraPal] Demandes Telegram non traitées :', messageOf(err))).finally(() => {
+      this.isFollowing = false;
+      void this.sync();
+    });
+    return "C'est parti.";
+  }
+
+  private async follow(digest: Digest): Promise<void> {
+    const chosen = Object.entries(digest.rows).filter(([, r]) => r.isYes);
+    const failed: string[] = [];
+    let done = 0;
+    let habit: ApprovalRow | null = null;
+    await this.show({ text: `J'accepte ${plural(chosen.length, 'demande')}…` }, digest.messageId).catch(() => {});
+    for (const [slot, { amount }] of chosen) {
+      // Read again each time: an answer may have come from the PC meanwhile.
+      const row = listApprovals(this.deps.getAccounts()).pending.find((r) => slotOf(r) === slot);
+      if (!row) continue;
+      const failure = row.amount === amount ? await this.decide(row, true).catch(messageOf) : 'le montant a changé.';
+      if (failure) {
+        failed.push(`${row.name} : ${failure}`);
+        continue;
+      }
+      done += 1;
+      if (noteAnswer(this.saved.habits ??= {}, row, true)) habit = row;
+    }
+    const left = Object.values(digest.rows).some((r) => !r.isYes) || failed.length > 0;
+    this.saved.singles = [...(this.saved.singles || []), ...Object.keys(digest.rows)];
+    delete this.saved.digest;
+    this.save();
+    await this.show({
+      text: [
+        `${plural(done, 'demande acceptée', 'demandes acceptées')}. Les ventes se font au prochain passage du pilote.`,
+        failed.length ? `Pas fait :\n${failed.join('\n')}` : '',
+        left ? 'Les demandes restantes arrivent une par une.' : ''
+      ].filter(Boolean).join('\n\n')
+    }, digest.messageId).catch(() => {});
+    if (habit) await this.offerHabit(habit);
+  }
+
+  private decide(row: ApprovalRow, isYes: boolean): Promise<string | null> {
+    return this.deps.sendCommand(row.accountId, {
+      type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision: isYes ? 'accept' : 'refuse'
+    });
+  }
+
+  private async offerHabit(row: ApprovalRow): Promise<void> {
+    const key = habitKey(row);
+    await this.reply(habitReply(key, this.saved.habits![key], this.nameIfMany(row.accountId)));
+  }
+
+  /** L: the pilot stops asking for this kind of request. N: it goes on. U: it asks again. */
+  private async settleHabit(choice: string, key: string, threshold: number, messageId?: number): Promise<string | void> {
+    const snap = this.snap(key.split(':')[0]);
+    const habit = this.saved.habits?.[key];
+    if (!snap) return;
+    if (choice === 'U') {
+      this.deps.patchSettings(snap.account.id, habitUndo(key, threshold, snap.settings));
+      return this.reply({ text: "D'accord, le pilote te demandera à nouveau." }, messageId);
+    }
+    if (!habit || habit.yes <= 0) return DONE;
+    if (choice === 'N') {
+      snooze(habit);
+      this.save();
+      return this.reply({ text: "D'accord, je continue à te demander." }, messageId);
+    }
+    const { patch, undo, done } = habitPatch(key, habit, snap.settings);
+    delete this.saved.habits![key];
+    this.save();
+    this.deps.patchSettings(snap.account.id, patch);
+    return this.reply({ text: `${this.who(snap.account.id)}${done}`, buttons: [[{ text: 'Redemander à chaque fois', callback_data: undo }]] }, messageId);
+  }
+
+  /** Once a day, at the first look after 8: without a sound. */
+  private async sendMorning(): Promise<void> {
+    const now = new Date();
+    const day = now.toDateString();
+    const last = this.saved.morning;
+    const accounts = this.deps.getAccounts();
+    if (last?.isOff || last?.day === day || now.getHours() < MORNING_HOUR || !accounts.length) return;
+    if (last?.visit) {
+      const { text, buttons } = morningReply(accounts, last.visit);
+      await this.send(text, { reply_markup: { inline_keyboard: buttons }, disable_notification: true });
+    }
+    this.saved.morning = { day, visit: takeVisit(accounts) };
+    this.save();
+  }
+
+  /** Remembers the home shown last, pinned at the top of the chat, and drops the older one. */
+  private async keepHome(messageId: number, accountId: string, text: string): Promise<void> {
+    const old = this.saved.home;
+    this.saved.home = { messageId, accountId, text, at: Date.now(), visit: this.shownVisits[accountId] };
+    this.save();
+    if (old?.messageId === messageId) return;
+    if (old) await this.remove(old.messageId);
+    await this.call('pinChatMessage', { chat_id: this.saved.chatId, message_id: messageId, disable_notification: true }).catch(() => {});
+  }
+
+  private async refreshHome(): Promise<void> {
+    const home = this.saved.home;
+    if (!home || Date.now() - home.at < HOME_MS || !this.snap(home.accountId)) return;
+    const reply = this.home(home.accountId);
+    if (reply.text === home.text) return;
+    try {
+      await this.show(reply, home.messageId);
+      Object.assign(home, { text: reply.text, at: Date.now() });
+    } catch (err) {
+      if (!(err instanceof TelegramError) || err.code !== 400) throw err;
+      delete this.saved.home;
+    }
+    this.save();
+  }
+
+  private remove(messageId: number): Promise<unknown> {
+    return this.call('deleteMessage', { chat_id: this.saved.chatId, message_id: messageId }).catch(() => {});
+  }
+
+  private async endNap(): Promise<void> {
+    const nap = this.saved.nap;
+    if (!nap || Date.now() < nap.until) return;
+    delete this.saved.nap;
+    this.save();
+    const asleep = this.deps.getAccounts().filter((a) => nap.accountIds.includes(a.account.id) && !a.settings.masterEnabled);
+    for (const snap of asleep) this.deps.patchSettings(snap.account.id, { masterEnabled: true });
+    if (asleep.length) await this.send(`La pause est finie : ${asleep.length > 1 ? 'les pilotes ont repris' : 'le pilote a repris'}.`, { disable_notification: true });
   }
 
   /** One message outside any request, such as a price alert. Lost if Telegram cannot be reached. */
@@ -401,12 +639,13 @@ export class TelegramRemote {
       const told = (watch.listedDeals || []).filter((dealId) => invested.some((r) => r.id === dealId));
       for (const row of invested) {
         if (row.status !== 'listed' || told.includes(row.id)) continue;
-        await this.send(about(`${row.name} est en vente à ${chakra(row.price)}.\nAchetée ${chakra(row.paid)}, gain prévu ${row.gain > 0 ? '+' : ''}${chakra(row.gain)} après les frais.`));
+        await this.send(about(`${row.name} est en vente à ${chakra(row.price)}.\nAchetée ${chakra(row.paid)}, gain prévu ${row.gain > 0 ? '+' : ''}${chakra(row.gain)} après les frais.`), { disable_notification: true });
         told.push(row.id);
         watch.listedDeals = told;
         this.save();
       }
       if (watch.listedDeals) watch.listedDeals = told;
+      await this.reportGoal(snap, watch);
       const mythics = snap.bestPulls
         .filter((p) => p.rarity === 'M' && Number(p.pulledAt) > (watch.lastPullAt ?? now))
         .sort((a, b) => Number(a.pulledAt) - Number(b.pulledAt));
@@ -434,6 +673,33 @@ export class TelegramRemote {
       }
       if (JSON.stringify(watch) !== before) this.save();
     }
+  }
+
+  /** Tells once that a goal is reached. A card still face down is told after it was turned over. */
+  private async reportGoal(snap: AccountSnapshot, watch: Watch): Promise<void> {
+    const report = buildGoalReport(snap);
+    if (!report) {
+      delete watch.goalDone;
+      return;
+    }
+    const { goal } = report;
+    const label = goalLabel(goal);
+    const isCard = goal.kind === 'card';
+    if (!report.done || watch.goalDone === label || (isCard && this.hidesCard(snap, goal.characterId, watch))) return;
+    const text = [
+      `${this.who(snap.account.id)}Objectif atteint : ${isCard ? `${goal.name} est dans ta collection` : label.replace(/^./, (c) => c.toLowerCase())} !`,
+      "Les autres achats automatiques restent en pause tant que tu n'as pas choisi la suite."
+    ].join('\n');
+    const reply_markup = { inline_keyboard: [[{ text: 'Reprendre les autres achats', callback_data: `Z:${snap.account.id}`, style: 'primary' }]] };
+    await (isCard ? this.sendCard(text, goal.characterId, { reply_markup }) : this.send(text, { reply_markup }));
+    watch.goalDone = label;
+    this.save();
+  }
+
+  /** A mythic just pulled, whose surprise is kept until the player turns it over. */
+  private hidesCard(snap: AccountSnapshot, characterId: number, watch: Watch): boolean {
+    return Boolean(this.saved.reveals?.some((r) => r.characterId === characterId && Date.now() - r.at < SECRET_MS))
+      || snap.bestPulls.some((p) => p.rarity === 'M' && Number(p.characterId) === characterId && Number(p.pulledAt) > (watch.lastPullAt ?? 0));
   }
 
   /** Sends the mythics not sent yet: the sealed booster, or the card face down. */
@@ -568,7 +834,10 @@ export class TelegramRemote {
     const { message, callback_query: press } = update;
     // Anyone can write to a bot: only the player who paired it is obeyed.
     if (press) {
-      if (this.saved.chatId && press.from.id === this.saved.chatId) await this.press(press.id, press.data || '', press.message?.message_id);
+      if (!this.saved.chatId || press.from.id !== this.saved.chatId) return;
+      const shown = press.message;
+      if (shown?.photo && !this.photos.has(shown.message_id)) this.photos.set(shown.message_id, 0);
+      await this.press(press.id, press.data || '', shown?.message_id);
       return;
     }
     if (!message?.text || message.chat.type !== 'private') return;
@@ -587,13 +856,17 @@ export class TelegramRemote {
       return;
     }
     if (message.chat.id !== this.saved.chatId) return;
+    const phrase = command.startsWith('/') ? null : parsePhrase(text);
+    if (phrase) return this.obey(phrase, message.date);
     if (command === '/pause') {
+      delete this.saved.nap;
       this.deps.pauseAll();
       await this.reply(this.allPilots(false));
     } else if (command === '/lancer') {
       if (Date.now() / 1_000 - message.date > STALE_ORDER_SEC) {
         await this.send("Le PC était injoignable quand tu as envoyé /lancer. Rien n'a changé : renvoie-le si tu le veux toujours.");
       } else {
+        delete this.saved.nap;
         this.deps.resumeAll();
         await this.reply(this.allPilots(true));
       }
@@ -625,18 +898,155 @@ export class TelegramRemote {
     }
   }
 
+  /** An order in plain words. Whatever spends or sells opens the usual confirmation. */
+  private async obey(phrase: Phrase, sentAt: number): Promise<void> {
+    const accounts = this.deps.getAccounts();
+    if (phrase.kind === 'home') return this.view('e', 'Accueil : quel compte ?', (id) => this.showState(id));
+    if (phrase.kind === 'stop-goal') return this.view('Z', "Arrêter l'objectif de quel compte ?", async (id) => { await this.stopGoal(id); });
+    if (phrase.kind === 'pause-unclear') return this.reply({ text: "Je n'ai pas compris jusqu'à quand. Essaie : pause 2 heures, pause jusqu'à 18h, ou pause jusqu'à demain." });
+    if (phrase.kind === 'resume' || (phrase.kind === 'pause' && !phrase.until)) {
+      const text = phrase.kind === 'resume' ? '/lancer' : '/pause';
+      return this.handle({ update_id: 0, message: { date: sentAt, text, chat: { id: this.saved.chatId!, type: 'private' } } });
+    }
+    if (phrase.kind === 'pause') {
+      const awake = accounts.filter((a) => a.account.mode !== 'manual' && a.settings.masterEnabled).map((a) => a.account.id);
+      // A pause already running with an end keeps its accounts, with the new end.
+      const accountIds = [...new Set([...awake, ...(this.saved.nap?.accountIds || [])])];
+      if (!accountIds.length) return this.reply({ text: 'Aucun pilote ne tourne : rien à mettre en pause.' });
+      this.saved.nap = { until: phrase.until!, accountIds };
+      this.save();
+      for (const id of awake) this.deps.patchSettings(id, { masterEnabled: false });
+      const end = new Date(phrase.until!).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+      return this.reply({ text: `${accountIds.length > 1 ? 'Pilotes' : 'Pilote'} en pause jusqu'à ${end}.`, buttons: [[{ text: 'Reprendre maintenant', callback_data: 'g:1' }]] });
+    }
+    if (phrase.kind === 'sell-spares') {
+      const rest = phrase.rarities.join('');
+      if (accounts.length > 1) return this.reply(this.choose('Vendre les doublons de quel compte ?', 'D', `:${rest}`));
+      return this.offerSpares(accounts[0]?.account.id, rest);
+    }
+    const found = findCards(this.deps.getCatalog(), accounts, phrase.name);
+    if (!found.length) return this.reply({ text: `Aucune carte ne correspond à « ${phrase.name.slice(0, 40)} ». Essaie une partie du nom.` });
+    if (phrase.kind === 'sell') {
+      const isOwned = found.length === 1 && accounts.length === 1 && listCardAccounts(Number(found[0].id), accounts)[0].owned > 0;
+      if (isOwned) {
+        await this.quoteSale(accounts[0].account.id, found[0]);
+        return;
+      }
+      return this.reply(found.length === 1 ? this.describeCard(found[0]) : matchesReply(found));
+    }
+    if (found.length === 1) return this.askGoal(undefined, found[0], phrase.max || 0);
+    const { text, buttons = [] } = matchesReply(found);
+    return this.reply({ text, buttons: buttons.map((row, i) => row.map((b) => ({ ...b, callback_data: `Q::${found[i].id}:${phrase.max || 0}` }))) });
+  }
+
+  /** Without a price, the market and the boosters are compared first. */
+  private async askGoal(accountId: string | undefined, card: CatalogCard, max: number, messageId?: number): Promise<void> {
+    if (!accountId && this.deps.getAccounts().length > 1) return this.reply(this.choose(`${card.name} : pour quel compte ?`, 'Q', `:${card.id}:${max}`), messageId);
+    const snap = this.snap(accountId);
+    if (!snap) return;
+    const id = snap.account.id;
+    const characterId = Number(card.id);
+    if ((snap.ownedIds || []).some((owned) => Number(owned) === characterId)) {
+      return this.reply({ text: this.header(snap, `Tu as déjà ${card.name}.`), buttons: [[{ text: 'Voir la carte', callback_data: `C:${id}:${card.id}` }]], photo: characterId }, messageId);
+    }
+    const price = this.deps.getPrice(characterId);
+    const budget = max || price?.median || price?.lowest || 0;
+    if (!max && this.deps.cardGoal && !snap.needsLogin) {
+      await this.planGoal(id, card, messageId);
+      return;
+    }
+    if (!budget) return this.reply({ text: `Je ne connais pas le prix de ${card.name}. Écris ton maximum : obtiens ${card.name} sous 2000.` }, messageId);
+    const { goal } = snap.settings;
+    await this.reply({
+      text: this.header(snap, [
+        `Objectif : obtenir ${card.name}, ${RARITY[card.rarity] || card.rarity}, pour ${chakra(budget)} au plus ?`,
+        price?.median ? `Son prix habituel est ${chakra(price.median)}.` : '',
+        "Le pilote l'achète seul dès qu'elle est en vente à ce prix, sans toucher à ta réserve, et ouvre les boosters gratuits qui peuvent la donner. Les autres achats automatiques attendent, sauf les rachats à revendre.",
+        goal ? `Il remplace ton objectif actuel : ${goalLabel(goal).replace(/^./, (c) => c.toLowerCase())}.` : ''
+      ].filter(Boolean).join('\n')),
+      buttons: [[{ text: 'Annuler', callback_data: `C:${id}:${card.id}` }, { text: "C'est mon objectif", callback_data: `V:${id}:${card.id}:${budget}`, style: 'success' }]],
+      photo: characterId
+    }, messageId);
+  }
+
+  private async setGoal(accountId: string, card: CatalogCard, budget: number, messageId?: number): Promise<void> {
+    const snap = this.deps.getAccounts().find((a) => a.account.id === accountId);
+    if (!snap || !Number.isInteger(budget) || budget <= 0) return;
+    this.deps.patchSettings(accountId, { goal: { kind: 'card', characterId: Number(card.id), name: card.name, budget } });
+    const isOff = !snap.settings.masterEnabled;
+    await this.reply({
+      text: `${this.who(accountId)}Objectif noté : ${card.name}, ${chakra(budget)} au plus. Je te préviens dès que tu l'as.${isOff ? "\nLe pilote est en pause : lance-le pour qu'il la cherche." : ''}`,
+      buttons: [[{ text: "Arrêter l'objectif", callback_data: `Z:${accountId}` }, ...(isOff ? [{ text: 'Lancer le pilote', callback_data: `G:${accountId}:1` }] : [])]]
+    }, messageId);
+  }
+
+  private async stopGoal(accountId: string, messageId?: number): Promise<string | void> {
+    const snap = this.snap(accountId);
+    if (!snap) return;
+    if (!snap.settings.goal) {
+      if (messageId) return DONE;
+      return this.reply({ text: this.header(snap, 'Aucun objectif en cours. Écris par exemple : obtiens gojo sous 2000.') });
+    }
+    this.deps.patchSettings(snap.account.id, { goal: null });
+    await this.reply({ text: `${this.who(snap.account.id)}Objectif arrêté. Les autres achats automatiques reprennent selon tes réglages.` }, messageId);
+  }
+
+  /** `rest`: letters of the rarities wanted, or `g` for the copies that bring the goal closer. */
+  private async offerSpares(accountId: string | undefined, rest: string, messageId?: number): Promise<void> {
+    const snap = this.snap(accountId);
+    if (!snap) return;
+    const all = rest === 'g' ? goalSpares(snap) : listSpares(snap, rest.split(''));
+    const rows = all.slice(0, MAX_SPARES);
+    if (!rows.length) return this.reply({ text: this.header(snap, 'Aucun doublon à vendre : les cartes protégées, en vente ou sans prix connu sont laissées de côté.') }, messageId);
+    this.spares = { id: randomText(6), accountId: snap.account.id, rows, at: Date.now() };
+    const net = rows.reduce((sum, r) => sum + computeNetProceeds(r.price), 0);
+    await this.reply({
+      text: this.header(snap, [
+        `Mettre en vente ${plural(rows.length, 'doublon')} ?${all.length > rows.length ? ` Ce sont les ${rows.length} plus chers sur ${all.length}.` : ''}`,
+        rows.map((r) => `• ${r.name}, ${RARITY[r.rarity] || r.rarity} : ${chakra(r.price)}`).join('\n'),
+        `Tu recevras ${chakra(net)} si tout part, frais déduits. Un exemplaire de chaque, tu gardes le tien.`
+      ].join('\n\n')),
+      buttons: [[{ text: 'Annuler', callback_data: `e:${snap.account.id}` }, { text: 'Mettre en vente', callback_data: `m:${this.spares.id}`, style: 'success' }]]
+    }, messageId);
+  }
+
+  private async sellSpares(id: string, messageId?: number): Promise<string | void> {
+    const spares = this.spares?.id === id ? this.spares : null;
+    if (!spares) return DONE;
+    this.spares = null;
+    if (Date.now() - spares.at > CONFIRM_MS) return this.reply({ text: "Trop tard pour confirmer : rien n'a été mis en vente, les prix ont pu changer." }, messageId);
+    const who = this.who(spares.accountId);
+    await this.reply({ text: `${who}Mise en vente de ${plural(spares.rows.length, 'doublon')}…` }, messageId).catch(() => {});
+    // May take a while: the other messages must not wait for it.
+    void (async () => {
+      const failed: string[] = [];
+      for (const { characterId, name, price } of spares.rows) {
+        const failure = await this.deps.sendCommand(spares.accountId, { type: 'km:cmd:single-sell', characterId, price, durationHours: 48 }).catch(messageOf);
+        if (failure) failed.push(`${name} : ${failure}`);
+      }
+      await this.reply({
+        text: [
+          `${who}${plural(spares.rows.length - failed.length, 'carte mise', 'cartes mises')} en vente.`,
+          failed.length ? `Pas fait :\n${failed.join('\n')}` : ''
+        ].filter(Boolean).join('\n\n'),
+        buttons: [[{ text: 'Voir mes ventes', callback_data: `u:${spares.accountId}` }]]
+      }, messageId);
+    })().catch((err) => console.warn('[KyaraPal] Ventes Telegram non terminées :', messageOf(err)));
+  }
+
   /** Sends the waiting requests again at the bottom of the chat, and removes their older messages. */
   private async resendRequests(): Promise<void> {
     if (!listApprovals(this.deps.getAccounts()).pending.length) {
       await this.send('Aucune demande en attente.');
       return;
     }
-    const old = Object.values(this.saved.sent || {});
+    if (this.isFollowing) return;
+    const old = [...Object.values(this.saved.sent || {}), ...(this.saved.digest ? [this.saved.digest] : [])];
     this.saved.sent = {};
+    delete this.saved.digest;
+    delete this.saved.singles;
     this.save();
-    for (const entry of old) {
-      await this.call('deleteMessage', { chat_id: this.saved.chatId, message_id: entry.messageId }).catch(() => {});
-    }
+    for (const entry of old) await this.remove(entry.messageId);
     await this.sync();
   }
 
@@ -691,9 +1101,10 @@ export class TelegramRemote {
     if (!snap) return;
     const visits = this.saved.visits ??= {};
     this.shownVisits[snap.account.id] = visits[snap.account.id] ?? this.saved.visit;
-    await this.reply(this.home(snap.account.id), messageId);
+    const reply = this.home(snap.account.id);
+    const shownId = await this.show(reply, messageId);
     visits[snap.account.id] = takeVisit([snap]);
-    this.save();
+    await this.keepHome(shownId, snap.account.id, reply.text);
   }
 
   /**
@@ -710,8 +1121,10 @@ export class TelegramRemote {
     return {
       text: stateReply([shown], this.shownVisits[id]),
       buttons: [
-        ...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd' }]] : []),
+        ...(waiting ? [[{ text: `Voir ${waiting > 1 ? `les ${waiting} demandes` : 'la demande'}`, callback_data: 'd', style: 'primary' as const }]] : []),
         ...(snap.account.mode === 'manual' ? [] : [[{ text: isOn ? 'Mettre le pilote en pause' : 'Lancer le pilote', callback_data: `G:${id}:${isOn ? 0 : 1}` }]]),
+        ...(goalSpares(shown).length ? [[{ text: 'Vendre ces doublons', callback_data: `D:${id}:g` }]] : []),
+        ...(snap.settings.goal ? [[{ text: "Arrêter l'objectif", callback_data: `Z:${id}` }]] : []),
         ...(this.deps.chakraTransfer && this.deps.getAccounts().length > 1 ? [[{ text: 'Envoyer du chakra à un autre compte', callback_data: `K:${id}` }]] : []),
         ...this.switchRow('e', id),
         refresh(`e:${id}`)
@@ -772,7 +1185,7 @@ export class TelegramRemote {
         `Kyara n'a pas de don de chakra seul : ${to.account.name} cède en échange un doublon, ${card.name} (${RARITY[card.rarity] || card.rarity}).`,
         `Compté dans le plafond Kyara des dons, il restera ${chakra(quota - amount)} sur 48 h.`
       ].join('\n'),
-      buttons: [[{ text: 'Annuler', callback_data: `e:${from.account.id}` }, { text: 'Envoyer', callback_data: `J:${this.transfer.id}` }]]
+      buttons: [[{ text: 'Annuler', callback_data: `e:${from.account.id}` }, { style: 'success', text: 'Envoyer', callback_data: `J:${this.transfer.id}` }]]
     };
   }
 
@@ -798,7 +1211,7 @@ export class TelegramRemote {
     if (!snap || !this.deps.cardGoal) return;
     const id = snap.account.id;
     const back = [{ text: 'Voir la carte', callback_data: `C:${id}:${card.id}` }];
-    await this.reply({ text: `${card.name} : je compare le marché et les boosters…` }, messageId).catch(() => {});
+    messageId = await this.wait(`${card.name} : je compare le marché et les boosters…`, messageId);
     let goal: CardGoal;
     try {
       goal = await this.deps.cardGoal.read(id, Number(card.id), Math.max(1, Number(snap.dashboard?.me?.chakra) || 1));
@@ -817,7 +1230,9 @@ export class TelegramRemote {
     if (free) buttons.push([{ text: `Ouvrir ${free.name} avec mes packs gratuits`, callback_data: `B:${runId}:f` }]);
     // The cheapest way first.
     if (goal.plan.best === 'packs' && market !== null) buttons.push(buttons.shift()!);
-    await this.reply({ text: this.header(snap, goalReply(goal, card.rarity, packBudget)), buttons: [...buttons, back] }, messageId);
+    const target = goal.listing?.price ?? this.deps.getPrice(Number(card.id))?.median;
+    const aim = target && !goal.isOwned ? [[{ text: `En faire mon objectif, ${chakra(target)} au plus`, callback_data: `Q:${id}:${card.id}:${target}` }]] : [];
+    await this.reply({ text: this.header(snap, goalReply(goal, card.rarity, packBudget)), buttons: [...buttons, ...aim, back] }, messageId);
   }
 
   /** Takes the way pressed, once. Opening boosters may take minutes: nothing waits for it. */
@@ -898,8 +1313,7 @@ export class TelegramRemote {
       return;
     }
 
-    const messageId = pickedId ?? (await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text: 'Je regarde les prix…' })).message_id;
-    if (pickedId) await this.reply({ text: 'Je regarde les prix…' }, pickedId);
+    const messageId = await this.wait('Je regarde les prix…', pickedId);
     const prices = new Map<number, number | null>();
     for (const card of cards) {
       const known = this.deps.getPrice(Number(card.id));
@@ -989,18 +1403,66 @@ export class TelegramRemote {
     if (!snap) return { text: 'Compte introuvable.' };
     const reply = cardReply(card, [snap], this.deps.getPrice(Number(card.id)));
     const goal = this.deps.cardGoal && !snap.needsLogin ? [[{ text: 'Obtenir cette carte au moins cher', callback_data: `O:${snap.account.id}:${card.id}` }]] : [];
-    return { text: reply.text, buttons: [...(reply.buttons || []), ...goal, ...this.switchRow('C', snap.account.id, `:${card.id}`)] };
+    return { ...reply, buttons: [...(reply.buttons || []), ...goal, ...this.switchRow('C', snap.account.id, `:${card.id}`)] };
   }
 
   /** Shows the reply in place of the message pressed, or as a new message. */
-  private async reply({ text, buttons = [] }: Reply, messageId?: number): Promise<void> {
+  private async reply(reply: Reply, messageId?: number): Promise<void> {
+    await this.show(reply, messageId);
+  }
+
+  /** Same, and returns the message that shows it: a new one when the text is too long to go under a picture. */
+  private async show({ text, buttons = [], photo }: Reply, messageId?: number): Promise<number> {
     const reply_markup = { inline_keyboard: buttons };
-    if (messageId) {
-      await this.call('editMessageText', { chat_id: this.saved.chatId, message_id: messageId, text, reply_markup }).catch((err) => {
-        // Refreshed while nothing changed.
-        if (!(err instanceof TelegramError && err.code === 400 && err.message.includes('not modified'))) throw err;
-      });
-    } else await this.send(text, buttons.length ? { reply_markup } : {});
+    if (!messageId) {
+      const extra = buttons.length ? { reply_markup } : {};
+      return (photo ? await this.sendCard(text, photo, extra) : await this.send(text, extra)).message_id;
+    }
+    const target = { chat_id: this.saved.chatId, message_id: messageId, reply_markup };
+    const bytes = photo && this.photos.get(messageId) !== photo && text.length <= MAX_CAPTION ? await this.picture(photo) : null;
+    try {
+      if (bytes) {
+        await this.call('editMessageMedia', { ...target, media: { type: 'photo', media: 'attach://photo', caption: text } }, { media: { type: 'photo', bytes, about: {} } });
+        this.photos.set(messageId, photo!);
+      } else if (!this.photos.has(messageId)) await this.call('editMessageText', { ...target, text: text.slice(0, 4_000) });
+      else if (text.length <= MAX_CAPTION) await this.call('editMessageCaption', { ...target, caption: text });
+      else {
+        const sent = await this.send(text, { reply_markup });
+        await this.remove(messageId);
+        return sent.message_id;
+      }
+    } catch (err) {
+      // Refreshed while nothing changed.
+      if (!(err instanceof TelegramError && err.code === 400 && err.message.includes('not modified'))) throw err;
+    }
+    return messageId;
+  }
+
+  /** Something to read while the answer is prepared, in the message it will replace. */
+  private async wait(text: string, messageId?: number): Promise<number> {
+    if (!messageId) return (await this.call<{ message_id: number }>('sendMessage', { chat_id: this.saved.chatId, text })).message_id;
+    await this.reply({ text }, messageId).catch(() => {});
+    return messageId;
+  }
+
+  private picture(characterId: number): Promise<Uint8Array<ArrayBuffer> | null> {
+    return this.deps.drawCard(characterId, TURNS.length).catch(() => null);
+  }
+
+  /** A message with the card's picture, or the text alone when it cannot be had. */
+  private async sendCard(text: string, characterId: number, extra: Record<string, unknown>): Promise<{ message_id: number; isPhoto?: boolean }> {
+    const bytes = text.length <= MAX_CAPTION ? await this.picture(characterId) : null;
+    if (!bytes) return this.send(text, extra);
+    try {
+      const params = { chat_id: this.saved.chatId, caption: text, reply_markup: KEYBOARD, ...extra };
+      const { message_id } = await this.call<{ message_id: number }>('sendPhoto', params, { media: { type: 'photo', bytes, about: {} } });
+      this.photos.set(message_id, characterId);
+      return { message_id, isPhoto: true };
+    } catch (err) {
+      // Only when Telegram refuses the picture: after a lost connection the message may have arrived.
+      if (!(err instanceof TelegramError) || err.code !== 400) throw err;
+      return this.send(text, extra);
+    }
   }
 
   /** Stops the spinner of the button, with a short note when the tap changed nothing. Failing here changes nothing to the answer itself. */
@@ -1024,6 +1486,22 @@ export class TelegramRemote {
   /** Resolves to the note shown on top of the chat, if any. */
   private async onPress(data: string, messageId?: number): Promise<string | void> {
     const [choice, ...args] = data.split(':');
+    // Another screen takes the place of the home: it must not be written over.
+    if (messageId && messageId === this.saved.home?.messageId && !['e', 'G', 'd'].includes(choice)) delete this.saved.home;
+    if (choice === 'f' || choice === 'F') return this.settleDigest(choice === 'f', args[0]);
+    if (choice === 'L' || choice === 'N' || choice === 'U') return this.settleHabit(choice, args.slice(0, 3).join(':'), Number(args[3]) || 0, messageId);
+    if (choice === 'D') return this.offerSpares(args[0], args[1] || '', messageId);
+    if (choice === 'm') return this.sellSpares(args[0], messageId);
+    if (choice === 'Z') return this.stopGoal(args[0], messageId);
+    if (choice === 'M') {
+      const isOn = args[0] === '1';
+      this.saved.morning = isOn ? { day: new Date().toDateString(), visit: takeVisit(this.deps.getAccounts()) } : { day: '', isOff: true };
+      this.save();
+      return this.reply({
+        text: isOn ? 'Tu recevras ton résumé chaque matin, sans sonnerie.' : 'Tu ne recevras plus le résumé du matin.',
+        buttons: [[{ text: isOn ? 'Ne plus recevoir ce résumé' : 'Le recevoir à nouveau', callback_data: `M:${isOn ? 0 : 1}` }]]
+      }, messageId);
+    }
     if (choice === 'a' || choice === 'r') return this.answer(choice, args[0], args[1]);
     if (choice === 'y' || choice === 'n') return this.settleSale(choice === 'y', args[0], args[1] || 'b', messageId);
     if (choice === 'w' || choice === 'k' || choice === 'l') return this.withdraw(choice, args[0], Number(args[1]), messageId);
@@ -1059,6 +1537,7 @@ export class TelegramRemote {
     if (choice === 'R') return this.reply(this.tradingSettings(args[0]), messageId);
     if (choice === 'g') {
       const isOn = args[0] === '1';
+      delete this.saved.nap;
       if (isOn) this.deps.resumeAll();
       else this.deps.pauseAll();
       await this.reply(this.allPilots(isOn), messageId);
@@ -1093,6 +1572,8 @@ export class TelegramRemote {
     const card = this.deps.getCatalog().find((c) => Number(c.id) === Number(cardId));
     if (!card) return 'Carte introuvable.';
     if (choice === 'q') return this.quoteSale(accountId, card, messageId);
+    if (choice === 'Q') return this.askGoal(args[0] || undefined, card, Number(value) || 0, messageId);
+    if (choice === 'V') return this.setGoal(accountId, card, Number(value), messageId);
     if (choice === 'O') return this.planGoal(accountId, card, messageId);
     if (choice === 's') return this.askSale(accountId, card, Number(value), messageId);
     if (choice === 'p') return this.protect(accountId, card, value === '1', messageId);
@@ -1205,7 +1686,7 @@ export class TelegramRemote {
         `${tag(account.name, accounts.length > 1)}Mettre ${card.name} en vente à ${chakra(price)} ?`,
         `Tu recevras ${chakra(computeNetProceeds(price))} une fois les frais déduits. L'annonce dure 12 heures.`
       ].filter(Boolean).join('\n'),
-      buttons: [[{ text: 'Annuler', callback_data: `n:${id}` }, { text: 'Mettre en vente', callback_data: `y:${id}` }]]
+      buttons: [[{ text: 'Annuler', callback_data: `n:${id}` }, { style: 'success', text: 'Mettre en vente', callback_data: `y:${id}` }]]
     }, messageId);
   }
 
@@ -1214,7 +1695,7 @@ export class TelegramRemote {
     const accounts = this.deps.getAccounts();
     const row = listCardAccounts(Number(card.id), accounts).find((r) => r.accountId === accountId);
     if (!row) return;
-    await this.reply({ text: `Je regarde le marché pour ${card.name}…` }, messageId).catch(() => {});
+    messageId = await this.wait(`Je regarde le marché pour ${card.name}…`, messageId);
     let quote: SaleQuote;
     try {
       quote = await this.deps.quoteSale(accountId, Number(card.id));
@@ -1237,7 +1718,7 @@ export class TelegramRemote {
         options.q ? line('Vente rapide', options.q) : ''
       ].filter((l, i) => l || i === 3).join('\n'),
       buttons: [
-        [{ text: `Meilleur prix, ${chakra(options.b.price)}`, callback_data: `y:${id}:b` }],
+        [{ style: 'success', text: `Meilleur prix, ${chakra(options.b.price)}`, callback_data: `y:${id}:b` }],
         ...(options.q ? [[{ text: `Vente rapide, ${chakra(options.q.price)}`, callback_data: `y:${id}:q` }]] : []),
         [{ text: 'Annuler', callback_data: `n:${id}` }]
       ]
@@ -1289,16 +1770,19 @@ export class TelegramRemote {
       entry.text = request;
       // The button carries the amount the player saw: another one is never accepted unseen.
       const failure = String(row.amount) === amount
-        ? await this.deps.sendCommand(row.accountId, {
-            type: 'km:cmd:decide-approval', kind: row.kind, characterId: row.characterId, amount: row.amount, decision: choice === 'a' ? 'accept' : 'refuse'
-          })
+        ? await this.decide(row, choice === 'a')
         : 'le montant vient de changer, vérifie-le.';
       if (failure) {
         await this.edit(entry, `${request}\n\nPas fait : ${failure}`, row);
         // The next sync compares the request alone, and so leaves the reason on screen.
         entry.text = request;
         this.save();
-      } else await this.close(slot, entry, choice === 'r' ? 'Refusé.' : row.kind === 'buy' ? 'Accepté, carte achetée.' : 'Accepté. Le pilote le fait à son prochain passage.');
+      } else {
+        await this.close(slot, entry, choice === 'r' ? 'Refusé.' : row.kind === 'buy' ? 'Accepté, carte achetée.' : 'Accepté. Le pilote le fait à son prochain passage.');
+        const isTime = noteAnswer(this.saved.habits ??= {}, row, choice === 'a');
+        this.save();
+        if (isTime) await this.offerHabit(row);
+      }
     } finally {
       this.answering.delete(slot);
     }
@@ -1327,8 +1811,8 @@ export class TelegramRemote {
   private buttons(id: string, row: ApprovalRow) {
     return {
       inline_keyboard: [[
-        { text: 'Refuser', callback_data: `r:${id}:${row.amount}` },
-        { text: 'Accepter', callback_data: `a:${id}:${row.amount}` }
+        { style: 'danger', text: 'Refuser', callback_data: `r:${id}:${row.amount}` },
+        { style: 'success', text: 'Accepter', callback_data: `a:${id}:${row.amount}` }
       ]]
     };
   }
@@ -1340,10 +1824,10 @@ export class TelegramRemote {
   /** Without a row, the buttons go away. */
   private async edit(entry: SentRequest, text: string, row?: ApprovalRow): Promise<void> {
     try {
-      await this.call('editMessageText', {
+      await this.call(entry.isPhoto ? 'editMessageCaption' : 'editMessageText', {
         chat_id: this.saved.chatId,
         message_id: entry.messageId,
-        text,
+        ...(entry.isPhoto ? { caption: text } : { text }),
         reply_markup: row ? this.buttons(entry.id, row) : { inline_keyboard: [] }
       });
     } catch (err) {

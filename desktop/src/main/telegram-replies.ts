@@ -1,4 +1,4 @@
-import { normalizeSettings } from '../../../src/types/settings';
+import { isSavingGoal, normalizeSettings } from '../../../src/types/settings';
 import { computeListingFee, computeNetProceeds } from '../../../src/lib/analytics/fees';
 import type { CardPrices } from '../../../src/types/messages';
 import { chakra, num, plural } from '../shared/format';
@@ -7,6 +7,7 @@ import type { MarketDeal } from '../../../src/types/kyara';
 import type { CardGoal, PackRoute } from '../../../src/lib/analytics/card-goal';
 import { isHalfPrice } from '../../../src/lib/analytics/trading';
 import { listApprovals } from '../renderer/approvals-report';
+import { buildGoalReport, goalLabel } from '../renderer/goals-report';
 import { attentionItems } from '../renderer/attention';
 import { awayFigures, awayGain, buildAwayReport, sinceLabel, type Visit } from '../renderer/away-report';
 import { cardStateLabel, listCardAccounts } from '../renderer/card-report';
@@ -16,11 +17,15 @@ import { extractAccountMetrics } from '../renderer/dashboard-metrics';
 export interface Button {
   text: string;
   callback_data: string;
+  /** Colour of the button: green, red or blue. Older Telegram apps ignore it. */
+  style?: 'success' | 'danger' | 'primary';
 }
 export interface Reply {
   text: string;
   /** One row per line. */
   buttons?: Button[][];
+  /** The card whose picture goes with the text. */
+  photo?: number;
 }
 export interface CardPrice {
   median: number | null;
@@ -52,6 +57,7 @@ export function stateReply(accounts: AccountSnapshot[], visit?: Visit): string {
   const report = visit && buildAwayReport(accounts, visit);
   return [
     lines.join('\n'),
+    ...accounts.map(goalLine),
     problems.length ? `À regarder :\n${problems.join('\n')}` : '',
     waiting ? `${plural(waiting, 'demande attend', 'demandes attendent')} ta réponse.` : '',
     report
@@ -62,6 +68,65 @@ export function stateReply(accounts: AccountSnapshot[], visit?: Visit): string {
         ].join('\n')
       : ''
   ].filter(Boolean).join('\n\n');
+}
+
+/** Where the goal stands, and what selling spare copies would change. Empty without a goal, or once reached. */
+export function goalLine(snap: AccountSnapshot): string {
+  const report = buildGoalReport(snap);
+  if (!report || report.done) return '';
+  const name = goalLabel(report.goal).replace(/^./, (c) => c.toLowerCase());
+  if (!report.ready) return `Objectif : ${name}.`;
+  const when = report.days === null ? 'aucun gain depuis 24 h pour estimer la date' : report.days === 0 ? 'le chakra est prêt' : `environ ${plural(report.days, 'jour')}`;
+  const spares = goalSpares(snap);
+  const won = spares.reduce((sum, s) => sum + computeNetProceeds(s.price), 0);
+  const days = report.days && report.perDay > 0 ? Math.min(report.days, Math.round(won / report.perDay)) : 0;
+  return [
+    `Objectif : ${name}, ${Math.floor(report.pct)} %, ${when}.`,
+    spares.length ? `Vendre ${plural(spares.length, 'doublon')} (${spares.map((s) => s.name).join(', ')}) rapporterait ${chakra(won)}${days ? `, soit ${plural(days, 'jour')} de gagné${days > 1 ? 's' : ''}` : ''}.` : ''
+  ].filter(Boolean).join('\n');
+}
+
+export interface Spare {
+  characterId: number;
+  name: string;
+  rarity: string;
+  price: number;
+}
+
+/** Spare copies that can be listed now at a known price, dearest first. Protected cards and waiting requests are left out. */
+export function listSpares(snap: AccountSnapshot, rarities: string[] = []): Spare[] {
+  const held = new Set([...snap.pinnedCards.map(Number), ...listApprovals([snap]).pending.map((r) => r.characterId)]);
+  return (snap.dashboard?.duplicates || []).flatMap((d) => {
+    const price = Number(d?.prices?.recommended) || 0;
+    if (!(Number(d?.spare) > 0) || !price || d?.pinned || held.has(Number(d?.characterId)) || (rarities.length && !rarities.includes(String(d?.rarity)))) return [];
+    return [{ characterId: Number(d!.characterId), name: String(d!.name), rarity: String(d!.rarity), price }];
+  }).sort((a, b) => b.price - a.price);
+}
+
+/** At most three copies whose sale brings the goal closer. Nothing when the pilot already sells them itself. */
+export function goalSpares(snap: AccountSnapshot): Spare[] {
+  const report = buildGoalReport(snap);
+  if (!report?.short || report.done) return [];
+  const s = normalizeSettings(snap.settings);
+  return s.autoSellEnabled && s.masterEnabled ? [] : listSpares(snap).slice(0, 3);
+}
+
+/** What happened since the last morning, one part per account that has something to tell. */
+export function morningReply(accounts: AccountSnapshot[], visit: Visit): Reply {
+  const parts = accounts.map((snap) => {
+    const report = buildAwayReport([snap], visit);
+    const lines = [...(report.gained || report.spent ? [awayGain(report)] : []), ...awayFigures(report), goalLine(snap)].filter(Boolean);
+    return lines.length ? [accounts.length > 1 ? `[${snap.account.name}]` : '', ...lines].filter(Boolean).join('\n') : '';
+  }).filter(Boolean);
+  const waiting = listApprovals(accounts).pending.length;
+  return {
+    text: [
+      `Ton résumé, depuis ${sinceLabel(visit.at)} :`,
+      ...(parts.length ? parts : ['Rien de nouveau.']),
+      waiting ? `${plural(waiting, 'demande attend', 'demandes attendent')} ta réponse.` : ''
+    ].filter(Boolean).join('\n\n'),
+    buttons: [[{ text: 'Ne plus recevoir ce résumé', callback_data: 'M:0' }]]
+  };
 }
 
 function timeLeft(endsAt: string | null | undefined, now: number): string {
@@ -113,7 +178,7 @@ export function tradingReply(accounts: AccountSnapshot[], now = Date.now()): Rep
       const isAny = s.autoMarketEnabled || s.tradingEnabled;
       const today = tradingDay(snap, now);
       const blocked = !s.masterEnabled ? 'Pilote en pause : aucun trade pour le moment.'
-        : s.goal && s.goal.kind !== 'chakra' ? 'En attente de la fin de ton objectif.'
+        : s.goal && !isSavingGoal(s.goal) ? 'En attente de la fin de ton objectif.'
         : s.dryRun ? 'Simulation active : aucun vrai trade.' : '';
       return [
         [
@@ -282,7 +347,7 @@ export function cardReply(card: CatalogCard, accounts: AccountSnapshot[], price:
     const line: Button[] = [];
     // The last copy too: the price is asked to the market once tapped.
     if (row.owned > row.listed.length && !row.isPinned && !row.isSimulating) {
-      line.push({ text: `Vendre${on}`, callback_data: `q:${row.accountId}:${characterId}` });
+      line.push({ style: 'primary', text: `Vendre${on}`, callback_data: `q:${row.accountId}:${characterId}` });
     }
     if (row.owned > 0 || row.isPinned) {
       line.push({ text: `${row.isPinned ? 'Ne plus protéger' : 'Protéger'}${on}`, callback_data: `p:${row.accountId}:${characterId}:${row.isPinned ? 0 : 1}` });
@@ -298,7 +363,8 @@ export function cardReply(card: CatalogCard, accounts: AccountSnapshot[], price:
       '',
       ...rows.map((row) => `${row.accountName} : ${cardStateLabel(row)}`)
     ].join('\n'),
-    buttons
+    buttons,
+    photo: characterId
   };
 }
 

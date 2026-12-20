@@ -47,3 +47,10 @@ describe('buildGoalReport', () => {
     expect([null, 0, 1, 400].map((d) => etaLabel(d, now))).toEqual(['Date inconnue', 'Dès maintenant', "D'ici demain", "Dans plus d'un an"]);
   });
 });
+
+it('follows one card until it is in the collection', () => {
+  const goal: Goal = { kind: 'card', characterId: 9, name: 'Gojo', budget: 1_000 };
+  const snap = account(goal, 700, { earned: 100 });
+  expect(buildGoalReport(snap, now)).toMatchObject({ done: false, have: 500, pct: 50, days: 5 });
+  expect(buildGoalReport({ ...snap, ownedIds: [9] }, now)).toMatchObject({ done: true, pct: 100 });
+});

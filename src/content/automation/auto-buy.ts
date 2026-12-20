@@ -10,7 +10,7 @@ import { isInterrupted } from '../safety';
 import { loadFlips, loadLoneSales } from './flips';
 import { isTradeResting, pickRiskyTrades, restTrade, sellThenBuy } from './trade';
 import { computeNetProceeds, computeSpareCopies, isResaleBlocked } from '../../lib/analytics/fees';
-import { buyGoalSeries } from './goal';
+import { buyGoalCard, buyGoalSeries } from './goal';
 import { notifyDesktop } from '../utils';
 import { getLastScannedListingsCount, scanMarketDealsInternal, type RawListing, type WishlistEntry } from '../scanner';
 import { evaluateDeal } from '../../lib/analytics/deals';
@@ -150,6 +150,10 @@ export async function executeAutoBuy(
   const s = state.currentSettings;
   if (s.goal?.kind === 'series') {
     return { boughtCount: await buyGoalSeries(s.goal.series, Boolean(options.manual)), dealsFound: 0 };
+  }
+  if (s.goal?.kind === 'card') {
+    const boughtCount = await buyGoalCard(s.goal, Boolean(options.manual));
+    if (boughtCount || !isMarketBuyEnabled({ ...s, goal: null })) return { boughtCount, dealsFound: 0 };
   }
   if (!isMarketBuyEnabled(s) && !options.manual) {
     return { boughtCount: 0, dealsFound: 0 };

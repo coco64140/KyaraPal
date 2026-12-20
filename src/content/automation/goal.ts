@@ -1,3 +1,4 @@
+import type { Goal } from '../../types/settings';
 import { runtimeCache } from '../cache';
 import { executeBatchMissingBuy } from './batch-buy';
 
@@ -5,6 +6,7 @@ import { executeBatchMissingBuy } from './batch-buy';
 const CARDS_PER_SCAN = 15;
 const SCAN_GAP_MS = 5 * 60_000;
 let last = { series: '', at: 0, next: 0 };
+let lastCard = { id: 0, at: 0 };
 
 /** Cards of a series that are not owned yet, or null while the catalog or the collection is unknown. */
 export function missingInSeries(series: string): number[] | null {
@@ -25,5 +27,14 @@ export async function buyGoalSeries(series: string, manual: boolean): Promise<nu
   last = { series, at: Date.now(), next: start + CARDS_PER_SCAN };
   // shortcut: batch purchases stop at 5000 chakra a card, raise clampParams if dearer ones must be automatic.
   const res = await executeBatchMissingBuy({ rarity: 'RENAISSANCE', characterIds, qty: characterIds.length, maxUnitPrice: 5000, goalSeries: series });
+  return res.boughtCount;
+}
+
+/** Buys the card of the goal as soon as it is on sale within the player's price. */
+export async function buyGoalCard(goal: Extract<Goal, { kind: 'card' }>, manual: boolean): Promise<number> {
+  if (runtimeCache.ownedIds?.has(goal.characterId)) return 0;
+  if (!manual && lastCard.id === goal.characterId && Date.now() - lastCard.at < SCAN_GAP_MS) return 0;
+  lastCard = { id: goal.characterId, at: Date.now() };
+  const res = await executeBatchMissingBuy({ rarity: 'RENAISSANCE', characterIds: [goal.characterId], qty: 1, maxUnitPrice: goal.budget, goalCard: goal.name });
   return res.boughtCount;
 }

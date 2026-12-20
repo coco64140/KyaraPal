@@ -121,7 +121,7 @@ function initKyaraPal(): void {
     }
     const dashboard = await refreshDashboardSnapshot({
       forcePrices: false,
-      scanMarketDeals: isMarketBuyEnabled(state.currentSettings) && state.currentSettings.goal?.kind !== 'series'
+      scanMarketDeals: isMarketBuyEnabled({ ...state.currentSettings, goal: null })
     }).catch(() => null);
     // On Android Mobile, ChromeBridge owns serialized multi-account scheduling so booting accounts never burst together.
     if (!isAndroidMobile && !disposed && state.currentSettings.masterEnabled && dashboard?.authenticated) {

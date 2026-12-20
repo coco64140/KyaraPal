@@ -1,7 +1,8 @@
 import { kyaraApi } from '../api';
-import { ensureCatalog, ensurePackPools } from '../cache';
+import { ensureCatalog, ensurePackPools, runtimeCache } from '../cache';
 import { appendJournal } from '../journal';
 import { isInterrupted } from '../safety';
+import { state } from '../state';
 import { fallbackApiOpenBooster } from './live-opening';
 import { planCardGoal, type CardGoal, type CardGoalPlan, type CardGoalResult } from '../../lib/analytics/card-goal';
 import type { RawPack } from '../../lib/analytics/boosters';
@@ -64,4 +65,12 @@ export async function openForCard(characterId: number, name: string, route: Card
     }
   }
   return { opened, spent, isFound: false, stop: 'Interrompu.' };
+}
+
+/** The free pack most likely to give the card of the goal, or null when there is none to prefer. */
+export async function freePackForGoal(): Promise<string | null> {
+  const { goal } = state.currentSettings;
+  if (goal?.kind !== 'card' || runtimeCache.ownedIds?.has(goal.characterId)) return null;
+  const read = await readCardGoal(goal.characterId, goal.budget).catch(() => null);
+  return (!read?.isOwned && read?.plan.packs.find((r) => r.usesFreePacks)?.packId) || null;
 }

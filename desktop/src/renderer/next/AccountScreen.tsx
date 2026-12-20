@@ -25,10 +25,10 @@ const Goal: React.FC<{ app: NextApp }> = ({ app }) => {
             <p className="sub">
               {!report.ready ? 'Calcul en cours, dès que le compte est relu.'
                 : report.done ? 'Atteint. Les autres achats restent en pause tant que tu n\'as pas choisi la suite.'
-                : `${missing > 0 ? `${plural(missing, 'carte manquante', 'cartes manquantes')}, ` : ''}${report.goal.kind === 'chakra' ? `${chakra(report.have)} sur ${chakra(report.cost)}` : `environ ${chakra(report.cost)}`}. ${etaLabel(report.days)}.`}
+                : `${missing > 0 ? `${plural(missing, 'carte manquante', 'cartes manquantes')}, ` : ''}${report.goal.kind === 'chakra' ? `${chakra(report.have)} sur ${chakra(report.cost)}` : `${report.goal.kind === 'card' ? 'prix maximum' : 'environ'} ${chakra(report.cost)}`}. ${etaLabel(report.days)}.`}
             </p>
           </>
-        ) : <p className="sub">Finir une série, préparer la renaissance ou réunir du chakra : le pilote garde ton chakra pour ça.</p>}
+        ) : <p className="sub">Obtenir une carte, finir une série, préparer la renaissance ou réunir du chakra : le pilote garde ton chakra pour ça.</p>}
       </div>
       <button type="button" className={`btn ${report ? '' : 'btn--primary'}`} onClick={() => setIsOpen(true)}>{report ? 'Voir le détail' : 'Choisir un objectif'}</button>
       {isOpen && (

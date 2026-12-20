@@ -4,7 +4,7 @@ import { buildDealsReport, tradingDay, type DealRow, type DealStatus } from './d
 import type { InspectableCard } from './CardSheet';
 import { DAILY_FLOOR, DAILY_GOAL } from '../../../src/lib/analytics/trading';
 import { DAILY_MAX_LABEL, NumberField, RATE_LABEL, RISKY_HINT, RISKY_LABEL, STAKE_LABEL, TRADING_HINT, TRADING_LABEL } from './AccountSettings';
-import { normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
+import { isSavingGoal, normalizeSettings, type KyaraSettings } from '../../../src/types/settings';
 import { Amount, CardCell, chakra, num, plural, RARITY_NAMES, Seg, Switch } from './ui';
 
 type DealFilter = 'ALL' | 'open' | 'sold';
@@ -36,7 +36,7 @@ export const DealsPanel: React.FC<{
   const s = normalizeSettings(snap.settings);
   const today = tradingDay(snap);
   const onDay = (n: number) => Math.max(0, Math.min(100, (n / s.tradingDailyMax!) * 100));
-  const isGoalFirst = Boolean(s.goal && s.goal.kind !== 'chakra');
+  const isGoalFirst = Boolean(s.goal && !isSavingGoal(s.goal));
   const toggle = (key: 'autoMarketEnabled' | 'tradingEnabled', label: string, hint: string) => (
     <section>
       <div className="opt">

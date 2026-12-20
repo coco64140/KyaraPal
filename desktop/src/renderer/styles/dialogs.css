@@ -111,7 +111,7 @@
 .news__fixed svg { flex: none; margin-top: 3px; }
 .news__foot { flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid var(--line); }
 @media (max-width: 560px) {
-  .news__hero { min-height: 300px; }
+  .news__hero { min-height: 300px; padding-top: 180px; }
   .news__hero::before { background: linear-gradient(rgb(14 16 23 / .1), rgb(14 16 23 / .95) 66%); }
   .news__fan img { right: calc(50% - 54px); top: 28px; }
   .news__mark { right: calc(50% - 60px); top: 36px; }

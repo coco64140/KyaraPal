@@ -72,3 +72,41 @@ describe('buying for a series', () => {
     expect(mocks.api.mock.calls).toHaveLength(calls);
   });
 });
+
+describe('buying one card', () => {
+  beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); mockChrome(); mockLocks(); });
+
+  it('pays the price the player chose, even above the batch and daily limits, but never the reserve', async () => {
+    const { runtimeCache } = await import('../src/content/cache');
+    const { state } = await import('../src/content/state');
+    runtimeCache.ownedIds = new Set([1]);
+    let [chakra, price] = [6_100, 6_000];
+    mocks.api.mockImplementation(async (path: string, o: { method?: string } = {}) => {
+      if (o.method === 'POST') return {};
+      if (path === '/me/bootstrap') return { me: { chakra } };
+      if (path.startsWith('/me/collection?')) return [{ characterId: 1, qty: 1 }];
+      const listing = { id: 'l2', status: 'active', type: 'fixed', price, character: { id: 2, name: 'C2', rarity: 'M' } };
+      if (path.startsWith('/market/listings?')) return { items: [listing] };
+      return path.startsWith('/market/listings/') ? listing : null;
+    });
+    state.currentSettings = pilotSettings({ ...DEFAULT_SETTINGS, autoMarketReserveChakra: 200, dailyBuyBudget: 100, askBeforeBuyAbove: 10, goal: { kind: 'card', characterId: 2, name: 'C2', budget: 6_000 } });
+    const { executeAutoBuy } = await import('../src/content/automation/auto-buy');
+    const buy = async () => (await executeAutoBuy(null, { manual: true })).boughtCount;
+    const { buyGoalCard } = await import('../src/content/automation/goal');
+    const goal = state.currentSettings.goal as Parameters<typeof buyGoalCard>[0];
+    expect(await buyGoalCard(goal, true)).toBe(0); // 100 would be left
+    chakra = 7_000;
+    price = 6_001;
+    expect(await buyGoalCard(goal, true)).toBe(0);
+    price = 6_000;
+    expect(await buy()).toBe(1);
+    runtimeCache.ownedIds.add(2);
+    expect(await buyGoalCard(goal, true)).toBe(0);
+  });
+
+  it('keeps resales while saving for it', () => {
+    const pilot = pilotSettings({ ...allOn, goal: { kind: 'card', characterId: 2, name: 'C2', budget: 10 } });
+    expect(pilot).toMatchObject({ autoMarketEnabled: true, autoBuyMissingEnabled: false });
+    expect(normalizeSettings({ goal: { kind: 'card', characterId: 2, name: 'C2', budget: 0 } }).goal).toBeNull();
+  });
+});

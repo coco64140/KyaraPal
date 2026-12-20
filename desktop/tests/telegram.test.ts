@@ -103,7 +103,7 @@ beforeEach(() => {
   isTrading = false;
   transferChakra.mockClear();
   fail = () => null;
-  hasPicture = true;
+  hasPicture = false;
   film = null;
   vi.clearAllMocks();
   sendCommand.mockResolvedValue(null);
@@ -439,6 +439,7 @@ it('offers a button for each command, and obeys it like the command', async () =
 });
 
 it('sends a mythic face down, and the player turns it over step by step', async () => {
+  hasPicture = true;
   await pair();
   const turned = () => calls.filter((c) => c.method === 'editMessageMedia');
   const sides = () => Promise.all(turned().map(async (c) => new Uint8Array(await c.body.photo.arrayBuffer())[0]));
@@ -474,10 +475,10 @@ it('sends a mythic face down, and the player turns it over step by step', async 
   expect(await sides()).toEqual([1, 2, 3]);
   expect(turned().every((c) => c.body.message_id === turned()[0].body.message_id)).toBe(true);
   const see = button('Voir la carte');
-  await vi.waitFor(() => expect(texts('sendMessage').some((t) => t.includes('Épsilon Zéro, Mythique'))).toBe(true));
-  const before = texts('sendMessage').length;
+  await vi.waitFor(() => expect(texts('sendPhoto').some((t) => t.includes('Épsilon Zéro, Mythique'))).toBe(true));
+  const before = texts('sendPhoto').length;
   press(see);
-  await vi.waitFor(() => expect(texts('sendMessage').length).toBe(before + 1));
+  await vi.waitFor(() => expect(texts('sendPhoto').length).toBe(before + 1));
 });
 
 it('opens the booster of a mythic again, one clip per gesture, and can jump to the end', async () => {
@@ -697,4 +698,180 @@ it('weighs the market against boosters for a card, and buys it once', async () =
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Objectif atteint : Épsilon Zéro est à toi'));
   expect(runGoal).toHaveBeenCalledTimes(1);
   expect(runGoal).toHaveBeenCalledWith('a', 6, 3000, 'market', undefined);
+});
+
+const three = () => [
+  ask({ characterId: 5, name: 'Epsilon', amount: 480 }),
+  ask({ characterId: 7, name: 'Alpha', rarity: 'C', amount: 500 }),
+  ask({ characterId: 6, name: 'Épsilon Zéro', rarity: 'M', amount: 9_000 })
+];
+
+it('groups the requests in one message, and follows its own advice once', async () => {
+  await pair();
+  approvals = three();
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^3\sdemandes à valider\. Je conseille d'en accepter 2 : tu recevrais environ [^]*À accepter :[^]*À regarder :\n• Épsilon Zéro \(Mythique\)[^\n]*une Mythique mérite ton avis/));
+  sendCommand.mockImplementation(async (_id, command) => {
+    approvals = approvals.filter((a) => a.characterId !== (command as { characterId: number }).characterId);
+    return null;
+  });
+  const follow = button('Accepter les 2 conseillées');
+  press(follow, 666);
+  press(follow);
+  press(follow);
+  await vi.waitFor(() => expect(texts('editMessageText').some((t) => t.startsWith('2\u00a0demandes acceptées') || t.startsWith('2 demandes acceptées'))).toBe(true));
+  // The one left comes alone, with its own buttons.
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Épsilon Zéro, Mythique'));
+  expect(sendCommand.mock.calls.map(([, c]) => c)).toMatchObject([{ characterId: 7, decision: 'accept' }, { characterId: 5, decision: 'accept' }].sort((a, b) => a.characterId - b.characterId).map((c) => expect.objectContaining(c)));
+});
+
+it('refuses the advice of a list that changed since, and can show the requests one by one', async () => {
+  await pair();
+  approvals = three();
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('à valider'));
+  const old = button('Accepter les 2 conseillées');
+  approvals = [ask({ characterId: 5, name: 'Epsilon', amount: 470 }), ...approvals.slice(1)];
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/470/));
+  press(old);
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === 'answerCallbackQuery').at(-1)?.body.text).toContain('vient de changer'));
+  expect(sendCommand).not.toHaveBeenCalled();
+  press(button('Voir une par une'));
+  await vi.waitFor(() => expect(texts('sendMessage').filter((t) => t.startsWith('Vendre'))).toHaveLength(3));
+});
+
+it('offers to stop asking after three yes in a row, and can be undone', async () => {
+  snap.settings.askBeforeSellRarities = ['E', 'L'];
+  await pair();
+  for (const amount of [480, 481, 482]) {
+    approvals = [ask({ amount })];
+    await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain(String(amount)));
+    const yes = button('Accepter');
+    const closed = () => texts('editMessageText').filter((t) => t.includes('Accepté.')).length;
+    const before = closed();
+    sendCommand.mockImplementationOnce(async () => { approvals = []; return null; });
+    press(yes);
+    await vi.waitFor(() => expect(closed()).toBe(before + 1));
+  }
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('vendre les cartes épiques seul'));
+  expect(patches).toEqual([]);
+  const yes = button('Oui, fais-le seul');
+  press(yes);
+  press(yes);
+  await vi.waitFor(() => expect(patches).toEqual([{ askBeforeSellRarities: ['L'] }]));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain("C'est noté"));
+  press(button('Redemander à chaque fois'));
+  await vi.waitFor(() => expect(patches.at(-1)).toEqual({ askBeforeSellRarities: ['L', 'E'] }));
+});
+
+it('takes a goal in plain words, after a confirmation, then says once that it is reached', async () => {
+  await pair();
+  say('Obtiens épsilon zéro sous 2000 !');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^Objectif : obtenir Épsilon Zéro, Mythique, pour 2\s000\s◆ au plus \?/));
+  expect(patches).toEqual([]);
+  press(button("C'est mon objectif"));
+  await vi.waitFor(() => expect(patches).toEqual([{ goal: { kind: 'card', characterId: 6, name: 'Épsilon Zéro', budget: 2_000 } }]));
+  snap.dashboard = { ...snap.dashboard, me: { chakra: 1_200 } } as unknown as AccountSnapshot['dashboard'];
+  say('mon objectif');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain('Objectif : obtenir Épsilon Zéro, 50 %'));
+  snap.ownedIds = [5, 6];
+  await remote.sync();
+  await remote.sync();
+  await vi.waitFor(() => expect(texts('sendMessage').filter((t) => t.includes('est dans ta collection'))).toHaveLength(1));
+  press(button('Reprendre les autres achats'));
+  await vi.waitFor(() => expect(patches.at(-1)).toEqual({ goal: null }));
+});
+
+it('pauses until the time asked, then starts only the pilots it stopped', async () => {
+  await pair();
+  say('pause 2 heures');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain("en pause jusqu'à"));
+  expect(patches).toEqual([{ masterEnabled: false }]);
+  await remote.sync();
+  expect(patches).toHaveLength(1);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 3_600_000 + 1);
+  try {
+    await vi.waitFor(() => expect(patches.at(-1)).toEqual({ masterEnabled: true }));
+  } finally {
+    clock.mockRestore();
+  }
+  say('pause bientôt');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toContain("Je n'ai pas compris"));
+});
+
+it('lists the spare copies asked for, once, after a confirmation', async () => {
+  Object.assign(snap.dashboard!, { duplicates: [
+    { characterId: 5, name: 'Epsilon', rarity: 'E', spare: 1, prices: { recommended: 480 } },
+    { characterId: 7, name: 'Alpha', rarity: 'C', spare: 2, prices: { recommended: 10 } }
+  ] });
+  await pair();
+  say('vends mes doublons épiques');
+  await vi.waitFor(() => expect(texts('sendMessage').at(-1)).toMatch(/^Mettre en vente 1\sdoublon \?\s+• Epsilon, Épique : 480/));
+  expect(sendCommand).not.toHaveBeenCalled();
+  const sell = button('Mettre en vente');
+  press(sell);
+  press(sell);
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^1\scarte mise en vente/));
+  expect(sendCommand).toHaveBeenCalledExactlyOnceWith('a', { type: 'km:cmd:single-sell', characterId: 5, price: 480, durationHours: 48 });
+});
+
+it('shows the card with a request, in colour, and answers under the picture', async () => {
+  hasPicture = true;
+  await pair();
+  approvals = [ask()];
+  await vi.waitFor(() => expect(texts('sendPhoto')).toHaveLength(1));
+  const row = calls.find((c) => c.method === 'sendPhoto')!.body.reply_markup.inline_keyboard[0];
+  expect(row.map((b: { style: string }) => b.style)).toEqual(['danger', 'success']);
+  press(button('Accepter'));
+  await vi.waitFor(() => expect(texts('editMessageCaption').at(-1)).toContain('Accepté.'));
+  // A text becomes a card, then stays a caption.
+  press('C:a:5');
+  await vi.waitFor(() => expect(texts('editMessageMedia').at(-1)).toContain('Epsilon, Épique'));
+  press('q:a:5');
+  await vi.waitFor(() => expect(texts('editMessageCaption').at(-1)).toContain('Meilleur prix'));
+  expect(texts('editMessageText')).toEqual([]);
+});
+
+it('keeps a single pinned home, up to date', async () => {
+  await pair();
+  say('Accueil');
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === 'pinChatMessage')).toHaveLength(1));
+  const { message_id } = calls.find((c) => c.method === 'pinChatMessage')!.body;
+  snap.settings.masterEnabled = false;
+  await remote.sync();
+  expect(texts('editMessageText')).toEqual([]);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+  try {
+    await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('pilote en pause'));
+  } finally {
+    clock.mockRestore();
+  }
+  expect(lastEdit().message_id).toBe(message_id);
+  say('Accueil');
+  await vi.waitFor(() => expect(calls.filter((c) => c.method === 'deleteMessage').map((c) => c.body.message_id)).toEqual([message_id]));
+});
+
+it('sends one silent summary a day, unless the player stops it', async () => {
+  await pair();
+  const file = path.join(dir, 'telegram.json');
+  const restart = async (morning: object) => {
+    remote.dispose();
+    atomicWriteJson(file, { ...safeReadJson<Record<string, unknown>>(file, {}), morning });
+    updates = [];
+    remote = make();
+    await remote.start();
+    await remote.sync();
+    await remote.sync();
+  };
+  const summaries = () => calls.filter((c) => c.method === 'sendMessage' && String(c.body.text).startsWith('Ton résumé'));
+  const hours = vi.spyOn(Date.prototype, 'getHours').mockReturnValue(9);
+  try {
+    await restart({ day: 'hier', visit: { at: Date.now() - 86_400_000, accounts: {} } });
+    await vi.waitFor(() => expect(summaries()).toHaveLength(1));
+    expect(summaries()[0].body.disable_notification).toBe(true);
+    press(button('Ne plus recevoir ce résumé'));
+    await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toContain('Tu ne recevras plus'));
+    await remote.sync();
+    expect(summaries()).toHaveLength(1);
+  } finally {
+    hours.mockRestore();
+  }
 });

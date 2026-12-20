@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type { BoosterPack, BoosterRecommendations, Rarity } from '../../../src/types/kyara';
 import type { KyaraGameId, KyaraSettings } from '../../../src/types/settings';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../../../src/types/settings';
+import { DEFAULT_SETTINGS, isSavingGoal, normalizeSettings } from '../../../src/types/settings';
 import {
   BOOSTER_CHOICE_HINTS, BOOSTER_CHOICES, boosterChoice, boosterChoicePatch, choosablePacks, type BoosterChoice
 } from '../../../src/lib/booster-choice';
@@ -264,7 +264,7 @@ export const SettingsSectionBody: React.FC<SettingsSectionBodyProps> = ({ snap, 
               <button type="button" className="btn" onClick={onOpenGoals}>Voir l'objectif</button>
             </div>
           )}
-          {(!s.goal || s.goal.kind === 'chakra') && (
+          {(!s.goal || isSavingGoal(s.goal)) && (
             <>
               {toggle('autoMarketEnabled', TRADING_LABEL, TRADING_HINT)}
               {toggle('tradingEnabled', RISKY_LABEL, RISKY_HINT)}

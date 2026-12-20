@@ -6,6 +6,7 @@ import { phoneActions, phoneSwitches } from '../phone-settings';
 import { BackupForm, ExtensionImport } from '../PreferencesModal';
 import { telegramHint } from '../TelegramModal';
 import { Seg, Switch } from '../ui';
+import { HOME_STYLES, type HomeStyle } from '../ui-choice';
 import { AccountSelect, PageHead, type NextApp } from './parts';
 
 /** Settings of the whole app. The pilot's own are on each account's page. */
@@ -61,6 +62,14 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
             <h2>Me prévenir</h2>
             {button('Telegram', telegram.state === 'off' ? 'Relier' : 'Gérer', app.openTelegram, telegramHint(telegram))}
             {button('Discord', config.discord?.enabled ? 'Gérer' : 'Relier', app.openDiscord, config.discord?.enabled ? 'Actif : tes tirages rares sont publiés.' : 'Publie tes tirages rares dans un salon.')}
+          </section>
+          <section className="nx-panel nx-lines">
+            <h2>Accueil</h2>
+            <Row label="Version préférée" hint="Vitrine met en avant tes cartes, Calme ce qu'il reste à faire, Widgets tout d'un coup d'œil.">
+              <select className="select" aria-label="Version préférée de l'accueil" value={app.homeStyle} onChange={(e) => app.setHomeStyle(e.target.value as HomeStyle)}>
+                {HOME_STYLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </Row>
           </section>
         </div>
       </div>

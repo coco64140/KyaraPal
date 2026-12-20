@@ -1,16 +1,14 @@
 import React, { useContext, useMemo, useState } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, Gift, Pause, Play, Plus } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, Gift } from 'lucide-react';
 import { AttentionButton } from '../AccountsView';
 import { ApprovalsPanel, type Decision } from '../ApprovalsPanel';
 import { listApprovals, requestLabel, type ApprovalRow } from '../approvals-report';
 import { attentionItems } from '../attention';
 import { listAgenda } from '../agenda-report';
-import { AwaySummary } from '../AwaySummary';
 import type { InspectableCard } from '../CardSheet';
-import { aggregateMetrics, extractAccountMetrics } from '../dashboard-metrics';
-import { buildEconomyReport } from '../economy-analytics';
+import { extractAccountMetrics } from '../dashboard-metrics';
 import type { AccountSnapshot } from '../../shared/types';
-import { Amount, CardImages, CardThumb, CardTile, chakra, clock, Dialog, Switch, toInspectable } from '../ui';
+import { Amount, CardImages, CardThumb, Dialog, Switch, toInspectable } from '../ui';
 import { AccountAvatar, accountState, type NextApp } from './parts';
 
 /** Alerts, requests waiting for an answer and bonuses to pick: all that needs the player. */
@@ -23,7 +21,7 @@ export function listTodo(accounts: AccountSnapshot[]) {
 
 const SHOWN_REQUESTS = 4;
 
-const Todo: React.FC<{ app: NextApp }> = ({ app }) => {
+export const Todo: React.FC<{ app: NextApp }> = ({ app }) => {
   const { accounts, telegram } = app.data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +98,7 @@ const Todo: React.FC<{ app: NextApp }> = ({ app }) => {
   );
 };
 
-const AccountCard: React.FC<{ app: NextApp; snap: AccountSnapshot }> = ({ app, snap }) => {
+export const AccountCard: React.FC<{ app: NextApp; snap: AccountSnapshot }> = ({ app, snap }) => {
   const { id, name } = snap.account;
   const m = extractAccountMetrics(snap);
   const state = accountState(snap);
@@ -134,7 +132,7 @@ const AccountCard: React.FC<{ app: NextApp; snap: AccountSnapshot }> = ({ app, s
 };
 
 /** Mythic and legendary pulls of every account, newest first, one per card. */
-function useBestPulls(accounts: AccountSnapshot[]): InspectableCard[] {
+export function useBestPulls(accounts: AccountSnapshot[]): InspectableCard[] {
   const images = useContext(CardImages);
   return useMemo(() => {
     const seen = new Set<number>();
@@ -151,69 +149,3 @@ function useBestPulls(accounts: AccountSnapshot[]): InspectableCard[] {
       .slice(0, 6);
   }, [accounts, images]);
 }
-
-export const HomeScreen: React.FC<{ app: NextApp }> = ({ app }) => {
-  const { accounts } = app.data;
-  const pulls = useBestPulls(accounts);
-  const totals = useMemo(() => aggregateMetrics(accounts), [accounts]);
-  const day = useMemo(() => buildEconomyReport(accounts), [accounts]);
-  const active = accounts.filter((a) => a.settings?.masterEnabled && a.account.mode !== 'manual').length;
-  const next = Math.min(...accounts.filter((a) => !a.needsLogin).map((a) => extractAccountMetrics(a).nextFreeAt ?? Infinity));
-  const nextBooster = Number.isFinite(next) && next > Date.now() ? ` Prochain booster gratuit à ${clock(next)}.` : '';
-  // The newest of the three is drawn last, on top of the others.
-  const fan = pulls.slice(0, 3).reverse();
-
-  return (
-    <>
-      <section className={`nx-hero ${fan.length === 3 ? 'has-fan' : ''}`}>
-        {fan.length === 3 && (
-          <>
-            {fan[2].image && <img className="nx-hero__back" src={fan[2].image} alt="" />}
-            <div className="nx-fan">{fan.map((c) => <CardTile key={c.characterId} name={c.name} rarity={c.rarity} image={c.image} sub="" title={c.name} onClick={() => app.inspect(c)} />)}</div>
-          </>
-        )}
-        <div className="nx-hero__text">
-          <h1>{active > 0 ? 'Le pilote joue pour toi' : 'Le pilote est en pause'}</h1>
-          <p>{active > 0 ? `${active} compte${active > 1 ? 's' : ''} sur ${accounts.length} en marche.${nextBooster}` : 'Relance-le pour ouvrir tes boosters gratuits.'}</p>
-          <dl className="nx-figures">
-            <div title={`Net, après les achats de cartes : ${chakra(day.last24hTotal - day.last24hSpent)}`}><dt>gagnés en 24 h</dt><dd className={day.last24hTotal > 0 ? 'ok' : undefined}><Amount value={day.last24hTotal} isSigned /></dd></div>
-            <div><dt>disponibles</dt><dd><Amount value={totals.totalChakra} /></dd></div>
-            {totals.totalChakraHeld > 0 && <div><dt>en vente</dt><dd><Amount value={totals.totalChakraHeld} /></dd></div>}
-          </dl>
-          <button type="button" className={`btn ${active > 0 ? '' : 'btn--primary'}`} onClick={app.toggleAll}>
-            {active > 0 ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            {active > 0 ? 'Tout mettre en pause' : 'Lancer le pilote'}
-          </button>
-        </div>
-      </section>
-
-      {app.away && (
-        <AwaySummary report={app.away} isMulti={accounts.length > 1} onClose={app.closeAway} onInspectCard={app.inspect} onOpenActivity={() => app.goTo('journal')} />
-      )}
-
-      <div className="nx-home">
-        <section>
-          <div className="nx-title">
-            <h2>Mes comptes</h2>
-            <button type="button" className="nx-link" onClick={app.addAccount}><Plus size={16} aria-hidden="true" />Ajouter</button>
-          </div>
-          <div className="nx-accounts">{accounts.map((snap) => <AccountCard key={snap.account.id} app={app} snap={snap} />)}</div>
-        </section>
-        <Todo app={app} />
-        {pulls.length > 0 && (
-          <section>
-            <div className="nx-title">
-              <h2>Derniers beaux tirages</h2>
-              <button type="button" className="nx-link" onClick={() => app.goTo('collection')}>Ma collection<ChevronRight size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="cards nx-strip">
-              {pulls.map((c) => (
-                <CardTile key={c.characterId} name={c.name} rarity={c.rarity} image={c.image} sub={c.medianPrice ? chakra(c.medianPrice) : c.packName || 'Booster'} onClick={() => app.inspect(c)} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
-  );
-};

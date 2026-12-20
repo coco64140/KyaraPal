@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Bell, Images, LayoutDashboard, ListChecks, MessageCircle, Smartphone, Sparkles, Sunrise, Target } from 'lucide-react';
+import { Bell, Images, LayoutDashboard, LayoutGrid, ListChecks, MessageCircle, SlidersHorizontal, Smartphone, Sparkles, Sunrise, Target, WalletCards } from 'lucide-react';
 
 export interface ReleaseNote {
   version: string;
@@ -13,6 +13,37 @@ export interface ReleaseNote {
 
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '1.6.0',
+    headline: "Un accueil en trois versions, à ton goût",
+    offersNewUi: true,
+    added: [
+      {
+        icon: WalletCards,
+        title: 'Vitrine, le nouvel accueil',
+        what: "Ton plus beau tirage s'affiche en grand, et chaque compte devient une carte avec son chakra, sa pity et ses boosters.",
+        change: "Tu vois d'un coup d'œil où en est chaque compte, et la carte qui vient de tomber se met en valeur."
+      },
+      {
+        icon: ListChecks,
+        title: 'Calme, pour aller droit au but',
+        what: "Ce qui t'attend passe en premier, puis un résumé en tuiles : chakra, gains du jour, boosters et pity de chaque compte.",
+        change: "Tu sais tout de suite quoi faire, puis tu jettes un œil au reste."
+      },
+      {
+        icon: LayoutGrid,
+        title: 'Widgets, tout sur un écran',
+        what: "Des anneaux montrent la pity de tes comptes, à côté des demandes, du chakra, des boosters et de ton dernier beau tirage.",
+        change: "Tout tient sur un écran, sans avoir à défiler."
+      },
+      {
+        icon: SlidersHorizontal,
+        title: 'Choisis ta version',
+        what: "Vitrine est mise par défaut. Pour changer : Réglages, en bas à droite, Accueil puis Version préférée.",
+        change: "Seul l'accueil change. Tes comptes, tes réglages et les autres écrans restent les mêmes."
+      }
+    ]
+  },
   {
     version: '1.5.0',
     headline: 'Un Telegram qui travaille pour toi, et une nouvelle interface',

@@ -10,6 +10,7 @@ import './styles/screens.css';
 import './styles/dialogs.css';
 import './styles/phone.css';
 import './styles/next.css';
+import './styles/home.css';
 
 // The main process passes the stored theme in the hash, so the first paint already has it.
 if (window.location.hash === '#light') document.documentElement.dataset.theme = 'light';

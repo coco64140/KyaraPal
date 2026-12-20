@@ -9,7 +9,7 @@ import type { AwayReport } from '../away-report';
 import type { InspectableCard } from '../CardSheet';
 import { extractAccountMetrics } from '../dashboard-metrics';
 import type { MainTab } from '../Topbar';
-import type { UiChoice } from '../ui-choice';
+import type { HomeStyle, UiChoice } from '../ui-choice';
 
 export type NextPage = 'home' | 'account' | 'collection' | 'market' | 'journal' | 'settings';
 
@@ -56,6 +56,8 @@ export interface NextApp {
   loadCatalog: () => Promise<CatalogPayload>;
   runAutoTrades: () => void;
   setUi: (ui: UiChoice) => void;
+  homeStyle: HomeStyle;
+  setHomeStyle: (style: HomeStyle) => void;
 }
 
 /** What an account is doing, in a few words. */

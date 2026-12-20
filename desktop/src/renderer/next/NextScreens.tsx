@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AccountScreen } from './AccountScreen';
 import { CollectionScreen } from './CollectionScreen';
-import { HomeScreen } from './HomeScreen';
+import { HomeScreen } from './HomeStyles';
 import { JournalScreen } from './JournalScreen';
 import { MarketScreen } from './MarketScreen';
 import type { NextApp, NextPage } from './parts';

@@ -17,12 +17,14 @@ test("la nouvelle interface se choisit, pilote le même compte et laisse revenir
   await expect(shell.locator('.rail')).toBeVisible();
   await shell.getByRole('button', { name: 'Essayer', exact: true }).click();
   await expect(shell.locator('.rail')).toHaveCount(0);
-  await expect(shell.locator('.nx-hero')).toBeVisible();
+  await expect(shell.locator('.hs--vitrine')).toBeVisible();
 
   for (const name of ['Collection', 'Marché', 'Journal', 'Réglages']) {
     await nav.getByRole('button', { name }).first().click();
     await expect(shell.getByRole('heading', { level: 1, name })).toBeVisible();
   }
+  // The home screen comes in three versions, chosen in Réglages.
+  await shell.getByRole('combobox', { name: "Version préférée de l'accueil" }).selectOption('calme');
 
   // A switch of the new screens reaches the real pilot settings.
   await nav.getByRole('button', { name: 'Comptes', exact: true }).click();
@@ -40,7 +42,7 @@ test("la nouvelle interface se choisit, pilote le même compte et laisse revenir
 
   // The choice survives a restart of the window, and so does the way back.
   await shell.reload();
-  await expect(shell.locator('.nx-hero')).toBeVisible();
+  await expect(shell.locator('.hs--calme')).toBeVisible();
   await nav.getByRole('button', { name: 'Réglages' }).click();
   await shell.getByRole('button', { name: 'Classique', exact: true }).click();
   await expect(shell.locator('.rail')).toBeVisible();

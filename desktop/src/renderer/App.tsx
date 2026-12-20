@@ -47,7 +47,7 @@ import { buildCommandItems, CommandPalette } from './CommandPalette';
 import type { CommandResponse } from '../../../src/types/messages';
 import { isSoundEnabled, setSoundEnabled } from './sound-fx';
 import { isAndroid } from './android-host';
-import { saveUi, storedUi, type UiChoice } from './ui-choice';
+import { saveHomeStyle, saveUi, storedHomeStyle, storedUi, type HomeStyle, type UiChoice } from './ui-choice';
 import { listTodo } from './next/HomeScreen';
 import { NextScreens } from './next/NextScreens';
 import { PAGE_OF_TAB, type NextApp, type NextPage } from './next/parts';
@@ -117,6 +117,7 @@ export const App: React.FC = () => {
   const [ui, setUi] = useState<UiChoice>(() => storedUi() ?? 'classic');
   const [isUiOffered, setIsUiOffered] = useState(() => storedUi() === null);
   const [page, setPage] = useState<NextPage>('home');
+  const [homeStyle, setHomeStyleState] = useState<HomeStyle>(storedHomeStyle);
   const [pilotSection, setPilotSection] = useState<SettingsSection>('boosters');
   const isNew = ui === 'new';
 
@@ -433,7 +434,9 @@ export const App: React.FC = () => {
     updateConfig: (patch) => void window.kyaraDesktop.updateConfig(patch),
     loadCatalog,
     runAutoTrades: () => void window.kyaraDesktop.runAutoTrades(),
-    setUi: chooseUi
+    setUi: chooseUi,
+    homeStyle,
+    setHomeStyle: (style) => { saveHomeStyle(style); setHomeStyleState(style); }
   } : null;
 
   const menuItems: MenuItem[] = [

@@ -19,3 +19,25 @@ export function saveUi(choice: UiChoice): void {
   } catch { /* kept for this session only */ }
   document.documentElement.dataset.ui = choice;
 }
+
+/** How the home screen of the new interface is laid out. Everything else stays the same. */
+export type HomeStyle = 'vitrine' | 'calme' | 'widgets';
+
+export const HOME_STYLES: Array<[HomeStyle, string]> = [['vitrine', 'Vitrine'], ['calme', 'Calme'], ['widgets', 'Widgets']];
+
+const HOME_KEY = 'kyarapal-home-style';
+
+export function storedHomeStyle(): HomeStyle {
+  try {
+    const value = localStorage.getItem(HOME_KEY);
+    return HOME_STYLES.some(([id]) => id === value) ? value as HomeStyle : 'vitrine';
+  } catch {
+    return 'vitrine';
+  }
+}
+
+export function saveHomeStyle(style: HomeStyle): void {
+  try {
+    localStorage.setItem(HOME_KEY, style);
+  } catch { /* kept for this session only */ }
+}

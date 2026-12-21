@@ -16,7 +16,7 @@ publish:
 mac:
   category: public.app-category.games
   identity: null
-  icon: resources/icon.png
+  icon: resources/icon-mac.png
   artifactName: KyaraPal-${version}-mac-${arch}.${ext}
   target:
     - target: zip

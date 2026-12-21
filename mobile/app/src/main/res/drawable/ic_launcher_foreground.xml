@@ -4,27 +4,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Vermilion obsidian seal -->
+    <!-- KyaraPal rhombus: four facets, gold core, glint -->
     <path
-        android:fillColor="#FF4D2E"
-        android:pathData="M34,26h40c4.42,0 8,3.58 8,8v40c0,4.42 -3.58,8 -8,8h-40c-4.42,0 -8,-3.58 -8,-8v-40c0,-4.42 3.58,-8 8,-8z" />
+        android:fillColor="#FF7A4D"
+        android:pathData="M54.00,25.00L54.00,54.00L27.59,54.00Z" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#2E2B36"
-        android:strokeWidth="2.5"
-        android:pathData="M34,26h40c4.42,0 8,3.58 8,8v40c0,4.42 -3.58,8 -8,8h-40c-4.42,0 -8,-3.58 -8,-8v-40c0,-4.42 3.58,-8 8,-8z" />
-    <!-- Katakana Ki (キ) crisp seal strokes -->
+        android:fillColor="#F2643A"
+        android:pathData="M54.00,25.00L80.41,54.00L54.00,54.00Z" />
     <path
-        android:fillColor="#F4F0EA"
-        android:pathData="M38,43h30v5.5h-30z" />
+        android:fillColor="#C9461C"
+        android:pathData="M27.59,54.00L54.00,54.00L54.00,83.00Z" />
     <path
-        android:fillColor="#F4F0EA"
-        android:pathData="M35,55h36v5.5h-36z" />
+        android:fillColor="#B93716"
+        android:pathData="M54.00,54.00L80.41,54.00L54.00,83.00Z" />
     <path
-        android:fillColor="#F4F0EA"
-        android:pathData="M48.5,35l5.8,-1.1l6.4,38.5l-5.8,1.1z" />
-    <!-- Chakra gold diamond accent -->
+        android:fillColor="#FFCA52"
+        android:pathData="M54.00,41.69L65.42,54.00L54.00,66.31L42.58,54.00Z" />
     <path
-        android:fillColor="#F5C518"
-        android:pathData="M71,33l4,4l-4,4l-4,-4z" />
+        android:fillColor="#FBF4EF"
+        android:pathData="M50.07,46.68L55.61,46.68L51.68,53.82L46.15,53.82Z" />
 </vector>

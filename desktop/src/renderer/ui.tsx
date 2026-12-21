@@ -52,9 +52,12 @@ export function Seg<T extends string>({ value, options, label, onChange }: {
 /** The app's mark, drawn like its icon. */
 export const Brand: React.FC<{ size: number }> = ({ size }) => (
   <svg className="brand" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M16 1 31 16 16 31 1 16Z" fill="var(--brand)" />
-    <path d="M16 8.5 23.5 16 16 23.5 8.5 16Z" fill="#1a0508" />
-    <path d="M16 12 20 16 16 20 12 16Z" fill="var(--core)" />
+    <path d="M16 1 16 16 2.3 16Z" fill="#FF7A4D" />
+    <path d="M16 1 29.7 16 16 16Z" fill="#F2643A" />
+    <path d="M2.3 16 16 16 16 31Z" fill="#C9461C" />
+    <path d="M16 16 29.7 16 16 31Z" fill="#B93716" />
+    <path d="M16 9.6 21.9 16 16 22.4 10.1 16Z" fill="#FFCA52" />
+    <path d="M13.9 12.2 16.8 12.2 14.8 15.9 11.9 15.9Z" fill="#FBF4EF" />
   </svg>
 );
 

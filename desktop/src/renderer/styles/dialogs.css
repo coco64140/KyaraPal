@@ -75,6 +75,9 @@
 .update .prog { height: 6px; border-radius: 3px; }
 .update .prog i { background: var(--ink); transition: width .2s; }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tg-tour { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; font-size: 13px; color: var(--ink-2); }
+.tg-tour li { display: grid; justify-items: center; gap: 6px; }
+.tg-tour img { width: 96px; height: 96px; }
 .orders { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
 .orders dt { font-weight: 600; }
 .orders dd { margin: 0; color: var(--ink-2); }

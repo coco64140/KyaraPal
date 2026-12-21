@@ -1,5 +1,7 @@
 🌐 **English** · [Français](README.fr.md) · [Español](README.es.md)
 
+![KyaraPal on PC, Mac and Android](promo/kyarapal-social-1280x640.png)
+
 # KyaraPal
 
 **The complete open-source companion suite for [kyara.games](https://kyara.games)** — available as a **Chrome Extension**, a **Desktop App (Windows & macOS)**, and a **standalone Android Mobile APK**, all powered by the exact same automation engine with a strict **0 ◆ spend guardrail**.

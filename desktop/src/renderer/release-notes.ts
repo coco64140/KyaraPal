@@ -15,6 +15,24 @@ export interface ReleaseNote {
 
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '1.7.2',
+    headline: 'Un nouveau visage pour KyaraPal',
+    added: [
+      {
+        icon: Sparkles,
+        title: 'Une nouvelle icône',
+        what: "Le losange de KyaraPal est redessiné : plus net, plus lisible, sur PC, Mac, Android et dans l'appli.",
+        change: 'Tu repères KyaraPal du premier coup d’œil, même en tout petit dans la barre des tâches.'
+      },
+      {
+        icon: MessageCircle,
+        title: 'Le tutoriel Telegram en images',
+        what: 'Trois dessins montrent les étapes : tu crées ton bot, tu copies sa clé, KyaraPal t’écrit.',
+        change: 'Relier ton téléphone devient plus simple à suivre.'
+      }
+    ]
+  },
   { version: '1.7.1', headline: 'Épuré devient l’accueil par défaut', added: [], silent: true },
   {
     version: '1.7.0',

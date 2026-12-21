@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import type { TelegramStatus } from '../shared/types';
 import { Dialog } from './ui';
+import createArt from '../../resources/telegram-create.png';
+import keyArt from '../../resources/telegram-key.png';
+import linkedArt from '../../resources/telegram-linked.png';
+
+const TOUR: Array<[string, string]> = [[createArt, 'Tu crées ton bot'], [keyArt, 'Tu copies sa clé'], [linkedArt, 'KyaraPal t’écrit']];
 
 export const telegramHint = (t: TelegramStatus): string =>
   t.error || (t.state === 'linked' ? `Les demandes du pilote arrivent dans Telegram, par @${t.botName}.`
@@ -39,6 +44,9 @@ export const TelegramModal: React.FC<{
         {status.state === 'off' && (
           <>
             <p>Tu crées ton propre bot Telegram, gratuit, en deux minutes. Seul ton compte pourra lui parler.</p>
+            <ol className="tg-tour" aria-hidden="true">
+              {TOUR.map(([src, label]) => <li key={label}><img src={src} alt="" width={96} height={96} /><span>{label}</span></li>)}
+            </ol>
             <ol className="steps">
               <li>
                 Installe Telegram sur ton téléphone ou ton PC, et connecte-toi.{' '}

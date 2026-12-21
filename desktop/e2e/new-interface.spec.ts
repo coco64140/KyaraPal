@@ -17,11 +17,11 @@ test("la nouvelle interface se choisit, pilote le même compte et laisse revenir
   await expect(shell.locator('.rail')).toBeVisible();
   await shell.getByRole('button', { name: 'Essayer', exact: true }).click();
   await expect(shell.locator('.rail')).toHaveCount(0);
-  await expect(shell.locator('.hs--vitrine')).toBeVisible();
-  await shell.getByRole('button', { name: 'Accueil Épuré' }).click();
   await expect(shell.locator('.hs--epure')).toBeVisible();
   await shell.getByRole('button', { name: 'Accueil Vitrine' }).click();
   await expect(shell.locator('.hs--vitrine')).toBeVisible();
+  await shell.getByRole('button', { name: 'Accueil Épuré' }).click();
+  await expect(shell.locator('.hs--epure')).toBeVisible();
 
   for (const name of ['Collection', 'Marché', 'Journal', 'Réglages']) {
     await nav.getByRole('button', { name }).first().click();

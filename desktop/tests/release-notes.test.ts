@@ -8,7 +8,7 @@ const note = (version: string): ReleaseNote => ({ version, headline: version, ad
 describe('release notes', () => {
   it('exist for the version about to be published, first in the list', () => {
     expect(RELEASE_NOTES[0].version, 'Write the notes of this version in src/renderer/release-notes.ts').toBe(pkg.version);
-    expect(RELEASE_NOTES[0].added.length + (RELEASE_NOTES[0].fixed?.length ?? 0)).toBeGreaterThan(0);
+    if (!RELEASE_NOTES[0].silent) expect(RELEASE_NOTES[0].added.length + (RELEASE_NOTES[0].fixed?.length ?? 0)).toBeGreaterThan(0);
   });
 
   it('exist for the Android version too', () => {
@@ -22,5 +22,6 @@ describe('release notes', () => {
     expect(versions('1.10.0', '1.5.0')).toEqual(['1.10.0', '1.9.0']);
     expect(versions('1.10.0', '1.10.0')).toEqual([]);
     expect(versions('1.9.0', '')).toEqual(['1.9.0', '1.5.0']);
+    expect(notesSince('1.12.0', '1.11.0', [{ ...note('1.12.0'), silent: true }, ...notes])).toEqual([]);
   });
 });

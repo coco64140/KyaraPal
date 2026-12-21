@@ -8,11 +8,11 @@ describe('home style', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) });
   };
 
-  it('starts on Vitrine and ignores an unknown value', () => {
+  it('starts on Épuré and ignores an unknown value', () => {
     stubStorage();
-    expect(storedHomeStyle()).toBe('vitrine');
+    expect(storedHomeStyle()).toBe('epure');
     stubStorage({ 'kyarapal-home-style': 'neon' });
-    expect(storedHomeStyle()).toBe('vitrine');
+    expect(storedHomeStyle()).toBe('epure');
   });
 
   it('keeps the version the player chose', () => {

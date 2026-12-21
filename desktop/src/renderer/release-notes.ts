@@ -9,10 +9,13 @@ export interface ReleaseNote {
   fixed?: string[];
   /** Offers the new interface from the window itself. */
   offersNewUi?: boolean;
+  /** A quiet release: no window opens for it. */
+  silent?: true;
 }
 
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  { version: '1.7.1', headline: 'Épuré devient l’accueil par défaut', added: [], silent: true },
   {
     version: '1.7.0',
     headline: "Épuré, un accueil qui va à l'essentiel",
@@ -159,4 +162,4 @@ const compare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: tr
 
 /** Notes up to the installed version, without those of `seen` and before. */
 export const notesSince = (version: string, seen: string, notes = RELEASE_NOTES): ReleaseNote[] =>
-  notes.filter((n) => compare(n.version, version) <= 0 && compare(n.version, seen) > 0);
+  notes.filter((n) => !n.silent && compare(n.version, version) <= 0 && compare(n.version, seen) > 0);

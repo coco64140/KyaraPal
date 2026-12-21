@@ -23,16 +23,16 @@ export function saveUi(choice: UiChoice): void {
 /** How the home screen of the new interface is laid out. Everything else stays the same. */
 export type HomeStyle = 'vitrine' | 'calme' | 'widgets' | 'epure';
 
-export const HOME_STYLES: Array<[HomeStyle, string]> = [['vitrine', 'Vitrine'], ['calme', 'Calme'], ['widgets', 'Widgets'], ['epure', 'Épuré']];
+export const HOME_STYLES: Array<[HomeStyle, string]> = [['epure', 'Épuré'], ['vitrine', 'Vitrine'], ['calme', 'Calme'], ['widgets', 'Widgets']];
 
 const HOME_KEY = 'kyarapal-home-style';
 
 export function storedHomeStyle(): HomeStyle {
   try {
     const value = localStorage.getItem(HOME_KEY);
-    return HOME_STYLES.some(([id]) => id === value) ? value as HomeStyle : 'vitrine';
+    return HOME_STYLES.some(([id]) => id === value) ? value as HomeStyle : 'epure';
   } catch {
-    return 'vitrine';
+    return 'epure';
   }
 }
 

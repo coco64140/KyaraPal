@@ -65,7 +65,7 @@ export const SettingsScreen: React.FC<{ app: NextApp }> = ({ app }) => {
           </section>
           <section className="nx-panel nx-lines">
             <h2>Accueil</h2>
-            <Row label="Version préférée" hint="Vitrine met en avant tes cartes, Calme ce qu'il reste à faire, Widgets tout d'un coup d'œil.">
+            <Row label="Version préférée" hint="Vitrine met en avant tes cartes, Calme ce qu'il reste à faire, Widgets tout d'un coup d'œil, Épuré l'essentiel. Les points en haut de l'accueil changent aussi de version.">
               <select className="select" aria-label="Version préférée de l'accueil" value={app.homeStyle} onChange={(e) => app.setHomeStyle(e.target.value as HomeStyle)}>
                 {HOME_STYLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>

@@ -2,7 +2,31 @@
    Vitrine : le plus beau tirage en grand et un pass par compte. Calme : ce qui attend, puis un résumé.
    Widgets : tout d'un coup d'œil. Les trois reprennent les couleurs de next.css. */
 [data-ui="new"] .hs {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  touch-action: pan-y;
+
+  .hs-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; animation: hs-in .32s cubic-bezier(.32, .72, 0, 1); }
+
+  /* Points glissants : la pastille suit la version choisie. */
+  .hs-dots { --dot: 22px; position: relative; justify-self: center; display: flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--hover); }
+  .hs-dots__dot { position: relative; z-index: 1; width: var(--dot); height: 28px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .hs-dots__dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); opacity: .55; transition: opacity .2s; }
+  .hs-dots__dot:hover::before { opacity: 1; }
+  .hs-dots__dot[aria-pressed="true"]::before { opacity: 0; }
+  .hs-dots__pill { position: absolute; left: 10px; top: 50%; width: var(--dot); height: 7px; margin-top: -3.5px; border-radius: 999px; background: var(--acc);
+    transform: translateX(calc(var(--i) * var(--dot))); transition: transform .35s cubic-bezier(.32, .72, 0, 1); }
+  .hs-dots__name { margin-left: 8px; min-width: 56px; color: var(--ink-2); font-size: 12px; font-weight: 650; }
+
+  /* Épuré */
+  .hs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .hs-stat { display: grid; align-content: start; gap: 4px; padding: 16px 18px; text-align: left; transition: background-color .12s; }
+  .hs-stat:hover { background: var(--hover); }
+  .hs-stat > span { color: var(--ink-2); font-size: 13px; font-weight: 650; }
+  .hs-stat > b { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+  .hs-stat > small { color: var(--ink-2); font-size: 13px; }
+  .hs-stat__ok { color: var(--ok); }
+  .hs-stat__bar { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .hs-stat__bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--acc), #bf5af2); }
 
   .hs-eyebrow { display: block; color: var(--ink-2); font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
   .hs-kicker { font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
@@ -95,8 +119,15 @@
   [data-tone="sale"] { --tone: var(--R); }
 }
 
+@keyframes hs-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
-  [data-ui="new"] .hs * { transition: none !important; }
+  [data-ui="new"] .hs * { transition: none !important; animation: none !important; }
+}
+
+@media (max-width: 700px) {
+  [data-ui="new"] .hs .hs-stats { grid-template-columns: 1fr 1fr; }
+  [data-ui="new"] .hs .hs-stat:last-child { grid-column: span 2; }
 }
 
 @media (max-width: 1150px) {

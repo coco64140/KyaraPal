@@ -21,9 +21,9 @@ export function saveUi(choice: UiChoice): void {
 }
 
 /** How the home screen of the new interface is laid out. Everything else stays the same. */
-export type HomeStyle = 'vitrine' | 'calme' | 'widgets';
+export type HomeStyle = 'vitrine' | 'calme' | 'widgets' | 'epure';
 
-export const HOME_STYLES: Array<[HomeStyle, string]> = [['vitrine', 'Vitrine'], ['calme', 'Calme'], ['widgets', 'Widgets']];
+export const HOME_STYLES: Array<[HomeStyle, string]> = [['vitrine', 'Vitrine'], ['calme', 'Calme'], ['widgets', 'Widgets'], ['epure', 'Épuré']];
 
 const HOME_KEY = 'kyarapal-home-style';
 

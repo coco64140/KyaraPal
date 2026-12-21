@@ -14,6 +14,25 @@ export interface ReleaseNote {
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.7.0',
+    headline: "Épuré, un accueil qui va à l'essentiel",
+    offersNewUi: true,
+    added: [
+      {
+        icon: Sparkles,
+        title: 'Épuré, le quatrième accueil',
+        what: "Ce que tu as à décider, trois chiffres (chakra, gains du jour, prochaine mythique) et tes comptes. Rien d'autre.",
+        change: "L'écran respire : tu vois l'important sans chercher."
+      },
+      {
+        icon: LayoutGrid,
+        title: "Change d'accueil d'un geste",
+        what: "Des points en haut de l'accueil font glisser d'une version à l'autre : Vitrine, Calme, Widgets, Épuré. Sur téléphone, balaie l'écran du doigt.",
+        change: "Tu essaies chaque version en un appui, et KyaraPal garde ta dernière."
+      }
+    ]
+  },
+  {
     version: '1.6.1',
     headline: 'Le bot Telegram te comprend quand tu lui parles normalement',
     added: [

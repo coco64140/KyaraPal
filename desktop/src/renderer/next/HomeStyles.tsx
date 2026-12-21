@@ -1,12 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { ChevronRight, Coins, Layers, Package, Pause, Play, Plus, Sparkles, Store, TrendingUp } from 'lucide-react';
 import { AwaySummary } from '../AwaySummary';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from '../dashboard-metrics';
 import { buildEconomyReport } from '../economy-analytics';
 import type { AccountSnapshot } from '../../shared/types';
 import { Amount, CardPicture, CardTile, chakra, clock, RARITY_NAMES, Switch } from '../ui';
-import type { HomeStyle } from '../ui-choice';
-import { useBestPulls, Todo } from './HomeScreen';
+import { HOME_STYLES, type HomeStyle } from '../ui-choice';
+import { listTodo, useBestPulls, Todo } from './HomeScreen';
 import { AccountAvatar, accountState, type NextApp } from './parts';
 
 /** One colour per account, for its pass and its ring. Every one keeps white text readable. */
@@ -266,10 +266,96 @@ export const WidgetsHome: React.FC<{ app: NextApp }> = ({ app }) => {
   );
 };
 
-export const HOMES: Record<HomeStyle, React.FC<{ app: NextApp }>> = { vitrine: ShowcaseHome, calme: CalmHome, widgets: WidgetsHome };
+/* ---------- Épuré: one action, three numbers, the accounts ---------- */
 
-/** The home screen in the version the player prefers, Vitrine unless changed in Réglages. */
+export const EpureHome: React.FC<{ app: NextApp }> = ({ app }) => {
+  const { accounts, totals, day, active } = useHome(app);
+  const { count } = listTodo(accounts);
+  const live = accounts.filter((a) => !a.needsLogin).map(extractAccountMetrics);
+  const closest = live.length ? live.reduce((a, b) => (b.pityRemaining < a.pityRemaining ? b : a)) : null;
+  const status = count > 0 ? `Il te reste ${count} chose${count > 1 ? 's' : ''} à décider.` : active > 0 ? 'Tout tourne. Rien à décider pour l\'instant.' : 'Le pilote est en pause.';
+  return (
+    <>
+      <div className="nx-head"><div className="grow"><h1>{greeting()}</h1><p>{status}</p></div>{active === 0 && <PilotButton app={app} active={active} />}</div>
+      {/* shortcut: no away summary here, the Journal tells it; add a one-line link if players miss it. */}
+      {count > 0 && <Todo app={app} />}
+      <div className="hs-stats">
+        <button type="button" className="nx-panel hs-stat" onClick={() => app.goTo('market')}>
+          <span>Chakra</span><b><Amount value={totals.totalChakra} /></b><small>{accounts.length > 1 ? 'sur tes comptes' : 'disponible'}</small>
+        </button>
+        <button type="button" className="nx-panel hs-stat" onClick={() => app.goTo('journal')}>
+          <span>Gagné en 24 h</span><b className="hs-stat__ok"><Amount value={day.last24hTotal} isSigned /></b><small>Net : {chakra(day.last24hTotal - day.last24hSpent)}</small>
+        </button>
+        <button type="button" className="nx-panel hs-stat" onClick={() => app.goTo('account')}>
+          <span>Prochaine mythique</span>
+          {closest ? (
+            <>
+              <b>{closest.pityRemaining > 0 ? `${closest.pityRemaining} booster${closest.pityRemaining > 1 ? 's' : ''}` : 'Au prochain'}</b>
+              <i className="hs-stat__bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (closest.pity / MYTHIC_PITY_CAP) * 100)}%` }} /></i>
+            </>
+          ) : <small>Connecte un compte</small>}
+        </button>
+      </div>
+      <section>
+        <div className="nx-title">
+          <h2>Mes comptes</h2>
+          <button type="button" className="nx-link" onClick={app.addAccount}><Plus size={16} aria-hidden="true" />Ajouter</button>
+        </div>
+        <ul className="nx-panel hs-list">
+          {accounts.map((snap) => {
+            const state = accountState(snap);
+            return (
+              <li key={snap.account.id}>
+                <button type="button" className="nx-cover" aria-label={`Ouvrir ${snap.account.name}`} onClick={() => app.openAccount(snap.account.id)} />
+                <AccountAvatar snap={snap} />
+                <span className="grow"><b className="cut">{snap.account.name}</b><span className={`sub ${state.tone}`}>{state.text}</span></span>
+                {snap.needsLogin
+                  ? <button type="button" className="btn" onClick={() => app.connect(snap.account.id)}>Se connecter</button>
+                  : <Switch on={Boolean(snap.settings.masterEnabled)} label={`Pilote de ${snap.account.name}`} onToggle={(on) => app.patch(snap.account.id, { masterEnabled: on })} />}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+};
+
+export const HOMES: Record<HomeStyle, React.FC<{ app: NextApp }>> = { vitrine: ShowcaseHome, calme: CalmHome, widgets: WidgetsHome, epure: EpureHome };
+
+/** Dots to slide from one home version to the next; the pill glides to the chosen one. */
+const HomeDots: React.FC<{ app: NextApp }> = ({ app }) => {
+  const index = Math.max(0, HOME_STYLES.findIndex(([id]) => id === app.homeStyle));
+  const step = (delta: number) => app.setHomeStyle(HOME_STYLES[(index + delta + HOME_STYLES.length) % HOME_STYLES.length][0]);
+  return (
+    <div className="hs-dots" role="group" aria-label="Version de l'accueil" style={{ '--i': index } as React.CSSProperties}
+      onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } }}>
+      <span className="hs-dots__pill" aria-hidden="true" />
+      {HOME_STYLES.map(([id, label]) => (
+        <button key={id} type="button" className="hs-dots__dot" aria-label={`Accueil ${label}`} aria-pressed={id === app.homeStyle} title={label} onClick={() => app.setHomeStyle(id)} />
+      ))}
+      <span className="hs-dots__name" aria-live="polite">{HOME_STYLES[index][1]}</span>
+    </div>
+  );
+};
+
+/** The home screen in the version the player prefers, Vitrine unless changed. A swipe on a touch screen moves to the next one. */
 export const HomeScreen: React.FC<{ app: NextApp }> = ({ app }) => {
   const Home = HOMES[app.homeStyle] || ShowcaseHome;
-  return <div className={`hs hs--${app.homeStyle}`}><Home app={app} /></div>;
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const index = Math.max(0, HOME_STYLES.findIndex(([id]) => id === app.homeStyle));
+  const onEnd = (e: React.PointerEvent) => {
+    const from = start.current;
+    start.current = null;
+    if (!from || e.pointerType !== 'touch') return;
+    const dx = e.clientX - from.x;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(e.clientY - from.y) * 2) return;
+    app.setHomeStyle(HOME_STYLES[(index + (dx < 0 ? 1 : -1) + HOME_STYLES.length) % HOME_STYLES.length][0]);
+  };
+  return (
+    <div className={`hs hs--${app.homeStyle}`} onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={onEnd} onPointerCancel={() => { start.current = null; }}>
+      <HomeDots app={app} />
+      <div key={app.homeStyle} className="hs-page"><Home app={app} /></div>
+    </div>
+  );
 };

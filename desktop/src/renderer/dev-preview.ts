@@ -324,6 +324,14 @@ export function installDevPreviewIfNeeded(): void {
       emit();
       return state.autoTradeStatus;
     },
+    sendChakra: async (fromId, toId, amount) => {
+      const chakraOf = (id: string) => state.accounts.find((a) => a.account.id === id)?.dashboard?.me;
+      const [from, to] = [chakraOf(fromId), chakraOf(toId)];
+      if (from) from.chakra = Number(from.chakra) - amount + 1;
+      if (to) to.chakra = Number(to.chakra) + amount - 1;
+      emit();
+      return { ok: true };
+    },
     createAccount: async (name: string) => ({ id: 'acc-new', name, mode: 'hybrid', createdAt: Date.now() }),
     updateAccount: async (id, patch) => {
       const target = state.accounts.find((a) => a.account.id === id);

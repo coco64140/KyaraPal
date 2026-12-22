@@ -15,6 +15,8 @@ export const kyaraDesktopApi = {
   getState: (): Promise<DesktopStatePayload> => ipcRenderer.invoke('km:desktop:get-state'),
   getCatalog: (): Promise<CatalogPayload> => ipcRenderer.invoke('km:desktop:get-catalog'),
   runAutoTrades: () => ipcRenderer.invoke('km:desktop:run-auto-trades'),
+  sendChakra: (fromId: string, toId: string, amount: number): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('km:desktop:send-chakra', { fromId, toId, amount }),
   createAccount: (name: string, mode?: AccountMode) => ipcRenderer.invoke('km:desktop:create-account', { name, mode }),
   updateAccount: (id: string, patch: { name?: string; mode?: AccountMode }) =>
     ipcRenderer.invoke('km:desktop:update-account', { id, patch }),

@@ -184,10 +184,10 @@ describe('AutoTraderService', () => {
     expect(calls.some((c) => c.cmd.type === 'km:cmd:trade-cancel' && c.cmd.tradeId === 'tr-rollback')).toBe(true);
   });
 
-  it('sends chakra as a trade: the receiver offers its commonest spare, the payer accepts, within the 48h cap', async () => {
+  it('sends chakra as a trade against 1 chakra: the payer offers, the receiver accepts, no card moves, within the 48h cap', async () => {
     const calls: Array<{ acc: string; cmd: Record<string, unknown> }> = [];
     const main = makeSnap('a1', 'uid-1', 'Main', [101], { 101: 1 }, { chakra: 5000 });
-    const smurf = makeSnap('a2', 'uid-2', 'Smurf', [101, 103], { 101: 2, 103: 3 });
+    const smurf = makeSnap('a2', 'uid-2', 'Smurf', [101], { 101: 1 }, { chakra: 1 });
     const service = new AutoTraderService({
       baseDir: makeTempDir(),
       getConfig: () => DEFAULT_CFG,
@@ -201,12 +201,15 @@ describe('AutoTraderService', () => {
     });
     const left = service.chakraQuotaLeft();
     expect(await service.transferChakra('a1', 'a2', left + 1)).toMatchObject({ ok: false, error: expect.stringContaining('Plafond') });
-    expect(await service.transferChakra('a1', 'a2', 1000)).toEqual({ ok: true, cardName: 'Yuji' });
+    expect(await service.transferChakra('a1', 'a2', 1000)).toEqual({ ok: true });
     expect(calls).toEqual([
-      { acc: 'a2', cmd: expect.objectContaining({ type: 'km:cmd:trade-create', toUserId: 'uid-1', give: { cards: [{ characterId: 103, qty: 1 }], chakra: 0 }, want: { cards: [], chakra: 1000 } }) },
-      { acc: 'a1', cmd: expect.objectContaining({ type: 'km:cmd:trade-accept', tradeId: 'tr-1' }) }
+      { acc: 'a1', cmd: expect.objectContaining({ type: 'km:cmd:trade-create', toUserId: 'uid-2', give: { cards: [], chakra: 1000 }, want: { cards: [], chakra: 1 } }) },
+      { acc: 'a2', cmd: expect.objectContaining({ type: 'km:cmd:trade-accept', tradeId: 'tr-1' }) }
     ]);
     expect(service.chakraQuotaLeft()).toBe(left - 1000);
-    expect((await service.transferChakra('a2', 'a1', 100)).error).toContain("aucun doublon libre");
+    expect((await service.transferChakra('a2', 'a1', 100)).error).toContain("n'a pas assez de chakra");
+    expect((await service.transferChakra('a1', 'a2', 1)).error).toContain('Montant invalide');
+    smurf.dashboard!.me!.chakra = 0;
+    expect((await service.transferChakra('a1', 'a2', 100)).error).toContain('au moins 1 ◆');
   });
 });

@@ -314,6 +314,10 @@ export function registerIpc(d: IpcDeps): void {
   });
   shellHandle('km:desktop:get-catalog', () => d.readCachedCatalog());
   shellHandle('km:desktop:run-auto-trades', () => d.autoTrader.runCycle({ manual: true }));
+  shellHandle('km:desktop:send-chakra', (raw) => {
+    const p = asRecord(raw);
+    return d.autoTrader.transferChakra(asString(p.fromId, 128), asString(p.toId, 128), Number(p.amount));
+  });
   shellHandle('km:desktop:check-updates', () => d.updater.checkNow());
   shellHandle('km:desktop:install-update', (raw) => {
     const force = asRecord(raw).force;

@@ -1,6 +1,6 @@
 import type { AccountMode, AutoTradeConfig, AutoTradeStatus, CatalogPayload, DesktopConfig, DesktopStatePayload, DiscordConfig, KyaraAccount, PhoneConfig, StoredData, TelegramStatus, UpdaterStatus, ViewportBounds } from '../shared/types';
 import { buildAccountSnapshot, SNAPSHOT_KEYS, type ViewMeta } from '../shared/snapshot';
-import { TRANSFER_BUSY, transferCard, transferChakra } from '../main/chakra-transfer';
+import { TRANSFER_BUSY, transferChakra } from '../main/chakra-transfer';
 import { TelegramRemote } from '../main/telegram';
 import type { CardGoal, CardGoalResult } from '../../../src/lib/analytics/card-goal';
 import type { CardPrices, SaleQuote } from '../../../src/types/messages';
@@ -187,6 +187,20 @@ export function installAndroidHost(host: AndroidHost): void {
     return Math.max(0, (status?.quotaLimit48h ?? 0) - (status?.quotaUsed48h ?? 0));
   };
   let isSending = false;
+  const sendChakra = async (fromId: string, toId: string, amount: number) => {
+    if (isSending || read().autoTradeStatus?.running) return { ok: false, error: TRANSFER_BUSY };
+    isSending = true;
+    try {
+      return await transferChakra({
+        getSnapshots: () => read().accounts,
+        quotaLeft,
+        sendCommand: (accountId, command) => sendCommand(accountId, command).catch((err: Error) => ({ ok: false, error: err.message })),
+        onSent: () => host.recordGift(fromId, toId, amount)
+      }, fromId, toId, amount);
+    } finally {
+      isSending = false;
+    }
+  };
   const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
   telegram = new TelegramRemote({
@@ -260,25 +274,7 @@ export function installAndroidHost(host: AndroidHost): void {
         return res.result;
       }
     },
-    chakraTransfer: {
-      quotaLeft,
-      cardFor: (toAccountId) => transferCard(read().accounts, catalogItems(), toAccountId),
-      send: async (fromId, toId, amount) => {
-        if (isSending || read().autoTradeStatus?.running) return { ok: false, error: TRANSFER_BUSY };
-        isSending = true;
-        try {
-          return await transferChakra({
-            getSnapshots: () => read().accounts,
-            getCatalog: catalogItems,
-            quotaLeft,
-            sendCommand: (accountId, command) => sendCommand(accountId, command).catch((err: Error) => ({ ok: false, error: err.message })),
-            onSent: () => host.recordGift(fromId, toId, amount)
-          }, fromId, toId, amount);
-        } finally {
-          isSending = false;
-        }
-      }
-    },
+    chakraTransfer: { quotaLeft, send: sendChakra },
     isAutoTradeOn: () => host.autoTradeEnabled(),
     setAutoTrade: (isOn) => host.setAutoTrade(isOn),
     onStatus: changed
@@ -289,6 +285,7 @@ export function installAndroidHost(host: AndroidHost): void {
   window.kyaraDesktop = {
     getState: () => Promise.resolve(read()),
     getCatalog: () => Promise.resolve(parse<CatalogPayload>(host.catalog()) || { updatedAt: 0, items: [] }),
+    sendChakra,
     runAutoTrades: () => ask<AutoTradeStatus>((reqId) => host.runTrades(reqId)),
     createAccount: (name: string, mode?: AccountMode) => {
       const account = parse<KyaraAccount>(host.create(name));

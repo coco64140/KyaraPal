@@ -1,6 +1,6 @@
 {
   "name": "kyarapal-desktop",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "private": true,
   "description": "Application desktop multi-comptes silencieuse et hybride pour KyaraPal.",
   "main": "dist/main/index.js",

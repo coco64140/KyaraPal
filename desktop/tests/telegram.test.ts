@@ -26,7 +26,7 @@ const findBargains = vi.fn<(accountId: string) => Promise<{ rows: MarketDeal[]; 
 const cardPrices = vi.fn(async (): Promise<Record<number, { median: number | null; lowest: number | null; sales7d: number | null; recycle: number }>> => ({}));
 let others: AccountSnapshot[];
 let isTrading = false;
-const transferChakra = vi.fn(async () => ({ ok: true, cardName: 'Alpha' }));
+const transferChakra = vi.fn(async () => ({ ok: true }));
 const goal = {
   name: 'Épsilon Zéro', chakra: 5000, listing: { id: 'L1', price: 3000 }, isOwned: false,
   plan: { characterId: 6, rarity: 'M' as const, marketPrice: 3000, best: 'market' as const, packs: [
@@ -76,7 +76,7 @@ const make = () => new TelegramRemote({
   patchSettings: (id, patch) => { patches.push(patch); Object.assign([snap, ...others].find((a) => a.account.id === id)!.settings, patch); },
   isAutoTradeOn: () => isTrading, setAutoTrade: (isOn) => { isTrading = isOn; },
   cardGoal: { read: readGoal, run: runGoal },
-  chakraTransfer: { quotaLeft: () => 2800, cardFor: () => ({ id: 7, name: 'Alpha', series: 'Saga', rarity: 'C' }), send: transferChakra },
+  chakraTransfer: { quotaLeft: () => 2800, send: transferChakra },
   findBargains, quoteSale, cardPrices, sendCommand, pauseAll, resumeAll, onStatus: () => {}, sendGapMs: 0
 });
 const push = (update: Record<string, unknown>) => { updates.push({ update_id: updates.length + 1, ...update }); };
@@ -671,11 +671,11 @@ it('puts the account first in every message once there are several', async () =>
   await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Principal vers Second\nPrincipal a 1\s500\s◆[^]*encore 2\s800\s◆/));
   expect(lastEdit().reply_markup.inline_keyboard[0].map((b: { callback_data: string }) => b.callback_data)).toEqual(['K:a:b:500', 'K:a:b:1000', 'K:a:b:1500']);
   press('K:a:b:1000');
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyer 1\s000\s◆ de Principal à Second \?\n[^]*Alpha \(Commune\)/));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyer 1\s000\s◆ de Principal à Second \?\n[^]*Second donne 1\s◆ en échange/));
   const send = button('Envoyer');
   press(send);
   press(send);
-  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyé : 1\s000\s◆ de Principal à Second, contre Alpha\./));
+  await vi.waitFor(() => expect(texts('editMessageText').at(-1)).toMatch(/^Envoyé : 1\s000\s◆ de Principal à Second, contre 1\s◆\./));
   expect(transferChakra).toHaveBeenCalledExactlyOnceWith('a', 'b', 1000);
 });
 

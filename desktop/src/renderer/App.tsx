@@ -61,6 +61,7 @@ declare global {
       getState: () => Promise<DesktopStatePayload>;
       getCatalog: () => Promise<CatalogPayload>;
       runAutoTrades: () => Promise<AutoTradeStatus>;
+      sendChakra: (fromId: string, toId: string, amount: number) => Promise<{ ok: boolean; error?: string }>;
       createAccount: (name: string, mode?: AccountMode) => Promise<KyaraAccount>;
       updateAccount: (id: string, patch: { name?: string; mode?: AccountMode }) => Promise<KyaraAccount | null>;
       deleteAccount: (id: string) => Promise<boolean>;

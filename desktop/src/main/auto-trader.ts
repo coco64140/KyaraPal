@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus, CatalogCard, TradeHistoryRecord } from '../shared/types';
 import { DEFAULT_AUTO_TRADE_CONFIG, normalizeAutoTradeConfig } from './accounts';
-import { TRANSFER_BUSY, transferCard, transferChakra, type TransferResult } from './chakra-transfer';
+import { TRANSFER_BUSY, transferChakra, type TransferResult } from './chakra-transfer';
 import type { BridgeReply } from './chrome-bridge';
 import {
   DEFAULT_SAFE_GIFT_LIMIT_48H,
@@ -289,10 +289,6 @@ export class AutoTraderService {
     const cfg = normalizeAutoTradeConfig(this.deps.getConfig?.() ?? DEFAULT_AUTO_TRADE_CONFIG);
     const limit = Math.min(KYARA_GIFT_LIMIT_48H, Math.max(100, cfg.safeGiftLimit48h ?? DEFAULT_SAFE_GIFT_LIMIT_48H));
     return Math.max(0, limit - computeRollingGiftUsage48h(this.ledger, undefined, now));
-  }
-
-  transferCard(toAccountId: string): CatalogCard | null {
-    return transferCard(this.deps.getSnapshots(), this.deps.getCatalog(), toAccountId);
   }
 
   async transferChakra(fromAccountId: string, toAccountId: string, amount: number): Promise<TransferResult> {

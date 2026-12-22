@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { AccountSnapshot, AutoTradeConfig, AutoTradeStatus } from '../shared/types';
 import { Rarities } from './AccountSettings';
+import { SendChakra } from './SendChakra';
 import { CardThumb, chakra, clock, num, plural, Switch } from './ui';
 
 interface AutoTradeBarProps {
@@ -15,7 +16,7 @@ const ALL_RARITIES = ['C', 'U', 'R', 'E', 'L', 'M'] as const;
 
 /** Cross-account trades on one line, with options and history unfolding below it. */
 export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, status, onUpdateConfig, onRunNow }) => {
-  const [open, setOpen] = useState<'options' | 'history' | null>(null);
+  const [open, setOpen] = useState<'send' | 'options' | 'history' | null>(null);
 
   const rarities = config?.rarities?.length ? config.rarities : [...ALL_RARITIES];
   const safeLimit = config?.safeGiftLimit48h ?? status?.quotaLimit48h ?? 2800;
@@ -25,7 +26,7 @@ export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, st
   const last24h = status?.cardsTransferred24h ?? 0;
   const perRarity = Object.entries(status?.rarityCounts || {}).filter(([, count]) => count > 0);
 
-  const toggle = (panel: 'options' | 'history') => setOpen((cur) => (cur === panel ? null : panel));
+  const toggle = (panel: 'send' | 'options' | 'history') => setOpen((cur) => (cur === panel ? null : panel));
 
   return (
     <div className="trade">
@@ -38,12 +39,15 @@ export const AutoTradeBar: React.FC<AutoTradeBarProps> = ({ accounts, config, st
             {deferred > 0 && <span className="warn">, {deferred} en attente du plafond</span>}
           </div>
         </div>
+        <button type="button" className="btn" aria-expanded={open === 'send'} onClick={() => toggle('send')}>Envoyer du chakra</button>
         <button type="button" className="btn" aria-expanded={open === 'history'} onClick={() => toggle('history')}>Historique</button>
         <button type="button" className="btn" aria-expanded={open === 'options'} onClick={() => toggle('options')}>Options</button>
         <button type="button" className="btn" disabled={Boolean(status?.running)} onClick={onRunNow}>
           {status?.running ? 'En cours…' : 'Échanger maintenant'}
         </button>
       </div>
+
+      {open === 'send' && accounts.length > 1 && <SendChakra accounts={accounts} status={status} />}
 
       {open === 'options' && (
         <div className="trade__more trade__opts scroll">

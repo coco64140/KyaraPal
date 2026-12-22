@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Bell, Images, LayoutDashboard, LayoutGrid, ListChecks, MessageCircle, SlidersHorizontal, Smartphone, Sparkles, Sunrise, Target, WalletCards } from 'lucide-react';
+import { ArrowLeftRight, Bell, Images, LayoutDashboard, LayoutGrid, ListChecks, MessageCircle, SlidersHorizontal, Smartphone, Sparkles, Sunrise, Target, WalletCards } from 'lucide-react';
 
 export interface ReleaseNote {
   version: string;
@@ -15,6 +15,24 @@ export interface ReleaseNote {
 
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '1.8.0',
+    headline: "Envoie du chakra d'un compte à l'autre",
+    added: [
+      {
+        icon: ArrowLeftRight,
+        title: "L'envoi de chakra arrive dans l'appli",
+        what: 'Dans Collection, sous « Échanges entre mes comptes », touche « Envoyer du chakra » : choisis les deux comptes, le montant, et envoie.',
+        change: "Tu n'as plus besoin de Telegram pour réunir ton chakra sur un seul compte."
+      },
+      {
+        icon: Sparkles,
+        title: 'Un échange contre 1 ◆',
+        what: 'Envoyer 1 200 ◆ se fait maintenant contre 1 ◆ rendu par l’autre compte, ici comme sur Telegram.',
+        change: 'Aucune carte ne bouge, et plus besoin de doublon libre pour recevoir du chakra.'
+      }
+    ]
+  },
   {
     version: '1.7.2',
     headline: 'Un nouveau visage pour KyaraPal',

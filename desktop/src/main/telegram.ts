@@ -206,9 +206,7 @@ export interface TelegramDeps {
   /** Chakra sent between the player's accounts. */
   chakraTransfer?: {
     quotaLeft: () => number;
-    /** What the receiver hands over in return. */
-    cardFor: (toAccountId: string) => CatalogCard | null;
-    send: (fromAccountId: string, toAccountId: string, amount: number) => Promise<{ ok: boolean; error?: string; cardName?: string }>;
+    send: (fromAccountId: string, toAccountId: string, amount: number) => Promise<{ ok: boolean; error?: string }>;
   };
   resumeAll: () => void;
   onStatus: () => void;
@@ -1190,10 +1188,8 @@ export class TelegramRemote {
     const held = Number(from.dashboard?.me?.chakra ?? 0);
     const quota = transfer.quotaLeft();
     const max = Math.floor(Math.min(held, quota));
-    const card = transfer.cardFor(to.account.id);
     const route = `${from.account.name} vers ${to.account.name}`;
-    if (!card) return { text: `${to.account.name} n'a aucun doublon libre à donner en échange : Kyara n'a pas de don de chakra seul, il faut une carte en retour.`, buttons: [back] };
-    if (max < 1) {
+    if (max < 2) {
       return { text: `${route} : rien à envoyer. ${from.account.name} a ${chakra(held)}, et il reste ${chakra(quota)} sur le plafond Kyara de 48 h.`, buttons: [back] };
     }
     if (!amount) {
@@ -1215,7 +1211,7 @@ export class TelegramRemote {
     return {
       text: [
         `Envoyer ${chakra(amount)} de ${from.account.name} à ${to.account.name} ?`,
-        `Kyara n'a pas de don de chakra seul : ${to.account.name} cède en échange un doublon, ${card.name} (${RARITY[card.rarity] || card.rarity}).`,
+        `Kyara n'a pas de don de chakra seul : ${to.account.name} donne 1\u00a0◆ en échange. Aucune carte ne bouge.`,
         `Compté dans le plafond Kyara des dons, il restera ${chakra(quota - amount)} sur 48 h.`
       ].join('\n'),
       buttons: [[{ text: 'Annuler', callback_data: `e:${from.account.id}` }, { style: 'success', text: 'Envoyer', callback_data: `J:${this.transfer.id}` }]]
@@ -1233,7 +1229,7 @@ export class TelegramRemote {
     await this.reply({ text: `Envoi de ${route}…` }, messageId).catch(() => {});
     const result = await this.deps.chakraTransfer.send(transfer.from, transfer.to, transfer.amount);
     await this.reply({
-      text: result.ok ? `Envoyé : ${route}, contre ${result.cardName}.` : `Rien n'a été envoyé : ${result.error}`,
+      text: result.ok ? `Envoyé : ${route}, contre 1\u00a0◆.` : `Rien n'a été envoyé : ${result.error}`,
       buttons: [[transfer.from, transfer.to].map((a) => ({ text: `Voir ${name(a)}`, callback_data: `e:${a}` }))]
     }, messageId);
   }

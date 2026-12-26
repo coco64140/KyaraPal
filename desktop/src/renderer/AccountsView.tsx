@@ -5,6 +5,7 @@ import type { AccountSnapshot } from '../shared/types';
 import type { AccountAction } from './account-actions';
 import { AccountDetail, ActionButton } from './AccountDetail';
 import type { SettingsSection } from './AccountSettings';
+import { AdventChoice } from './AdventChoice';
 import { AwaySummary } from './AwaySummary';
 import type { AwayReport } from './away-report';
 import { attentionItems, type AttentionItem } from './attention';
@@ -170,6 +171,8 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           ))}
           <button type="button" className="link row__add" onClick={props.onAdd}>Ajouter un compte</button>
         </div>
+
+        <AdventChoice accounts={accounts} onPatch={props.onPatchSettings} />
 
         {rarePulls.length > 0 && !props.away?.pulls.length && (
           <section>

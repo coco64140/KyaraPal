@@ -128,6 +128,10 @@
 .serie .prog i.is-other { opacity: .5; }
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { width: 15px; height: 15px; margin: 0; }
+.advent { display: grid; gap: 4px; }
+.rows + .advent { margin-top: 16px; }
+.advent__boxes { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.advent .check { min-height: 32px; cursor: pointer; }
 .album { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .album__scroll { flex: 1; min-height: 0; padding: 24px 32px; }
 .album__head { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }

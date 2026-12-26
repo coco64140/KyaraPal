@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mockChrome } from './chrome';
 const mocks = vi.hoisted(() => ({ api: vi.fn(), sale: vi.fn() }));
 vi.mock('../src/content/api', () => ({ kyaraApi: mocks.api }));
@@ -62,12 +62,14 @@ describe('snapshot integrity', () => {
   });
 
   it('finds at startup what sold while the app was closed, even once the listing has ended', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const { data } = mockChrome();
-    market = { listings: [{ id: 'a', characterId: 1, status: 'active', price: 100, endsAt: new Date(Date.now() + 60).toISOString() }] };
+    market = { listings: [{ id: 'a', characterId: 1, status: 'active', price: 100, endsAt: new Date(Date.now() + 60_000).toISOString() }] };
     await (await import('../src/content/snapshot')).refreshDashboardSnapshot();
     expect(data.kmLiveListings).toMatchObject({ accountId: '1' });
     vi.resetModules();
-    await new Promise((resolve) => setTimeout(resolve, 70));
+    vi.setSystemTime(Date.now() + 70_000);
     const original = mocks.api.getMockImplementation()!;
     mocks.api.mockImplementation(async (path) => path === '/market/listings/a' ? { status: 'sold' } : original(path));
     await (await import('../src/content/snapshot')).refreshDashboardSnapshot();

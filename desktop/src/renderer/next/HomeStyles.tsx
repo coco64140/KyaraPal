@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { ChevronRight, Coins, Layers, Package, Pause, Play, Plus, Sparkles, Store, TrendingUp } from 'lucide-react';
+import { AdventChoice } from '../AdventChoice';
 import { AwaySummary } from '../AwaySummary';
 import { aggregateMetrics, extractAccountMetrics, MYTHIC_PITY_CAP } from '../dashboard-metrics';
 import { buildEconomyReport } from '../economy-analytics';
@@ -355,7 +356,7 @@ export const HomeScreen: React.FC<{ app: NextApp }> = ({ app }) => {
   return (
     <div className={`hs hs--${app.homeStyle}`} onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={onEnd} onPointerCancel={() => { start.current = null; }}>
       <HomeDots app={app} />
-      <div key={app.homeStyle} className="hs-page"><Home app={app} /></div>
+      <div key={app.homeStyle} className="hs-page"><Home app={app} /><AdventChoice accounts={app.data.accounts} onPatch={app.patch} /></div>
     </div>
   );
 };

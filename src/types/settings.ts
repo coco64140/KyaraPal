@@ -90,8 +90,10 @@ export interface KyaraSettings {
   multiAccountSafeMode?: boolean;
   autoClaimMissionsEnabled: boolean;
   autoClaimMissions?: boolean;
-  /** Reminds the player that an Advent door is ready. The pilot no longer opens it, the name only keeps saved choices. */
+  /** Reminds the player that an Advent door is ready. Its name only keeps saved choices: opening is `autoOpenAdventEnabled`. */
   autoClaimAdventEnabled?: boolean;
+  /** Opens the Advent doors. Off until the player ticks it on the home screen. */
+  autoOpenAdventEnabled?: boolean;
   autoGamesEnabled?: boolean;
   autoGamesDailyEnabled?: boolean;
   autoGamesSolverOverlay?: boolean;
@@ -189,6 +191,7 @@ export const DEFAULT_SETTINGS: KyaraSettings = {
   autoClaimMissionsEnabled: true,
   autoClaimMissions: true,
   autoClaimAdventEnabled: true,
+  autoOpenAdventEnabled: false,
   autoGamesEnabled: true,
   autoGamesDailyEnabled: true,
   autoGamesSolverOverlay: true,
@@ -268,6 +271,7 @@ export function normalizeSettings(raw: Partial<KyaraSettings> = {}): KyaraSettin
   settings.autoClaimMissionsEnabled = raw.autoClaimMissionsEnabled ?? raw.autoClaimMissions ?? DEFAULT_SETTINGS.autoClaimMissionsEnabled;
   settings.autoClaimMissions = settings.autoClaimMissionsEnabled;
   settings.autoClaimAdventEnabled = raw.autoClaimAdventEnabled !== false;
+  settings.autoOpenAdventEnabled = raw.autoOpenAdventEnabled === true;
   settings.autoMarketEnabled = raw.autoMarketEnabled ?? raw.autoBuyFlipEnabled ?? DEFAULT_SETTINGS.autoMarketEnabled;
   settings.autoBuyFlipEnabled = settings.autoMarketEnabled;
   settings.autoBuyMinChakraReserve = raw.autoMarketReserveChakra ?? raw.autoBuyMinChakraReserve ?? DEFAULT_SETTINGS.autoMarketReserveChakra;

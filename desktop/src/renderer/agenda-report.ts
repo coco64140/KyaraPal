@@ -75,7 +75,7 @@ function accountEvents(snap: AccountSnapshot, now: number): AgendaEvent[] {
   if (!isOver && nextAt && nextAt > now && (!endsAt || nextAt < endsAt)) {
     events.push({
       ...base, key: `${base.accountId}-advent`, kind: 'advent', at: nextAt, title: 'Nouvelle case de l\'Avent',
-      detail: 'À ouvrir toi-même'
+      detail: s.autoOpenAdventEnabled ? byPilot(true) : 'À ouvrir toi-même'
     });
   } else if (!isOver && !nextAt && notifiedChoiceKey) {
     // The pilot drops the next date as long as a door waits for the player.

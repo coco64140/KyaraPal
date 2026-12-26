@@ -16,6 +16,18 @@ export interface ReleaseNote {
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.8.2',
+    headline: "Calendrier de l'Avent : c'est toi qui choisis",
+    added: [
+      {
+        icon: ListChecks,
+        title: "Une case à cocher sur l'accueil",
+        what: "Coche « Ouvrir automatiquement les cases de l'Avent » pour que KyaraPal ouvre les cases prêtes quand le pilote tourne. Avec plusieurs comptes, chacun a sa propre case.",
+        change: "Elle est décochée au départ : sans rien toucher, KyaraPal te prévient seulement. S'il faut choisir un bonus, c'est toujours toi qui ouvres."
+      }
+    ]
+  },
+  {
     version: '1.8.1',
     headline: "Tes cases de l'Avent, c'est toi qui les ouvres",
     added: [

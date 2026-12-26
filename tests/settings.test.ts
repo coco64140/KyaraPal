@@ -14,6 +14,10 @@ describe('settings migrations', () => {
     expect(read(settings, legacy)).toBe(false);
     expect(read(mergeSettings(DEFAULT_SETTINGS, { [canonical]: false }), legacy)).toBe(false);
   });
+  it('never opens Advent doors from an old saved choice, only from the new box', () => {
+    expect(normalizeSettings({ autoClaimAdventEnabled: true }).autoOpenAdventEnabled).toBe(false);
+    expect(mergeSettings(DEFAULT_SETTINGS, { autoOpenAdventEnabled: true }).autoOpenAdventEnabled).toBe(true);
+  });
   it('migrates legacy settings and accepts partial updates from either key', () => {
     expect(normalizeSettings({ autoOpenEnabled: false }).autoBoosterEnabled).toBe(false);
     expect(mergeSettings(DEFAULT_SETTINGS, { autoBuyFlipEnabled: true }).autoMarketEnabled).toBe(true);

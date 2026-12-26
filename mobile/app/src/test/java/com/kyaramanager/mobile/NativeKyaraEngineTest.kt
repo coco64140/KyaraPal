@@ -109,19 +109,6 @@ class NativeKyaraEngineTest {
     }
 
     @Test
-    fun formatsAdventRewardsAccurately() {
-        assertEquals(
-            "Boosters bonus x5, 1x Booster doré, 30 tickets arcade",
-            NativeKyaraPlanner.formatAdventGift(
-                JSONObject()
-                    .put("tickets", 30)
-                    .put("bonusPacks", 5)
-                    .put("grant", JSONObject().put("pack", "golden").put("count", 1))
-            )
-        )
-    }
-
-    @Test
     fun selectsSafeRecycleCandidatesExcludingPinnedAndActiveListings() {
         val collection = JSONArray()
             .put(JSONObject().put("characterId", 101).put("qty", 4))

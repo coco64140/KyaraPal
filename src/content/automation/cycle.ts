@@ -5,7 +5,7 @@ import { appendJournal } from '../journal';
 import { refreshDashboardSnapshot } from '../snapshot';
 import { executeAutoOpenBoosters } from './live-opening';
 import { executeAutoClaimMissions } from './missions';
-import { executeAutoClaimAdvent } from './advent';
+import { remindAdventDoor } from './advent';
 import { executeAutoRecycle } from './auto-recycle';
 import { executeAutoSell } from './auto-sell';
 import { executeAutoBuy } from './auto-buy';
@@ -139,9 +139,7 @@ async function executeCycle(manual: boolean): Promise<CycleResult> {
     if (canContinue() && settings.autoClaimAdventEnabled !== false) {
       openingTasks.push({
         label: "Calendrier de l'Avent",
-        run: executeAutoClaimAdvent().then((res) => {
-          dirty ||= res.claimedCount > 0;
-        })
+        run: remindAdventDoor()
       });
     }
     if (openingTasks.length > 0) {

@@ -295,42 +295,6 @@ object NativeKyaraPlanner {
         store.storageSet(accountId, "local", JSONObject().put("kmBestPulls", next))
     }
 
-    fun formatAdventGift(gift: JSONObject?): String {
-        if (gift == null) return "Cadeau de l'Avent"
-        val parts = mutableListOf<String>()
-        val chakra = gift.optInt("chakra", 0)
-        if (chakra > 0) parts.add("+$chakra ◆")
-        val bonusPacks = gift.optInt("bonusPacks", 0)
-        if (bonusPacks > 0) parts.add("Boosters bonus x$bonusPacks")
-        gift.optJSONObject("grant")?.let { g ->
-            val cnt = max(1, g.optInt("count", 1))
-            val pack = g.optString("pack")
-            val lbl = if (pack == "golden") "Booster doré" else g.optString("name").ifBlank { pack.ifBlank { "Booster spécial" } }
-            parts.add("${cnt}x $lbl")
-        }
-        val tickets = gift.optInt("tickets", 0)
-        if (tickets > 0) parts.add("$tickets tickets arcade")
-        gift.optJSONObject("regen")?.let { parts.add("Régén. +${it.optInt("pct", 0)}% (${it.optInt("hours", 0)}h)") }
-        gift.optJSONObject("stock")?.let { parts.add("Stock +${it.optInt("plus", 0)} (${it.optInt("hours", 0)}h)") }
-        val replays = gift.optInt("replays", 0)
-        if (replays > 0) parts.add("Relance gratuite x$replays")
-        val noDup = gift.optInt("noDup", 0)
-        if (noDup > 0) parts.add("Anti-doublon x$noDup")
-        val title = gift.optString("title").trim()
-        if (title.isNotEmpty()) parts.add("Titre « $title »")
-        gift.optJSONObject("badge")?.let { b ->
-            val lbl = b.optString("label").ifBlank { b.optString("kanji") }
-            if (lbl.isNotBlank()) parts.add("Badge $lbl")
-        }
-        gift.optJSONObject("frame")?.let { f ->
-            val lbl = f.optString("label")
-            if (lbl.isNotBlank()) parts.add("Cadre $lbl")
-        }
-        val cardBack = gift.optString("cardBack").trim()
-        if (cardBack.isNotEmpty()) parts.add("Dos $cardBack")
-        return if (parts.isEmpty()) "Cadeau de l'Avent" else parts.joinToString(", ")
-    }
-
     private fun packIdOf(pack: JSONObject): String = pack.optString("packId", pack.optString("id"))
 
     private fun findPackInArray(arr: JSONArray, packId: String): JSONObject? {

@@ -397,7 +397,7 @@ export interface RecycleResponse {
   gained?: number;
 }
 
-/** What the pilot last read of the Advent calendar. `nextAt` is absent while a door waits for the player's choice. */
+/** What the pilot last read of the Advent calendar. `nextAt` is absent while a door waits for the player. */
 export interface AdventCache {
   adventId?: string;
   nextAt?: number;

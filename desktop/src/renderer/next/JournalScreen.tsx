@@ -71,7 +71,7 @@ export const JournalScreen: React.FC<{ app: NextApp }> = ({ app }) => {
                     {e.title}{e.card && <> : <CardLink card={e.card} onInspectCard={app.inspect} /></>}
                     <span className="sub">{isMulti && `${e.accountName}. `}{e.detail}</span>
                   </span>
-                  {e.needsPlayer && <button type="button" className="btn" aria-label={`Choisir le bonus de l'Avent sur ${e.accountName}`} onClick={() => app.openAdvent(e.accountId)}>Choisir</button>}
+                  {e.needsPlayer && <button type="button" className="btn" aria-label={`Ouvrir la case de l'Avent sur ${e.accountName}`} onClick={() => app.openAdvent(e.accountId)}>Ouvrir</button>}
                 </li>
               );
             })}

@@ -90,6 +90,7 @@ export interface KyaraSettings {
   multiAccountSafeMode?: boolean;
   autoClaimMissionsEnabled: boolean;
   autoClaimMissions?: boolean;
+  /** Reminds the player that an Advent door is ready. The pilot no longer opens it, the name only keeps saved choices. */
   autoClaimAdventEnabled?: boolean;
   autoGamesEnabled?: boolean;
   autoGamesDailyEnabled?: boolean;

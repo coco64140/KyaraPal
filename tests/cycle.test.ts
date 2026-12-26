@@ -6,7 +6,7 @@ vi.mock('../src/content/snapshot', () => ({ refreshDashboardSnapshot: actions.sn
 vi.mock('../src/content/journal', () => ({ appendJournal: vi.fn() }));
 vi.mock('../src/content/automation/live-opening', () => ({ executeAutoOpenBoosters: actions.open }));
 vi.mock('../src/content/automation/missions', () => ({ executeAutoClaimMissions: actions.claim }));
-vi.mock('../src/content/automation/advent', () => ({ executeAutoClaimAdvent: actions.advent }));
+vi.mock('../src/content/automation/advent', () => ({ remindAdventDoor: actions.advent }));
 vi.mock('../src/content/automation/auto-recycle', () => ({ executeAutoRecycle: actions.recycle }));
 vi.mock('../src/content/automation/auto-sell', () => ({ executeAutoSell: actions.sell }));
 vi.mock('../src/content/automation/auto-buy', () => ({ executeAutoBuy: actions.buy }));
@@ -17,7 +17,7 @@ describe('automation dispatch', () => {
     actions.snapshot.mockResolvedValue({ authenticated: true });
     actions.ledger.mockResolvedValue({ shared: true });
     actions.claim.mockResolvedValue({ claimed: false });
-    actions.advent.mockResolvedValue({ claimedCount: 0, choicePendingDays: [] });
+    actions.advent.mockResolvedValue(undefined);
     actions.open.mockResolvedValue({ openedCount: 0 });
     actions.recycle.mockResolvedValue({ recycledCopies: 0 });
     actions.sell.mockResolvedValue({ listedCount: 0 });

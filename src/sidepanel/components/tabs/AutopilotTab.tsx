@@ -424,7 +424,7 @@ export const AutopilotTab: React.FC<AutopilotTabProps> = ({
                 <div className="switch-row">
                   <div className="tile-head tile-head--sm">
                     <label htmlFor="sw-autoadvent" className="module-card__title">
-                      Calendrier de l&apos;Avent (Noël)
+                      Rappel des cases de l&apos;Avent
                     </label>
                   </div>
                   <input

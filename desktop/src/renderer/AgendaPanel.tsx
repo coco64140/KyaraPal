@@ -66,7 +66,7 @@ export const AgendaPanel: React.FC<{
                     </span>
                   </span>
                   {e.needsPlayer
-                    ? <button type="button" className="btn btn--primary" aria-label={`Choisir le bonus de l'Avent sur ${e.accountName}`} onClick={() => onOpenAdvent(e.accountId)}>Choisir</button>
+                    ? <button type="button" className="btn btn--primary" aria-label={`Ouvrir la case de l'Avent sur ${e.accountName}`} onClick={() => onOpenAdvent(e.accountId)}>Ouvrir</button>
                     : <span className="log__end mut">{e.at > now ? `dans ${formatNextPackCountdown(e.at, now)}` : 'Prêt'}</span>}
                 </li>
               ))}

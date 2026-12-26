@@ -75,13 +75,13 @@ function accountEvents(snap: AccountSnapshot, now: number): AgendaEvent[] {
   if (!isOver && nextAt && nextAt > now && (!endsAt || nextAt < endsAt)) {
     events.push({
       ...base, key: `${base.accountId}-advent`, kind: 'advent', at: nextAt, title: 'Nouvelle case de l\'Avent',
-      detail: byPilot(s.autoClaimAdventEnabled !== false)
+      detail: 'À ouvrir toi-même'
     });
   } else if (!isOver && !nextAt && notifiedChoiceKey) {
-    // The pilot drops the next date as long as a door waits for the player's choice.
+    // The pilot drops the next date as long as a door waits for the player.
     events.push({
       ...base, key: `${base.accountId}-advent`, kind: 'advent', at: now, needsPlayer: true,
-      title: `Case ${notifiedChoiceKey.split(':').at(-1)} de l'Avent`, detail: 'Un bonus à choisir toi-même'
+      title: `Case ${notifiedChoiceKey.split(':').at(-1)} de l'Avent`, detail: 'À ouvrir toi-même'
     });
   }
   return events;

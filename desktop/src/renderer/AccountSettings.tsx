@@ -300,7 +300,7 @@ export const SettingsSectionBody: React.FC<SettingsSectionBodyProps> = ({ snap, 
           {select('autoGamesTargetGame', 'Jeu à jouer', GAMES)}
           {toggle('autoGamesDailyEnabled', 'Jouer la Main du Jour')}
           {toggle('autoClaimMissionsEnabled', 'Récupérer les récompenses de mission')}
-          {isAdventSeason() && toggle('autoClaimAdventEnabled', "Ouvrir le calendrier de l'Avent")}
+          {isAdventSeason() && toggle('autoClaimAdventEnabled', "Me prévenir quand une case de l'Avent est prête")}
           <ActionButton label="Jouer maintenant" action="games" onRun={onRun} />
           {more(
             <>

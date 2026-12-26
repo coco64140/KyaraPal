@@ -16,6 +16,18 @@ export interface ReleaseNote {
 /** Newest first. A test refuses a version of the app that has no note here. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.8.1',
+    headline: "Tes cases de l'Avent, c'est toi qui les ouvres",
+    added: [
+      {
+        icon: Bell,
+        title: "Le calendrier de l'Avent ne s'ouvre plus tout seul",
+        what: "KyaraPal n'ouvre plus aucune case à ta place. Il te prévient quand une case est prête, et l'Agenda te mène à la page de Kyara.",
+        change: 'Tu gardes la surprise, et tu choisis quand prendre ton cadeau. Pense à ouvrir ta case toi-même. Le rappel se coupe dans les réglages de chaque compte.'
+      }
+    ]
+  },
+  {
     version: '1.8.0',
     headline: "Envoie du chakra d'un compte à l'autre",
     added: [

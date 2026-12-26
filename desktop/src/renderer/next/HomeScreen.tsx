@@ -77,7 +77,7 @@ export const Todo: React.FC<{ app: NextApp }> = ({ app }) => {
               <span className="nx-todo__icon"><Gift size={20} aria-hidden="true" /></span>
               <span className="grow"><b>{e.title}</b><span className="sub">{e.detail}{isMulti && `, ${e.accountName}`}</span></span>
               <span className="nx-todo__acts">
-                <button type="button" className="btn" aria-label={`Choisir le bonus de l'Avent sur ${e.accountName}`} onClick={() => app.openAdvent(e.accountId)}>Choisir</button>
+                <button type="button" className="btn" aria-label={`Ouvrir la case de l'Avent sur ${e.accountName}`} onClick={() => app.openAdvent(e.accountId)}>Ouvrir</button>
               </span>
             </li>
           ))}

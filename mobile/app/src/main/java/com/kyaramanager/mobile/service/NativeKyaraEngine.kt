@@ -90,7 +90,7 @@ class NativeKyaraEngine(
                 }
             }
 
-            // Stage 2: Missions & Advent Calendar (Dec seasonal)
+            // Stage 2: Missions & Advent reminder (Dec seasonal)
             if (settings.optBoolean("autoClaimMissionsEnabled", settings.optBoolean("autoClaimMissions", true))) {
                 val claimable = bootstrap.optJSONObject("progress")?.optInt("claimable", 0)
                     ?: cachedDash?.optInt("claimableMissions", 0) ?: 0
@@ -98,9 +98,7 @@ class NativeKyaraEngine(
                     claimedMissions = claimMissionsNative(accountId, auth, claimable, dryRun)
                 }
             }
-            val claimedAdvent = if (settings.optBoolean("autoClaimAdventEnabled", true)) {
-                claimAdventDoorsNative(accountId, auth, dryRun)
-            } else false
+            if (settings.optBoolean("autoClaimAdventEnabled", true)) remindAdventDoorNative(accountId, auth)
 
             // Stage 3: Safe Auto-Recycle using cached market verdicts, pinned & sister-shield protection
             if (settings.optBoolean("autoRecycleEnabled", true) && !dryRun) {
@@ -111,7 +109,7 @@ class NativeKyaraEngine(
                 recycledTotal = recycleSafeDuplicatesNative(accountId, auth, cachedDash, settings, mergedProtected)
             }
 
-            if ((openedTotal > 0 || claimedMissions || claimedAdvent || recycledTotal > 0) && !dryRun) {
+            if ((openedTotal > 0 || claimedMissions || recycledTotal > 0) && !dryRun) {
                 apiJson(auth, "/me/bootstrap", "GET", null)?.let {
                     NativeKyaraPlanner.syncBootstrapSnapshot(store, accountId, it, nowProvider())
                 }
@@ -126,7 +124,7 @@ class NativeKyaraEngine(
                     JSONObject()
                         .put("opened", openedTotal)
                         .put("recycledCopies", recycledTotal)
-                        .put("claimed", claimedMissions || claimedAdvent)
+                        .put("claimed", claimedMissions)
                 )
         } catch (_: RateLimitPauseException) {
             return JSONObject().put("ok", true).put("skipped", true).put("reason", "rate_limited").put("native", true)
@@ -222,58 +220,36 @@ class NativeKyaraEngine(
         return false
     }
 
-    private fun claimAdventDoorsNative(accountId: String, auth: NativeAuthCreds, dryRun: Boolean): Boolean {
+    /** Tells the player that a door is ready. Never opens one: that stays the player's own move. */
+    private fun remindAdventDoorNative(accountId: String, auth: NativeAuthCreds) {
         val now = nowProvider()
         val cache = store.storageGet(accountId, "local", "kmAdventCache").optJSONObject("kmAdventCache") ?: JSONObject()
         val cachedEnd = cache.optLong("endsAt", 0L)
         val cachedNext = cache.optLong("nextAt", 0L)
-        if ((cachedEnd > 0L && now > cachedEnd) || (cachedNext > 0L && now < cachedNext)) return false
+        if ((cachedEnd > 0L && now > cachedEnd) || (cachedNext > 0L && now < cachedNext)) return
 
-        val data = runCatching { apiJson(auth, "/me/advent", "GET", null) }.getOrNull() ?: return false
-        val advent = data.optJSONObject("advent") ?: return false
+        val data = runCatching { apiJson(auth, "/me/advent", "GET", null) }.getOrNull() ?: return
+        val advent = data.optJSONObject("advent") ?: return
         val endsAt = parseIsoMs(advent.optString("endsAt"))
-        var nextAt = parseIsoMs(advent.optString("nextAt"))
+        val nextAt = parseIsoMs(advent.optString("nextAt"))
         val adventId = advent.optString("id", "avent")
         if ((endsAt > 0L && now > endsAt) || !advent.optString("blocked").isNullOrBlank()) {
             store.storageSet(accountId, "local", JSONObject().put("kmAdventCache", JSONObject().put("adventId", adventId).put("endsAt", endsAt).put("nextAt", nextAt)))
-            return false
+            return
         }
 
         val doors = advent.optJSONArray("doors") ?: JSONArray()
-        var claimed = false
-        var hasChoicePending = false
-        var notifiedChoice = cache.optString("notifiedChoiceKey", "")
-        for (i in 0 until doors.length()) {
-            val door = doors.optJSONObject(i) ?: continue
-            if (door.optString("state") != "open") continue
-            val day = door.optInt("day", 0)
-            if (day <= 0) continue
-            val choices = door.optJSONArray("choice")
-            if (choices != null && choices.length() > 0) {
-                hasChoicePending = true
-                val key = "$adventId:$day"
-                if (notifiedChoice != key) {
-                    notifiedChoice = key
-                    NativeKyaraPlanner.appendJournal(store, accountId, "info", "Calendrier de l'Avent (Jour $day) : choix de bonus disponible sur kyara.games/avent.", nowProvider())
-                }
-                continue
-            }
-            if (dryRun) {
-                NativeKyaraPlanner.appendJournal(store, accountId, "claim", "[SIMULATION] Ouvrirait la case #$day du Calendrier de l'Avent", nowProvider())
-                continue
-            }
-            val res = runCatching { apiJson(auth, "/me/advent/claim", "POST", JSONObject().put("day", day)) }.getOrNull() ?: continue
-            val giftText = NativeKyaraPlanner.formatAdventGift(res.optJSONObject("gift") ?: door.optJSONObject("gift"))
-            NativeKyaraPlanner.appendJournal(store, accountId, "claim", "Calendrier de l'Avent (Jour $day) : $giftText", nowProvider())
-            claimed = true
-            val updNext = parseIsoMs(res.optJSONObject("advent")?.optString("nextAt"))
-            if (updNext > 0L) nextAt = updNext
+        val day = (0 until doors.length()).mapNotNull { doors.optJSONObject(it) }
+            .filter { it.optString("state") == "open" }.maxOfOrNull { it.optInt("day", 0) } ?: 0
+        val doorKey = "$adventId:$day"
+        if (day > 0 && cache.optString("notifiedChoiceKey", "") != doorKey) {
+            NativeKyaraPlanner.appendJournal(store, accountId, "info", "Calendrier de l'Avent (Jour $day) : ta case t'attend sur kyara.games/avent.", nowProvider())
         }
-        val nextCache = JSONObject().put("adventId", adventId).put("notifiedChoiceKey", notifiedChoice)
+        val nextCache = JSONObject().put("adventId", adventId)
+        if (day > 0) nextCache.put("notifiedChoiceKey", doorKey)
         if (endsAt > 0L) nextCache.put("endsAt", endsAt)
-        if (nextAt > 0L && !hasChoicePending) nextCache.put("nextAt", nextAt)
+        if (nextAt > 0L && day == 0) nextCache.put("nextAt", nextAt)
         store.storageSet(accountId, "local", JSONObject().put("kmAdventCache", nextCache))
-        return claimed
     }
 
     private fun parseIsoMs(raw: String?): Long =
